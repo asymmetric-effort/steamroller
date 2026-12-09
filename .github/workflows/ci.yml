@@ -28,7 +28,7 @@ jobs:
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
-      - uses: asymmetric-effort/actions/actions/setup-bun@57dc7b4045a08bb8804c495e4fd034985ac3cb1a # main
+      - uses: asymmetric-effort/actions/actions/setup-bun@b9346f850c6159e6c7d5121f1b54bb378b8220c7 # main (broken-pipe fix)
         with:
           bun-version: latest
       - run: bun install --frozen-lockfile
@@ -45,7 +45,7 @@ jobs:
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
-      - uses: asymmetric-effort/actions/actions/setup-bun@57dc7b4045a08bb8804c495e4fd034985ac3cb1a # main
+      - uses: asymmetric-effort/actions/actions/setup-bun@b9346f850c6159e6c7d5121f1b54bb378b8220c7 # main (broken-pipe fix)
         with:
           bun-version: latest
       - run: bun install --frozen-lockfile
@@ -70,7 +70,7 @@ jobs:
         os: [ubuntu-26.04, macos-latest, windows-latest]
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
-      - uses: asymmetric-effort/actions/actions/setup-bun@57dc7b4045a08bb8804c495e4fd034985ac3cb1a # main
+      - uses: asymmetric-effort/actions/actions/setup-bun@b9346f850c6159e6c7d5121f1b54bb378b8220c7 # main (broken-pipe fix)
         with:
           bun-version: latest
       - run: bun install --frozen-lockfile
@@ -97,7 +97,7 @@ jobs:
     continue-on-error: true
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
-      - uses: asymmetric-effort/actions/actions/setup-bun@57dc7b4045a08bb8804c495e4fd034985ac3cb1a # main
+      - uses: asymmetric-effort/actions/actions/setup-bun@b9346f850c6159e6c7d5121f1b54bb378b8220c7 # main (broken-pipe fix)
         with:
           bun-version: latest
       - run: bun install --frozen-lockfile
@@ -118,7 +118,7 @@ jobs:
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
-      - uses: asymmetric-effort/actions/actions/setup-bun@57dc7b4045a08bb8804c495e4fd034985ac3cb1a # main
+      - uses: asymmetric-effort/actions/actions/setup-bun@b9346f850c6159e6c7d5121f1b54bb378b8220c7 # main (broken-pipe fix)
         with:
           bun-version: latest
       - name: Download build artifact
@@ -163,7 +163,7 @@ jobs:
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
-      - uses: asymmetric-effort/actions/actions/setup-bun@57dc7b4045a08bb8804c495e4fd034985ac3cb1a # main
+      - uses: asymmetric-effort/actions/actions/setup-bun@b9346f850c6159e6c7d5121f1b54bb378b8220c7 # main (broken-pipe fix)
         with:
           bun-version: latest
       - name: Download build artifact
@@ -214,7 +214,7 @@ jobs:
       id-token: write
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
-      - uses: asymmetric-effort/actions/actions/setup-bun@57dc7b4045a08bb8804c495e4fd034985ac3cb1a # main
+      - uses: asymmetric-effort/actions/actions/setup-bun@b9346f850c6159e6c7d5121f1b54bb378b8220c7 # main (broken-pipe fix)
         with:
           bun-version: latest
       # Node 24 is required only for npm publish (OIDC provenance)
@@ -259,7 +259,7 @@ jobs:
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
-      - uses: asymmetric-effort/actions/actions/setup-bun@57dc7b4045a08bb8804c495e4fd034985ac3cb1a # main
+      - uses: asymmetric-effort/actions/actions/setup-bun@b9346f850c6159e6c7d5121f1b54bb378b8220c7 # main (broken-pipe fix)
         with:
           bun-version: latest
       # Node needed for Vite (until E15.5 replaces it with Steamroller)
