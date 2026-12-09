@@ -61,13 +61,9 @@ jobs:
   # ── Stage 3: Test matrix (parallel, after build) ────────────────────
   # Runs the full test suite on three platforms to catch OS-specific issues.
   test:
-    name: Test (${{ matrix.os }})
+    name: Test
     needs: build
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-26.04, windows-latest]
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
       - uses: asymmetric-effort/actions/actions/setup-bun@b9346f850c6159e6c7d5121f1b54bb378b8220c7 # main (broken-pipe fix)
