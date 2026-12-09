@@ -6,38 +6,53 @@ Thank you for your interest in contributing to Steamroller.
 
 1. Fork the repository
 2. Clone your fork: `git clone git@github.com:YOUR_USERNAME/steamroller.git`
-3. Install dependencies: `npm install`
-4. Run tests: `npm test`
+3. Install dependencies: `bun install`
+4. Run tests: `bun run test`
 
 ## Development Workflow
 
 ```bash
-npm run typecheck     # TypeScript strict mode check
-npm run lint          # Prettier formatting check
-npm test              # Run unit/integration tests
-npm run build         # Production build
+bun run typecheck     # TypeScript strict mode check
+bun run lint          # Prettier formatting check
+bun run test          # Run unit/integration/e2e/compat tests
+bun run build         # Production build
+bun run benchmark     # Run benchmarks
+bun run format        # Auto-fix formatting
 ```
 
 ## Before Submitting a PR
 
-All of these must pass — the pre-commit and pre-push hooks enforce them automatically:
+All of these must pass:
 
-1. **TypeScript typecheck** — `npx tsc --noEmit` (zero errors)
-2. **Prettier** — `npx prettier --check 'src/**/*.ts' 'tests/**/*.ts'`
-3. **Tests** — `npm test` (zero failures)
-4. **Coverage** — ≥98% statements/lines/functions/branches
+1. **TypeScript typecheck** — `bun run typecheck` (zero errors)
+2. **Prettier** — `bun run lint` (zero issues)
+3. **Tests** — `bun run test` (zero failures)
+4. **Coverage** — >=98% statements/lines/functions/branches
 
 ## Definition of Done
 
 All feature work must include:
 
-- ≥98% test coverage (happy and sad paths)
+- > =98% test coverage (happy and sad paths)
 - Unit, integration, and e2e tests
 - Documentation for public APIs
 - All linters pass
 - All tests pass
 
 See https://coding-standards.asymmetric-effort.com for full reference.
+
+## Dependencies
+
+Steamroller has zero runtime dependencies. Development dependencies are:
+
+| Package                            | Version | Reason                                                                                                      | License    |
+| ---------------------------------- | ------- | ----------------------------------------------------------------------------------------------------------- | ---------- |
+| `@asymmetric-effort/nogginlessdom` | 0.0.44  | Test framework with DOM simulation, mocking, and fake timers. First-party (Asymmetric Effort).              | MIT        |
+| `bun-types`                        | ^1.4.5  | TypeScript type definitions for the Bun runtime. Replaces `@types/node` since the project runs only on Bun. | MIT        |
+| `prettier`                         | ^3.9.6  | Code formatting. Enforces consistent style across the codebase.                                             | MIT        |
+| `typescript`                       | ^5.9.3  | TypeScript compiler for type checking and declaration generation.                                           | Apache-2.0 |
+
+A dependency is replaced by project code only where writing the code is easier than keeping it.
 
 ## Code Style
 
