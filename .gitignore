@@ -27,3 +27,4 @@ coverage/
 # Swap files
 *.swp
 *.swo
+package-lock.json
