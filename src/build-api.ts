@@ -22,7 +22,7 @@ import type {
 // ============================================================
 
 /** Supported esbuild-style output formats. */
-export type BuildFormat = "esm" | "cjs" | "iife";
+export type BuildFormat = "esm" | "iife";
 
 /** Supported esbuild-style platform targets. */
 export type BuildPlatform = "browser" | "node" | "neutral";
@@ -65,7 +65,7 @@ export interface BuildOptions {
   readonly outdir?: string;
   /** Output file path (used for a single entry point). */
   readonly outfile?: string;
-  /** Output format: "esm", "cjs", or "iife". */
+  /** Output format: "esm" or "iife". */
   readonly format?: BuildFormat;
   /** Whether to bundle dependencies into the output. Defaults to false. */
   readonly bundle?: boolean;
@@ -96,15 +96,13 @@ export interface BuildOptions {
 /**
  * Maps an esbuild-style format string to a rollup ModuleFormat.
  *
- * @param format - The esbuild format ("esm", "cjs", or "iife").
+ * @param format - The esbuild format ("esm" or "iife").
  * @returns The corresponding rollup ModuleFormat.
  */
 export const mapFormat = (format: BuildFormat | undefined): ModuleFormat => {
   switch (format) {
     case "esm":
       return "es";
-    case "cjs":
-      return "cjs";
     case "iife":
       return "iife";
     default:

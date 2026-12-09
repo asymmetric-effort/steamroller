@@ -257,9 +257,6 @@ const renderSingleModule = (
         .value as string;
       if (isInternalImport(source, mod)) {
         ms.remove(node.start, node.end);
-      } else if (format === "cjs") {
-        // External imports are handled by the format wrapper, remove them
-        ms.remove(node.start, node.end);
       }
       // For ES format, external imports are kept as-is
     } else if (node.type === "ExportNamedDeclaration") {
@@ -280,12 +277,12 @@ const renderSingleModule = (
       } else if (exportNode.declaration !== null) {
         // export const x = ... -> const x = ...
         // Remove the 'export ' keyword prefix
-        if (!isEntry || format === "cjs") {
+        if (!isEntry) {
           ms.overwrite(node.start, exportNode.declaration.start, "");
         }
       } else if (exportNode.specifiers.length > 0) {
-        // export { x, y } — remove if not entry or if CJS
-        if (!isEntry || format === "cjs") {
+        // export { x, y } — remove if not entry
+        if (!isEntry) {
           ms.remove(node.start, node.end);
         }
       }
@@ -295,8 +292,8 @@ const renderSingleModule = (
         end: number;
         declaration: { start: number; end: number; type: string };
       };
-      if (!isEntry || format === "cjs") {
-        // Remove 'export default ' for non-entry or CJS
+      if (!isEntry) {
+        // Remove 'export default ' for non-entry modules
         if (
           exportDefault.declaration.type === "FunctionDeclaration" ||
           exportDefault.declaration.type === "ClassDeclaration"

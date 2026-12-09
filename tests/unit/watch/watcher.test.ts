@@ -77,7 +77,7 @@ describe("RollupWatcherImpl", () => {
         input: { input: "src/index.ts" },
         output: [
           { format: "es", dir: "dist/esm" },
-          { format: "cjs", dir: "dist/cjs" },
+          { format: "iife", dir: "dist/iife" },
         ],
       });
       expect(watcher.isClosed).toBe(false);

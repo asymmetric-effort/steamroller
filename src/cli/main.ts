@@ -26,7 +26,7 @@ Options:
   -i, --input <file>      Input file
   -o, --output.file <f>   Output file
   -d, --output.dir <dir>  Output directory
-  -f, --format <fmt>      Output format (es, cjs, iife, umd, amd, system)
+  -f, --format <fmt>      Output format (es, iife)
   -c, --config [file]     Config file (default: rollup.config.js)
   -w, --watch             Watch mode
   -m, --sourcemap         Generate source maps

@@ -79,7 +79,7 @@ describe("namespace imports (import * as ns)", () => {
     await build.close();
   });
 
-  it("namespace import works with CJS format", async () => {
+  it("namespace import works with ES format", async () => {
     const utilsPath = join(tempDir, "utils.js");
     await writeFile(
       utilsPath,
@@ -93,11 +93,10 @@ describe("namespace imports (import * as ns)", () => {
     );
 
     const build = await rollup({ input: indexPath });
-    const { output } = await build.generate({ format: "cjs" });
+    const { output } = await build.generate({ format: "es" });
 
     const chunk = output[0];
     if (chunk.type === "chunk") {
-      expect(chunk.code).toContain("'use strict'");
       expect(chunk.code).toContain("greet");
     }
     await build.close();

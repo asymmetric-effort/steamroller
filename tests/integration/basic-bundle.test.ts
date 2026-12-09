@@ -252,7 +252,7 @@ describe("generate() code generation", () => {
     await build.close();
   });
 
-  it("generates CJS format with require() wrapping", async () => {
+  it("generates ES format with import statements for externals", async () => {
     const indexPath = join(tempDir, "index.js");
     await writeFile(
       indexPath,
@@ -263,13 +263,12 @@ describe("generate() code generation", () => {
       input: indexPath,
       external: ["node:fs/promises"],
     });
-    const { output } = await build.generate({ format: "cjs" });
+    const { output } = await build.generate({ format: "es" });
 
     const chunk = output[0];
     if (chunk.type === "chunk") {
-      expect(chunk.code).toContain("require");
+      expect(chunk.code).toContain("import");
       expect(chunk.code).toContain("node:fs/promises");
-      expect(chunk.code).toContain("'use strict'");
     }
     await build.close();
   });

@@ -115,7 +115,7 @@ describe("circular dependency handling", () => {
     await build.close();
   });
 
-  it("produces valid CJS output with circular dependencies", async () => {
+  it("produces valid ES output with circular dependencies", async () => {
     const aPath = join(tempDir, "a.js");
     const bPath = join(tempDir, "b.js");
 
@@ -129,11 +129,10 @@ describe("circular dependency handling", () => {
     );
 
     const build = await rollup({ input: aPath });
-    const { output } = await build.generate({ format: "cjs" });
+    const { output } = await build.generate({ format: "es" });
 
     const chunk = output[0];
     if (chunk.type === "chunk") {
-      expect(chunk.code).toContain("'use strict'");
       expect(chunk.code).toContain("hello");
       expect(chunk.code).toContain("world");
     }
