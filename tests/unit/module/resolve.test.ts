@@ -8,6 +8,7 @@ import {
   defaultResolve,
   isExternal,
   resolveId,
+  tryResolveWithExtensions,
 } from "../../../src/module/resolve.js";
 import type {
   ResolveIdHook,
@@ -554,5 +555,65 @@ describe("resolveId", () => {
       emptyAttributes,
     );
     expect(result).toBeNull();
+  });
+});
+
+describe("tryResolveWithExtensions", () => {
+  it("returns normalized path when file has an extension", () => {
+    const result = tryResolveWithExtensions("/src/index.ts");
+    expect(result).toContain("src/index.ts");
+  });
+
+  it("returns normalized path for .tsx extension", () => {
+    const result = tryResolveWithExtensions("/src/App.tsx");
+    expect(result).toContain("src/App.tsx");
+  });
+
+  it("returns normalized path for .js extension (passthrough)", () => {
+    const result = tryResolveWithExtensions("/node_modules/pkg/index.js");
+    expect(result).toContain("index.js");
+  });
+
+  it("resolves extensionless path to .ts if file exists", () => {
+    const base = process.cwd() + "/src/parser/parser";
+    const result = tryResolveWithExtensions(base);
+    expect(result).toContain("parser.ts");
+  });
+
+  it("resolves directory to index.ts if it exists", () => {
+    const base = process.cwd() + "/src/module";
+    const result = tryResolveWithExtensions(base);
+    expect(result).toContain("index.ts");
+  });
+
+  it("falls back to original path when no extension match found", () => {
+    const result = tryResolveWithExtensions("/nonexistent/path/foo");
+    expect(result).toContain("foo");
+  });
+});
+
+describe("defaultResolve with extension resolution", () => {
+  it("resolves extensionless relative import to .ts file", () => {
+    const importer = process.cwd() + "/src/index.ts";
+    const result = defaultResolve("./parser/parser", importer);
+    expect(result).toContain("parser.ts");
+  });
+
+  it("resolves relative directory import to index.ts", () => {
+    const importer = process.cwd() + "/src/index.ts";
+    const result = defaultResolve("./module", importer);
+    expect(result).toContain("index.ts");
+  });
+
+  it("resolves absolute extensionless path", () => {
+    const absPath = process.cwd() + "/src/parser/parser";
+    const result = defaultResolve(absPath, undefined);
+    expect(result).toContain("parser.ts");
+  });
+
+  it("preserves explicit extension in relative import", () => {
+    const importer = process.cwd() + "/src/index.ts";
+    const result = defaultResolve("./parser/parser.ts", importer);
+    expect(result).toContain("parser.ts");
   });
 });
