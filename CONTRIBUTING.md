@@ -54,6 +54,34 @@ Steamroller has zero runtime dependencies. Development dependencies are:
 
 A dependency is replaced by project code only where writing the code is easier than keeping it.
 
+## CI Thresholds
+
+CI thresholds are defined in `ci/thresholds.json` — not inline in the workflow YAML. To read or change them:
+
+### Bundle Size Budget
+
+- **`bundleSize.maxTotalBytes`** (5,242,880 = 5MB): Maximum total size of `dist/`.
+- **`bundleSize.maxGzipIndexBytes`** (524,288 = 512KB): Maximum gzipped size of `dist/index.js`.
+
+If a PR exceeds either limit, the "Bundle Size Budget" CI job fails with a message showing the actual size, the threshold, and the config file location.
+
+### Dist Validation
+
+- **`distValidation.requiredExports`**: Symbols that must be exported from `dist/index.js` (e.g., `rollup`, `build`, `VERSION`).
+- **`distValidation.requiredEntryPoints`**: Files that must exist in `dist/` after build (e.g., `dist/cli/main.js`).
+
+If an export or file is missing, the "Dist Validation" CI job fails.
+
+### Benchmarks
+
+Benchmarks run with `continue-on-error` and do not block releases. No regression threshold is enforced yet.
+
+### Changing a threshold
+
+1. Edit `ci/thresholds.json`.
+2. Justify the change in your PR description.
+3. The CI workflow reads the config at runtime — no YAML changes needed.
+
 ## Code Style
 
 - TypeScript strict mode
