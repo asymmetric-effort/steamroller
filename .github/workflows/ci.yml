@@ -79,8 +79,13 @@ jobs:
         with:
           name: dist
           path: dist/
-      - name: Run tests
+      - name: Run tests (unit, integration, e2e, compat)
         run: bun run test
+      - name: Run test harnesses (golden-output, reproducibility, size-meter)
+        run: bun test --isolate tests/unit/harnesses/
+      # Placeholder: load-budget and throttled-browser tests will be added when E8 delivers them
+      # - name: Run load-budget tests
+      #   run: bun test --isolate tests/unit/harnesses/load-budget.test.ts
 
   # ── Stage 3b: Benchmarks (parallel with test, non-blocking) ─────────
   # Runs performance benchmarks. continue-on-error so a regression warns
