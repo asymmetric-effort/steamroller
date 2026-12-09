@@ -47,7 +47,6 @@ import {
 import type { SplittableModule } from "../splitting/index.js";
 import type { FileEmitter } from "../plugins/plugin-context-emit.js";
 import { ALREADY_CLOSED } from "../utils/error-codes.js";
-import { downlevelCode } from "../transforms/downlevel.js";
 import { validateBundle } from "../validation/bundle-validator.js";
 import { verifyBuild } from "../validation/verify-imports.js";
 import { minify } from "../minify/minifier.js";
@@ -717,11 +716,6 @@ const generateSplitOutput = async (
       chunkCode = renderChunkResult.code;
     }
 
-    // Apply downlevel transforms if a target is specified
-    if (options.target !== undefined) {
-      chunkCode = downlevelCode(chunkCode, options.target);
-    }
-
     const chunk: OutputChunk = {
       ...renderedChunkInfo,
       code: chunkCode,
@@ -1120,11 +1114,6 @@ const generatePreserveModulesOutput = async (
       chunkCode = renderChunkResult.code;
     }
 
-    // Apply downlevel transforms if a target is specified
-    if (options.target !== undefined) {
-      chunkCode = downlevelCode(chunkCode, options.target);
-    }
-
     const chunk: OutputChunk = {
       ...renderedChunkInfo,
       code: chunkCode,
@@ -1437,11 +1426,6 @@ const generateOutput = async (
         normalizedOutput,
       );
       chunkCode = renderChunkResult.code;
-    }
-
-    // Apply downlevel transforms if a target is specified
-    if (options.target !== undefined) {
-      chunkCode = downlevelCode(chunkCode, options.target);
     }
 
     const chunk: OutputChunk = {
