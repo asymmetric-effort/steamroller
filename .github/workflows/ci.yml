@@ -332,7 +332,7 @@ jobs:
       - name: Run PDV against staging
         working-directory: website
         env:
-          SITE_URL: https://steamroller.asymmetric-effort.com/staging/
+          BASE_URL: https://steamroller.asymmetric-effort.com/staging/
         run: npx playwright test
       - name: Upload staging PDV report
         if: always()
@@ -391,7 +391,7 @@ jobs:
       - name: Run PDV against production
         working-directory: website
         env:
-          SITE_URL: https://steamroller.asymmetric-effort.com
+          BASE_URL: https://steamroller.asymmetric-effort.com
         run: npx playwright test
       - name: Upload production PDV report
         if: always()
