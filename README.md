@@ -5,126 +5,90 @@
 <h1 align="center">Steamroller</h1>
 
 <p align="center">
-  A zero-dependency TypeScript reimplementation of <a href="https://rollupjs.org">rollup</a> with 100% feature parity and 100% API compatibility.
+  A zero-dependency, TypeScript-only optimizer and bundler for <a href="https://github.com/asymmetric-effort/specifyjs">SpecifyJS</a>.
 </p>
 
 ## Overview
 
-Steamroller is a JavaScript module bundler that:
+Steamroller turns a TypeScript SpecifyJS application into an optimized browser artifact. It provides feature parity with esbuild, Rollup and Vite so a SpecifyJS project never needs to install any of them.
 
-- Parses ES module source code into ASTs
-- Builds a module dependency graph
-- Performs statement-level tree-shaking via static analysis
-- Generates optimized output bundles in 6 formats (ES, CJS, UMD, AMD, IIFE, SystemJS)
-- Supports code splitting via dynamic imports and multiple entry points
-- Provides a 27-hook plugin system for extensibility
-- Generates and composes source maps
-- Offers watch mode for incremental rebuilds
-- Exposes a CLI with 80+ flags
+### Key features
 
-## Status
+- **TypeScript-only input** — parses TypeScript and TSX directly, no JavaScript
+- **ES module and IIFE output** — the two formats SpecifyJS needs
+- **Zero runtime dependencies** — the entire bundler is self-contained
+- **esbuild-compatible `build()` API** — with banner, alias and code splitting support
+- **Rollup-compatible `rollup()` API** — with plugins, tree-shaking and code generation
+- **Built-in asset support** — JSX/TSX, CSS, SVG inlining, JSON, and more (planned)
+- **Dev server, HMR and watch mode** (planned)
+- **Safety guards** — runtime checks where types can't prove safety (planned)
 
-**Pre-release** -- this project is under active development and not yet functional.
-
-See [PLAN.md](PLAN.md) for the exhaustive implementation plan and [GapAnalysis.md](GapAnalysis.md) for the current gap analysis.
-
-## Design Principles
-
-- **Zero runtime dependencies** -- no `node_modules` at runtime
-- **Pure TypeScript** -- no native code, no WASM, no build-time code generation
-- **Drop-in compatible** -- same API, same types, same behavior as rollup v4.60.4
-- **MIT licensed** -- all code is original
-
-## Installation
+## Install
 
 ```bash
-npm install @asymmetric-effort/steamroller
+bun add @asymmetric-effort/steamroller
 ```
 
-## Usage
+## Quick start
 
-### JavaScript API
+```typescript
+import { build } from "@asymmetric-effort/steamroller";
+
+const result = await build({
+  entryPoints: ["src/index.ts"],
+  outdir: "dist",
+  format: "esm",
+  splitting: true,
+  banner: { js: "/* (c) 2025-2026 Asymmetric Effort, LLC */" },
+});
+```
+
+## API
+
+### `build(options)` — esbuild-compatible
+
+```typescript
+import { build } from "@asymmetric-effort/steamroller";
+
+await build({
+  entryPoints: ["src/index.ts"],
+  outdir: "dist",
+  format: "esm", // "esm" or "iife"
+  bundle: true,
+  minify: true,
+  sourcemap: true,
+  splitting: true, // ESM code splitting
+  chunkNames: "chunks/[name]-[hash]",
+  banner: { js: "/* copyright */" },
+  alias: { mylib: "./src/index.ts" },
+  external: ["node:fs"],
+});
+```
+
+### `rollup(options)` — Rollup-compatible
 
 ```typescript
 import { rollup } from "@asymmetric-effort/steamroller";
 
 const bundle = await rollup({
-  input: "src/main.js",
+  input: "src/index.ts",
+  treeshake: true,
 });
 
-await bundle.write({
-  file: "dist/bundle.js",
+const { output } = await bundle.generate({
   format: "es",
+  sourcemap: true,
 });
 
 await bundle.close();
 ```
 
-### CLI
+## Status
 
-```bash
-npx steamroller src/main.js --file dist/bundle.js --format es
-```
+**Under active development.** The build and rollup APIs work for ES module and IIFE output. The roadmap covers the remaining features: type checking, optimization, safety guards, delivery, dev server, plugin APIs, diagnostics, and documentation.
 
-### Configuration File
-
-```javascript
-// steamroller.config.mjs
-export default {
-  input: "src/main.js",
-  output: {
-    file: "dist/bundle.js",
-    format: "es",
-  },
-};
-```
-
-```bash
-npx steamroller -c
-```
-
-## Compatibility
-
-Steamroller targets 100% feature parity with rollup v4.60.4. After the v1.0.0 release, steamroller versions are independent and may diverge from rollup.
-
-### Plugin Compatibility
-
-Steamroller is compatible with the official `@rollup/plugin-*` ecosystem. Plugins that work with rollup should work with steamroller without modification.
-
-### Migration from Rollup
-
-1. `npm uninstall rollup && npm install @asymmetric-effort/steamroller`
-2. Replace `import { rollup } from 'rollup'` with `import { rollup } from '@asymmetric-effort/steamroller'`
-3. Rename config file (optional -- `rollup.config.*` is still supported)
-4. Replace `npx rollup` with `npx steamroller` in scripts
-
-## Requirements
-
-- Node.js >= 18.0.0
-
-## Development
-
-```bash
-git clone https://github.com/asymmetric-effort/steamroller.git
-cd steamroller
-npm install
-npm run build
-npm test
-```
-
-See [CONTRIBUTING.md](CONTRIBUTING.md) for development setup and guidelines.
-
-## Coding Standards
-
-This project follows the [Asymmetric Effort Coding Standards](https://coding-standards.asymmetric-effort.com).
+See the [roadmap](https://github.com/asymmetric-effort/steamroller/issues/354) for the full plan.
 
 ## License
 
-[MIT](LICENSE)
-
-## Links
-
-- [GitHub Repository](https://github.com/asymmetric-effort/steamroller)
-- [Issue Tracker](https://github.com/asymmetric-effort/steamroller/issues)
-- [Implementation Plan](PLAN.md)
-- [Gap Analysis](GapAnalysis.md)
+MIT — see [LICENSE](LICENSE).
