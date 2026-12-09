@@ -30,7 +30,7 @@ const createMockFs = (files: Record<string, string> = {}): FsModule => ({
 const createOptions = (
   overrides: Partial<LoaderOptions> = {},
 ): LoaderOptions => ({
-  fs: createMockFs({ "/src/index.js": "const x = 1;" }),
+  fs: createMockFs({ "/src/index.ts": "const x = 1;" }),
   maxParallelFileOps: 4,
   loadHooks: [],
   transformHooks: [],
@@ -41,40 +41,40 @@ const createOptions = (
 describe("ModuleLoader", () => {
   describe("default loading from filesystem", () => {
     it("should read file content from filesystem when no load hook matches", async () => {
-      const fs = createMockFs({ "/src/index.js": "const x = 1;" });
+      const fs = createMockFs({ "/src/index.ts": "const x = 1;" });
       const loader = new ModuleLoader(createOptions({ fs }));
 
-      const result = await loader.loadModule("/src/index.js");
+      const result = await loader.loadModule("/src/index.ts");
 
       expect(result.code).toBe("const x = 1;");
-      expect(fs.readFile).toHaveBeenCalledWith("/src/index.js", "utf-8");
+      expect(fs.readFile).toHaveBeenCalledWith("/src/index.ts", "utf-8");
     });
 
     it("should normalize the path before reading", async () => {
-      const fs = createMockFs({ "/src/index.js": "const y = 2;" });
+      const fs = createMockFs({ "/src/index.ts": "const y = 2;" });
       const loader = new ModuleLoader(createOptions({ fs }));
 
-      const result = await loader.loadModule("/src\\index.js");
+      const result = await loader.loadModule("/src\\index.ts");
 
       expect(result.code).toBe("const y = 2;");
-      expect(fs.readFile).toHaveBeenCalledWith("/src/index.js", "utf-8");
+      expect(fs.readFile).toHaveBeenCalledWith("/src/index.ts", "utf-8");
     });
 
     it("should parse the code into an AST", async () => {
-      const fs = createMockFs({ "/src/mod.js": "const a = 1;" });
+      const fs = createMockFs({ "/src/mod.ts": "const a = 1;" });
       const loader = new ModuleLoader(createOptions({ fs }));
 
-      const result = await loader.loadModule("/src/mod.js");
+      const result = await loader.loadModule("/src/mod.ts");
 
       expect(result.ast).toBeDefined();
       expect((result.ast as { type: string }).type).toBe("Program");
     });
 
     it("should set default meta, moduleSideEffects, and syntheticNamedExports", async () => {
-      const fs = createMockFs({ "/src/mod.js": "const a = 1;" });
+      const fs = createMockFs({ "/src/mod.ts": "const a = 1;" });
       const loader = new ModuleLoader(createOptions({ fs }));
 
-      const result = await loader.loadModule("/src/mod.js");
+      const result = await loader.loadModule("/src/mod.ts");
 
       expect(result.meta).toEqual({});
       expect(result.moduleSideEffects).toBe(true);
@@ -85,7 +85,7 @@ describe("ModuleLoader", () => {
   describe("load hook overrides filesystem", () => {
     it("should use load hook result instead of filesystem", async () => {
       const loadHook: LoadHook = vi.fn(async (id: string) => {
-        if (id === "/src/virtual.js") {
+        if (id === "/src/virtual.ts") {
           return { code: "const virtual = true;" };
         }
         return null;
@@ -95,7 +95,7 @@ describe("ModuleLoader", () => {
         createOptions({ fs, loadHooks: [loadHook] }),
       );
 
-      const result = await loader.loadModule("/src/virtual.js");
+      const result = await loader.loadModule("/src/virtual.ts");
 
       expect(result.code).toBe("const virtual = true;");
       expect(fs.readFile).not.toHaveBeenCalled();
@@ -109,7 +109,7 @@ describe("ModuleLoader", () => {
         createOptions({ loadHooks: [hook1, hook2, hook3] }),
       );
 
-      const result = await loader.loadModule("/src/index.js");
+      const result = await loader.loadModule("/src/index.ts");
 
       expect(result.code).toBe("const b = 2;");
       expect(hook1).toHaveBeenCalled();
@@ -124,7 +124,7 @@ describe("ModuleLoader", () => {
       });
       const loader = new ModuleLoader(createOptions({ loadHooks: [loadHook] }));
 
-      const result = await loader.loadModule("/src/index.js");
+      const result = await loader.loadModule("/src/index.ts");
 
       expect(result.meta).toEqual({ framework: "test" });
     });
@@ -136,7 +136,7 @@ describe("ModuleLoader", () => {
       });
       const loader = new ModuleLoader(createOptions({ loadHooks: [loadHook] }));
 
-      const result = await loader.loadModule("/src/index.js");
+      const result = await loader.loadModule("/src/index.ts");
 
       expect(result.moduleSideEffects).toBe("no-treeshake");
     });
@@ -148,7 +148,7 @@ describe("ModuleLoader", () => {
       });
       const loader = new ModuleLoader(createOptions({ loadHooks: [loadHook] }));
 
-      const result = await loader.loadModule("/src/index.js");
+      const result = await loader.loadModule("/src/index.ts");
 
       expect(result.syntheticNamedExports).toBe("__moduleExports");
     });
@@ -161,15 +161,15 @@ describe("ModuleLoader", () => {
           code: code.replace("const", "/* transformed */ const"),
         }),
       );
-      const fs = createMockFs({ "/src/mod.js": "const x = 1;" });
+      const fs = createMockFs({ "/src/mod.ts": "const x = 1;" });
       const loader = new ModuleLoader(
         createOptions({ fs, transformHooks: [transformHook] }),
       );
 
-      const result = await loader.loadModule("/src/mod.js");
+      const result = await loader.loadModule("/src/mod.ts");
 
       expect(result.code).toBe("/* transformed */ const x = 1;");
-      expect(transformHook).toHaveBeenCalledWith("const x = 1;", "/src/mod.js");
+      expect(transformHook).toHaveBeenCalledWith("const x = 1;", "/src/mod.ts");
     });
 
     it("should run multiple transform hooks sequentially", async () => {
@@ -179,12 +179,12 @@ describe("ModuleLoader", () => {
       const hook2: TransformHook = async (code: string) => ({
         code: `/* hook2 */ ${code}`,
       });
-      const fs = createMockFs({ "/src/mod.js": "const x = 1;" });
+      const fs = createMockFs({ "/src/mod.ts": "const x = 1;" });
       const loader = new ModuleLoader(
         createOptions({ fs, transformHooks: [hook1, hook2] }),
       );
 
-      const result = await loader.loadModule("/src/mod.js");
+      const result = await loader.loadModule("/src/mod.ts");
 
       expect(result.code).toBe("/* hook2 */ /* hook1 */ const x = 1;");
     });
@@ -194,12 +194,12 @@ describe("ModuleLoader", () => {
       const hook2: TransformHook = async (code: string) => ({
         code: `/* applied */ ${code}`,
       });
-      const fs = createMockFs({ "/src/mod.js": "const x = 1;" });
+      const fs = createMockFs({ "/src/mod.ts": "const x = 1;" });
       const loader = new ModuleLoader(
         createOptions({ fs, transformHooks: [hook1, hook2] }),
       );
 
-      const result = await loader.loadModule("/src/mod.js");
+      const result = await loader.loadModule("/src/mod.ts");
 
       expect(result.code).toBe("/* applied */ const x = 1;");
     });
@@ -220,7 +220,7 @@ describe("ModuleLoader", () => {
         }),
       );
 
-      const result = await loader.loadModule("/src/index.js");
+      const result = await loader.loadModule("/src/index.ts");
 
       expect(result.meta).toEqual({ original: true, transformed: true });
     });
@@ -230,12 +230,12 @@ describe("ModuleLoader", () => {
         code: "const x = 1;",
         moduleSideEffects: false,
       });
-      const fs = createMockFs({ "/src/mod.js": "const x = 1;" });
+      const fs = createMockFs({ "/src/mod.ts": "const x = 1;" });
       const loader = new ModuleLoader(
         createOptions({ fs, transformHooks: [transformHook] }),
       );
 
-      const result = await loader.loadModule("/src/mod.js");
+      const result = await loader.loadModule("/src/mod.ts");
 
       expect(result.moduleSideEffects).toBe(false);
     });
@@ -245,12 +245,12 @@ describe("ModuleLoader", () => {
         code: "const x = 1;",
         syntheticNamedExports: true,
       });
-      const fs = createMockFs({ "/src/mod.js": "const x = 1;" });
+      const fs = createMockFs({ "/src/mod.ts": "const x = 1;" });
       const loader = new ModuleLoader(
         createOptions({ fs, transformHooks: [transformHook] }),
       );
 
-      const result = await loader.loadModule("/src/mod.js");
+      const result = await loader.loadModule("/src/mod.ts");
 
       expect(result.syntheticNamedExports).toBe(true);
     });
@@ -261,12 +261,12 @@ describe("ModuleLoader", () => {
       const parsedHook: ModuleParsedHook = vi.fn(async () => {
         /* no-op */
       });
-      const fs = createMockFs({ "/src/mod.js": "const x = 1;" });
+      const fs = createMockFs({ "/src/mod.ts": "const x = 1;" });
       const loader = new ModuleLoader(
         createOptions({ fs, moduleParsedHooks: [parsedHook] }),
       );
 
-      await loader.loadModule("/src/mod.js");
+      await loader.loadModule("/src/mod.ts");
 
       expect(parsedHook).toHaveBeenCalledTimes(1);
       const arg = (parsedHook as ReturnType<typeof vi.fn>).mock
@@ -283,12 +283,12 @@ describe("ModuleLoader", () => {
       const hook2: ModuleParsedHook = vi.fn(async () => {
         order.push(2);
       });
-      const fs = createMockFs({ "/src/mod.js": "const x = 1;" });
+      const fs = createMockFs({ "/src/mod.ts": "const x = 1;" });
       const loader = new ModuleLoader(
         createOptions({ fs, moduleParsedHooks: [hook1, hook2] }),
       );
 
-      await loader.loadModule("/src/mod.js");
+      await loader.loadModule("/src/mod.ts");
 
       expect(hook1).toHaveBeenCalledTimes(1);
       expect(hook2).toHaveBeenCalledTimes(1);
@@ -318,10 +318,10 @@ describe("ModuleLoader", () => {
       );
 
       const promises = [
-        loader.loadModule("/src/a.js"),
-        loader.loadModule("/src/b.js"),
-        loader.loadModule("/src/c.js"),
-        loader.loadModule("/src/d.js"),
+        loader.loadModule("/src/a.ts"),
+        loader.loadModule("/src/b.ts"),
+        loader.loadModule("/src/c.ts"),
+        loader.loadModule("/src/d.ts"),
       ];
       await Promise.all(promises);
 
@@ -335,16 +335,16 @@ describe("ModuleLoader", () => {
       );
 
       // First call should fail (file not found)
-      await expect(loader.loadModule("/src/missing.js")).rejects.toThrow(
+      await expect(loader.loadModule("/src/missing.ts")).rejects.toThrow(
         "ENOENT",
       );
 
       // Second call should still work (semaphore released)
-      const fs2 = createMockFs({ "/src/exists.js": "const x = 1;" });
+      const fs2 = createMockFs({ "/src/exists.ts": "const x = 1;" });
       const loader2 = new ModuleLoader(
         createOptions({ fs: fs2, maxParallelFileOps: 1 }),
       );
-      const result = await loader2.loadModule("/src/exists.js");
+      const result = await loader2.loadModule("/src/exists.ts");
       expect(result.code).toBe("const x = 1;");
     });
   });
@@ -354,7 +354,7 @@ describe("ModuleLoader", () => {
       const fs = createMockFs({});
       const loader = new ModuleLoader(createOptions({ fs }));
 
-      await expect(loader.loadModule("/src/missing.js")).rejects.toThrow(
+      await expect(loader.loadModule("/src/missing.ts")).rejects.toThrow(
         "ENOENT",
       );
     });
@@ -365,7 +365,7 @@ describe("ModuleLoader", () => {
       };
       const loader = new ModuleLoader(createOptions({ loadHooks: [loadHook] }));
 
-      await expect(loader.loadModule("/src/index.js")).rejects.toThrow(
+      await expect(loader.loadModule("/src/index.ts")).rejects.toThrow(
         "Load hook error",
       );
     });
@@ -374,12 +374,12 @@ describe("ModuleLoader", () => {
       const transformHook: TransformHook = async () => {
         throw new Error("Transform error");
       };
-      const fs = createMockFs({ "/src/mod.js": "const x = 1;" });
+      const fs = createMockFs({ "/src/mod.ts": "const x = 1;" });
       const loader = new ModuleLoader(
         createOptions({ fs, transformHooks: [transformHook] }),
       );
 
-      await expect(loader.loadModule("/src/mod.js")).rejects.toThrow(
+      await expect(loader.loadModule("/src/mod.ts")).rejects.toThrow(
         "Transform error",
       );
     });
@@ -394,7 +394,7 @@ describe("ModuleLoader", () => {
       });
       const loader = new ModuleLoader(createOptions({ loadHooks: [loadHook] }));
 
-      const result = await loader.loadModule("/src/index.js");
+      const result = await loader.loadModule("/src/index.ts");
 
       // Should use the provided AST, not attempt to parse the invalid code
       expect(result.ast).toBe(fakeAst);
@@ -412,12 +412,12 @@ describe("ModuleLoader", () => {
         code: "invalid syntax {{{{",
         ast: fakeAst,
       });
-      const fs = createMockFs({ "/src/mod.js": "const x = 1;" });
+      const fs = createMockFs({ "/src/mod.ts": "const x = 1;" });
       const loader = new ModuleLoader(
         createOptions({ fs, transformHooks: [transformHook] }),
       );
 
-      const result = await loader.loadModule("/src/mod.js");
+      const result = await loader.loadModule("/src/mod.ts");
 
       expect(result.ast).toBe(fakeAst);
     });
@@ -438,7 +438,7 @@ describe("ModuleLoader", () => {
         }),
       );
 
-      const result = await loader.loadModule("/src/index.js");
+      const result = await loader.loadModule("/src/index.ts");
 
       // Should have re-parsed "const y = 2;"
       expect((result.ast as { type: string }).type).toBe("Program");
@@ -449,14 +449,14 @@ describe("ModuleLoader", () => {
   describe("synchronous hook support", () => {
     it("should support synchronous load hooks", async () => {
       const loadHook: LoadHook = (id: string) => {
-        if (id === "/src/sync.js") {
+        if (id === "/src/sync.ts") {
           return { code: "const sync = true;" };
         }
         return null;
       };
       const loader = new ModuleLoader(createOptions({ loadHooks: [loadHook] }));
 
-      const result = await loader.loadModule("/src/sync.js");
+      const result = await loader.loadModule("/src/sync.ts");
 
       expect(result.code).toBe("const sync = true;");
     });
@@ -465,12 +465,12 @@ describe("ModuleLoader", () => {
       const transformHook: TransformHook = (code: string) => ({
         code: `/* sync */ ${code}`,
       });
-      const fs = createMockFs({ "/src/mod.js": "const x = 1;" });
+      const fs = createMockFs({ "/src/mod.ts": "const x = 1;" });
       const loader = new ModuleLoader(
         createOptions({ fs, transformHooks: [transformHook] }),
       );
 
-      const result = await loader.loadModule("/src/mod.js");
+      const result = await loader.loadModule("/src/mod.ts");
 
       expect(result.code).toBe("/* sync */ const x = 1;");
     });
@@ -480,12 +480,12 @@ describe("ModuleLoader", () => {
       const hook: ModuleParsedHook = (info: unknown) => {
         received.push(info);
       };
-      const fs = createMockFs({ "/src/mod.js": "const x = 1;" });
+      const fs = createMockFs({ "/src/mod.ts": "const x = 1;" });
       const loader = new ModuleLoader(
         createOptions({ fs, moduleParsedHooks: [hook] }),
       );
 
-      await loader.loadModule("/src/mod.js");
+      await loader.loadModule("/src/mod.ts");
 
       expect(received).toHaveLength(1);
     });

@@ -81,8 +81,8 @@ describe("CLI end-to-end", () => {
 
   describe("basic bundling", () => {
     it("bundles a simple ES module file", async () => {
-      const inputFile = join(tempDir, "basic-input.js");
-      const outputFile = join(tempDir, "basic-output.js");
+      const inputFile = join(tempDir, "basic-input.ts");
+      const outputFile = join(tempDir, "basic-output.ts");
 
       await writeFile(
         inputFile,
@@ -109,14 +109,14 @@ describe("CLI end-to-end", () => {
     });
 
     it("bundles a file with imports", async () => {
-      const libFile = join(tempDir, "lib.js");
-      const entryFile = join(tempDir, "entry-with-import.js");
-      const outputFile = join(tempDir, "bundle-with-import.js");
+      const libFile = join(tempDir, "lib.ts");
+      const entryFile = join(tempDir, "entry-with-import.ts");
+      const outputFile = join(tempDir, "bundle-with-import.ts");
 
       await writeFile(libFile, "export const add = (a, b) => a + b;\n");
       await writeFile(
         entryFile,
-        'import { add } from "./lib.js";\nexport const sum = add(1, 2);\n',
+        'import { add } from "./lib.ts";\nexport const sum = add(1, 2);\n',
       );
 
       const result = await runCli([
@@ -136,8 +136,8 @@ describe("CLI end-to-end", () => {
     });
 
     it("uses long flag --input and --output.file", async () => {
-      const inputFile = join(tempDir, "long-flags-input.js");
-      const outputFile = join(tempDir, "long-flags-output.js");
+      const inputFile = join(tempDir, "long-flags-input.ts");
+      const outputFile = join(tempDir, "long-flags-output.ts");
 
       await writeFile(inputFile, "export const x = 1;\n");
 
@@ -160,12 +160,12 @@ describe("CLI end-to-end", () => {
     let inputFile: string;
 
     beforeAll(async () => {
-      inputFile = join(tempDir, "format-test-input.js");
+      inputFile = join(tempDir, "format-test-input.ts");
       await writeFile(inputFile, 'export const value = "formatted";\n');
     });
 
     it("outputs ES module format", async () => {
-      const outputFile = join(tempDir, "format-es.js");
+      const outputFile = join(tempDir, "format-es.ts");
       const result = await runCli([
         "-i",
         inputFile,
@@ -182,7 +182,7 @@ describe("CLI end-to-end", () => {
     });
 
     it("outputs IIFE format", async () => {
-      const outputFile = join(tempDir, "format-iife.js");
+      const outputFile = join(tempDir, "format-iife.ts");
       const result = await runCli([
         "-i",
         inputFile,
@@ -204,8 +204,8 @@ describe("CLI end-to-end", () => {
 
   describe("--sourcemap flag", () => {
     it("accepts the -m flag and bundles successfully", async () => {
-      const inputFile = join(tempDir, "sourcemap-input.js");
-      const outputFile = join(tempDir, "sourcemap-output.js");
+      const inputFile = join(tempDir, "sourcemap-input.ts");
+      const outputFile = join(tempDir, "sourcemap-output.ts");
 
       await writeFile(inputFile, 'export const s = "map";\n');
 
@@ -229,8 +229,8 @@ describe("CLI end-to-end", () => {
 
   describe("--external flag", () => {
     it("excludes external modules from the bundle", async () => {
-      const inputFile = join(tempDir, "external-input.js");
-      const outputFile = join(tempDir, "external-output.js");
+      const inputFile = join(tempDir, "external-input.ts");
+      const outputFile = join(tempDir, "external-output.ts");
 
       await writeFile(
         inputFile,
@@ -260,9 +260,9 @@ describe("CLI end-to-end", () => {
     it("exits with code 1 when input file does not exist", async () => {
       const result = await runCli([
         "-i",
-        join(tempDir, "does-not-exist.js"),
+        join(tempDir, "does-not-exist.ts"),
         "-o",
-        join(tempDir, "error-output.js"),
+        join(tempDir, "error-output.ts"),
         "-f",
         "es",
       ]);
@@ -272,7 +272,7 @@ describe("CLI end-to-end", () => {
     });
 
     it("exits with code 1 for invalid config file path", async () => {
-      const result = await runCli(["-c", "/nonexistent/rollup.config.js"]);
+      const result = await runCli(["-c", "/nonexistent/rollup.config.ts"]);
 
       expect(result.exitCode).not.toBe(0);
       expect(result.stderr).toBeTruthy();
@@ -281,9 +281,9 @@ describe("CLI end-to-end", () => {
     it("writes error messages to stderr", async () => {
       const result = await runCli([
         "-i",
-        "/absolutely/no/such/file.js",
+        "/absolutely/no/such/file.ts",
         "-o",
-        join(tempDir, "stderr-test.js"),
+        join(tempDir, "stderr-test.ts"),
         "-f",
         "es",
       ]);
@@ -295,7 +295,7 @@ describe("CLI end-to-end", () => {
 
   describe("output directory", () => {
     it("writes output to a directory with --output.dir", async () => {
-      const inputFile = join(tempDir, "dir-input.js");
+      const inputFile = join(tempDir, "dir-input.ts");
       const outputDir = join(tempDir, "output-dir");
 
       await mkdir(outputDir, { recursive: true });

@@ -78,7 +78,7 @@ describe("watch mode integration", () => {
   });
 
   it("performs initial build and emits correct event sequence", async () => {
-    const indexPath = join(tempDir, "index.js");
+    const indexPath = join(tempDir, "index.ts");
     await writeFile(indexPath, 'export const greeting = "hello";\n');
 
     const watcher = watch({ input: indexPath });
@@ -94,7 +94,7 @@ describe("watch mode integration", () => {
   });
 
   it("emits BUNDLE_END with duration", async () => {
-    const indexPath = join(tempDir, "index.js");
+    const indexPath = join(tempDir, "index.ts");
     await writeFile(indexPath, "export const x = 1;\n");
 
     const watcher = watch({ input: indexPath });
@@ -106,7 +106,7 @@ describe("watch mode integration", () => {
   });
 
   it("emits BUNDLE_END with a result that has watchFiles", async () => {
-    const indexPath = join(tempDir, "index.js");
+    const indexPath = join(tempDir, "index.ts");
     await writeFile(indexPath, "export const x = 1;\n");
 
     const watcher = watch({ input: indexPath });
@@ -118,7 +118,7 @@ describe("watch mode integration", () => {
   });
 
   it("calls close listeners when watcher is closed", async () => {
-    const indexPath = join(tempDir, "index.js");
+    const indexPath = join(tempDir, "index.ts");
     await writeFile(indexPath, "export const x = 1;\n");
 
     const watcher = watch({ input: indexPath });
@@ -138,7 +138,7 @@ describe("watch mode integration", () => {
   });
 
   it("does not emit events after close", async () => {
-    const indexPath = join(tempDir, "index.js");
+    const indexPath = join(tempDir, "index.ts");
     await writeFile(indexPath, "export const x = 1;\n");
 
     const watcher = watch({ input: indexPath });
@@ -160,8 +160,8 @@ describe("watch mode integration", () => {
   });
 
   it("supports array of configs", async () => {
-    const aPath = join(tempDir, "a.js");
-    const bPath = join(tempDir, "b.js");
+    const aPath = join(tempDir, "a.ts");
+    const bPath = join(tempDir, "b.ts");
     await writeFile(aPath, "export const a = 1;\n");
     await writeFile(bPath, "export const b = 2;\n");
 
@@ -174,7 +174,7 @@ describe("watch mode integration", () => {
   });
 
   it("completes build for non-existent input without crashing", async () => {
-    const nonExistentPath = join(tempDir, "does-not-exist.js");
+    const nonExistentPath = join(tempDir, "does-not-exist.ts");
 
     const watcher = watch({ input: nonExistentPath });
     activeWatcher = watcher;
@@ -191,7 +191,7 @@ describe("watch mode integration", () => {
   });
 
   it("emits restart event on build", async () => {
-    const indexPath = join(tempDir, "index.js");
+    const indexPath = join(tempDir, "index.ts");
     await writeFile(indexPath, "export const x = 1;\n");
 
     const watcher = watch({ input: indexPath });

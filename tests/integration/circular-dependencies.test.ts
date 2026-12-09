@@ -24,13 +24,13 @@ describe("circular dependency handling", () => {
   });
 
   it("bundles two modules with a simple circular import", async () => {
-    const aPath = join(tempDir, "a.js");
-    const bPath = join(tempDir, "b.js");
+    const aPath = join(tempDir, "a.ts");
+    const bPath = join(tempDir, "b.ts");
 
     await writeFile(
       aPath,
       [
-        'import { b } from "./b.js";',
+        'import { b } from "./b.ts";',
         "export const a = 'a-val';",
         "export const aUsesB = b;",
         "",
@@ -40,7 +40,7 @@ describe("circular dependency handling", () => {
     await writeFile(
       bPath,
       [
-        'import { a } from "./a.js";',
+        'import { a } from "./a.ts";',
         "export const b = 'b-val';",
         "export const bUsesA = a;",
         "",
@@ -56,23 +56,23 @@ describe("circular dependency handling", () => {
       expect(chunk.code).toContain("a-val");
       expect(chunk.code).toContain("b-val");
       // Internal imports between a and b should be removed
-      expect(chunk.code).not.toContain('from "./b.js"');
-      expect(chunk.code).not.toContain('from "./a.js"');
+      expect(chunk.code).not.toContain('from "./b.ts"');
+      expect(chunk.code).not.toContain('from "./a.ts"');
     }
     await build.close();
   });
 
   it("resolves all modules in a circular graph into watchFiles", async () => {
-    const aPath = join(tempDir, "a.js");
-    const bPath = join(tempDir, "b.js");
+    const aPath = join(tempDir, "a.ts");
+    const bPath = join(tempDir, "b.ts");
 
     await writeFile(
       aPath,
-      'import { b } from "./b.js";\nexport const a = b;\n',
+      'import { b } from "./b.ts";\nexport const a = b;\n',
     );
     await writeFile(
       bPath,
-      'import { a } from "./a.js";\nexport const b = a;\n',
+      'import { a } from "./a.ts";\nexport const b = a;\n',
     );
 
     const build = await rollup({ input: aPath });
@@ -83,21 +83,21 @@ describe("circular dependency handling", () => {
   });
 
   it("handles a three-module circular dependency chain", async () => {
-    const aPath = join(tempDir, "a.js");
-    const bPath = join(tempDir, "b.js");
-    const cPath = join(tempDir, "c.js");
+    const aPath = join(tempDir, "a.ts");
+    const bPath = join(tempDir, "b.ts");
+    const cPath = join(tempDir, "c.ts");
 
     await writeFile(
       aPath,
-      'import { c } from "./c.js";\nexport const a = "a:" + c;\n',
+      'import { c } from "./c.ts";\nexport const a = "a:" + c;\n',
     );
     await writeFile(
       bPath,
-      'import { a } from "./a.js";\nexport const b = "b:" + a;\n',
+      'import { a } from "./a.ts";\nexport const b = "b:" + a;\n',
     );
     await writeFile(
       cPath,
-      'import { b } from "./b.js";\nexport const c = "c:" + b;\n',
+      'import { b } from "./b.ts";\nexport const c = "c:" + b;\n',
     );
 
     const build = await rollup({ input: aPath });
@@ -116,16 +116,16 @@ describe("circular dependency handling", () => {
   });
 
   it("produces valid ES output with circular dependencies", async () => {
-    const aPath = join(tempDir, "a.js");
-    const bPath = join(tempDir, "b.js");
+    const aPath = join(tempDir, "a.ts");
+    const bPath = join(tempDir, "b.ts");
 
     await writeFile(
       aPath,
-      'import { b } from "./b.js";\nexport const a = "hello";\nexport const aUsesB = b;\n',
+      'import { b } from "./b.ts";\nexport const a = "hello";\nexport const aUsesB = b;\n',
     );
     await writeFile(
       bPath,
-      'import { a } from "./a.js";\nexport const b = "world";\nexport const bUsesA = a;\n',
+      'import { a } from "./a.ts";\nexport const b = "world";\nexport const bUsesA = a;\n',
     );
 
     const build = await rollup({ input: aPath });
@@ -140,7 +140,7 @@ describe("circular dependency handling", () => {
   });
 
   it("handles self-referencing module", async () => {
-    const aPath = join(tempDir, "a.js");
+    const aPath = join(tempDir, "a.ts");
 
     await writeFile(
       aPath,

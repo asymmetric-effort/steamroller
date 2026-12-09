@@ -41,6 +41,7 @@ import type {
   TreeShakeResult,
 } from "./tree-shaking/engine.js";
 import { Module } from "./module/Module.js";
+import { typeCheck as typeCheckModules } from "./type-checker/index.js";
 import type * as AST from "./ast/types.js";
 import { FileEmitter } from "./plugins/plugin-context-emit.js";
 import { maybeCreateTypescriptPlugin } from "./plugins/typescript-plugin.js";
@@ -338,6 +339,28 @@ export const rollup = async (
     },
     shimMissingExports: finalOptions.shimMissingExports,
   });
+
+  // Step 6b: Type checking (runs before any optimization)
+  if (finalOptions.strictTypes) {
+    const moduleASTs = graph.modules
+      .filter((m): m is Module => m instanceof Module)
+      .filter((m) => m.code !== null && m.ast !== null)
+      .map((m) => ({
+        file: m.id,
+        ast: m.ast as import("./type-checker/index.js").ModuleAST["ast"],
+        code: m.code as string,
+      }));
+
+    const typeCheckDiagnostics = typeCheckModules(moduleASTs, true);
+    for (const diag of typeCheckDiagnostics) {
+      if (diag.severity === "error") {
+        throw new Error(
+          `Type error in ${diag.loc.file}:${diag.loc.line}:${diag.loc.column}: ${diag.message} [${diag.code}]`,
+        );
+      }
+      warnings.push({ code: diag.code, message: diag.message });
+    }
+  }
 
   // Step 7: Tree-shaking
   let treeShakeResult: TreeShakeResult | undefined;

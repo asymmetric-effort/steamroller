@@ -22,7 +22,7 @@ describe("multiple output formats from same build", () => {
   });
 
   it("generates ES and IIFE from the same build", async () => {
-    const indexPath = join(tempDir, "index.js");
+    const indexPath = join(tempDir, "index.ts");
     await writeFile(
       indexPath,
       "export const value = 42;\nexport const name = 'multi';\n",
@@ -59,7 +59,7 @@ describe("multiple output formats from same build", () => {
   });
 
   it("generates with different banners per format", async () => {
-    const indexPath = join(tempDir, "index.js");
+    const indexPath = join(tempDir, "index.ts");
     await writeFile(indexPath, "export const x = 1;\n");
 
     const build = await rollup({ input: indexPath });
@@ -87,13 +87,13 @@ describe("multiple output formats from same build", () => {
   });
 
   it("generates consistent module IDs across formats", async () => {
-    const helperPath = join(tempDir, "helper.js");
+    const helperPath = join(tempDir, "helper.ts");
     await writeFile(helperPath, "export const h = 'helper';\n");
 
-    const indexPath = join(tempDir, "index.js");
+    const indexPath = join(tempDir, "index.ts");
     await writeFile(
       indexPath,
-      'import { h } from "./helper.js";\nexport const result = h;\n',
+      'import { h } from "./helper.ts";\nexport const result = h;\n',
     );
 
     const build = await rollup({ input: indexPath });
@@ -112,7 +112,7 @@ describe("multiple output formats from same build", () => {
   });
 
   it("writes ES and IIFE to different directories", async () => {
-    const indexPath = join(tempDir, "index.js");
+    const indexPath = join(tempDir, "index.ts");
     await writeFile(indexPath, "export const val = 'dual-output';\n");
 
     const build = await rollup({ input: indexPath });
@@ -144,7 +144,7 @@ describe("multiple output formats from same build", () => {
   });
 
   it("handles external imports differently per format", async () => {
-    const indexPath = join(tempDir, "index.js");
+    const indexPath = join(tempDir, "index.ts");
     await writeFile(
       indexPath,
       'import { readFile } from "node:fs/promises";\nexport const read = readFile;\n',

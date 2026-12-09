@@ -25,7 +25,7 @@ describe("rollup() module graph integration", () => {
   });
 
   it("resolves and loads a single entry module", async () => {
-    const indexPath = join(tempDir, "index.js");
+    const indexPath = join(tempDir, "index.ts");
     await writeFile(indexPath, 'export const greeting = "hello";\n');
 
     const build = await rollup({ input: indexPath });
@@ -37,13 +37,13 @@ describe("rollup() module graph integration", () => {
   });
 
   it("resolves and loads entry with a relative import", async () => {
-    const helperPath = join(tempDir, "helper.js");
+    const helperPath = join(tempDir, "helper.ts");
     await writeFile(helperPath, "export const value = 42;\n");
 
-    const indexPath = join(tempDir, "index.js");
+    const indexPath = join(tempDir, "index.ts");
     await writeFile(
       indexPath,
-      'import { value } from "./helper.js";\nexport const result = value;\n',
+      'import { value } from "./helper.ts";\nexport const result = value;\n',
     );
 
     const build = await rollup({ input: indexPath });
@@ -55,7 +55,7 @@ describe("rollup() module graph integration", () => {
   });
 
   it("handles external modules", async () => {
-    const indexPath = join(tempDir, "index.js");
+    const indexPath = join(tempDir, "index.ts");
     await writeFile(
       indexPath,
       'import fs from "node:fs";\nexport const x = fs;\n',
@@ -73,8 +73,8 @@ describe("rollup() module graph integration", () => {
   });
 
   it("supports multiple entry points", async () => {
-    const aPath = join(tempDir, "a.js");
-    const bPath = join(tempDir, "b.js");
+    const aPath = join(tempDir, "a.ts");
+    const bPath = join(tempDir, "b.ts");
     await writeFile(aPath, "export const a = 1;\n");
     await writeFile(bPath, "export const b = 2;\n");
 
@@ -86,7 +86,7 @@ describe("rollup() module graph integration", () => {
   });
 
   it("passes cache from options through to build", async () => {
-    const indexPath = join(tempDir, "index.js");
+    const indexPath = join(tempDir, "index.ts");
     await writeFile(indexPath, "export const x = 1;\n");
 
     const cache = { modules: [], plugins: {} };
@@ -100,19 +100,19 @@ describe("rollup() module graph integration", () => {
     const libDir = join(tempDir, "lib");
     await mkdir(libDir);
 
-    const utilPath = join(libDir, "util.js");
+    const utilPath = join(libDir, "util.ts");
     await writeFile(utilPath, 'export const util = "util";\n');
 
-    const helperPath = join(tempDir, "helper.js");
+    const helperPath = join(tempDir, "helper.ts");
     await writeFile(
       helperPath,
-      'import { util } from "./lib/util.js";\nexport const helper = util;\n',
+      'import { util } from "./lib/util.ts";\nexport const helper = util;\n',
     );
 
-    const indexPath = join(tempDir, "index.js");
+    const indexPath = join(tempDir, "index.ts");
     await writeFile(
       indexPath,
-      'import { helper } from "./helper.js";\nexport const main = helper;\n',
+      'import { helper } from "./helper.ts";\nexport const main = helper;\n',
     );
 
     const build = await rollup({ input: indexPath });
@@ -125,7 +125,7 @@ describe("rollup() module graph integration", () => {
   });
 
   it("calls plugin hooks during graph construction", async () => {
-    const indexPath = join(tempDir, "index.js");
+    const indexPath = join(tempDir, "index.ts");
     await writeFile(indexPath, "export const x = 1;\n");
 
     const hooksCalled: Array<string> = [];
@@ -151,7 +151,7 @@ describe("rollup() module graph integration", () => {
   });
 
   it("throws on unresolvable entry point", async () => {
-    const missingPath = join(tempDir, "nonexistent.js");
+    const missingPath = join(tempDir, "nonexistent.ts");
 
     await expect(rollup({ input: missingPath })).rejects.toThrow(
       /ENOENT|Could not resolve entry/,
@@ -165,7 +165,7 @@ describe("rollup() module graph integration", () => {
   });
 
   it("generate() produces output from the build", async () => {
-    const indexPath = join(tempDir, "index.js");
+    const indexPath = join(tempDir, "index.ts");
     await writeFile(indexPath, "export const x = 1;\n");
 
     const build = await rollup({ input: indexPath });
@@ -189,7 +189,7 @@ describe("generate() code generation", () => {
   });
 
   it("produces non-empty code from a single module", async () => {
-    const indexPath = join(tempDir, "index.js");
+    const indexPath = join(tempDir, "index.ts");
     await writeFile(indexPath, "export const greeting = 'hello';\n");
 
     const build = await rollup({ input: indexPath });
@@ -206,13 +206,13 @@ describe("generate() code generation", () => {
   });
 
   it("concatenates multiple modules and removes internal imports", async () => {
-    const helperPath = join(tempDir, "helper.js");
+    const helperPath = join(tempDir, "helper.ts");
     await writeFile(helperPath, "export const value = 42;\n");
 
-    const indexPath = join(tempDir, "index.js");
+    const indexPath = join(tempDir, "index.ts");
     await writeFile(
       indexPath,
-      'import { value } from "./helper.js";\nexport const result = value + 1;\n',
+      'import { value } from "./helper.ts";\nexport const result = value + 1;\n',
     );
 
     const build = await rollup({ input: indexPath });
@@ -225,14 +225,14 @@ describe("generate() code generation", () => {
       expect(chunk.code).toContain("42");
       expect(chunk.code).toContain("result");
       // Internal imports should be removed
-      expect(chunk.code).not.toContain('from "./helper.js"');
-      expect(chunk.code).not.toContain("from './helper.js'");
+      expect(chunk.code).not.toContain('from "./helper.ts"');
+      expect(chunk.code).not.toContain("from './helper.ts'");
     }
     await build.close();
   });
 
   it("preserves external imports in ES format", async () => {
-    const indexPath = join(tempDir, "index.js");
+    const indexPath = join(tempDir, "index.ts");
     await writeFile(
       indexPath,
       'import { readFile } from "node:fs/promises";\nexport const read = readFile;\n',
@@ -253,7 +253,7 @@ describe("generate() code generation", () => {
   });
 
   it("generates ES format with import statements for externals", async () => {
-    const indexPath = join(tempDir, "index.js");
+    const indexPath = join(tempDir, "index.ts");
     await writeFile(
       indexPath,
       'import { readFile } from "node:fs/promises";\nexport const read = readFile;\n',
@@ -274,13 +274,13 @@ describe("generate() code generation", () => {
   });
 
   it("includes module IDs in the output chunk", async () => {
-    const helperPath = join(tempDir, "helper.js");
+    const helperPath = join(tempDir, "helper.ts");
     await writeFile(helperPath, "export const h = 1;\n");
 
-    const indexPath = join(tempDir, "index.js");
+    const indexPath = join(tempDir, "index.ts");
     await writeFile(
       indexPath,
-      'import { h } from "./helper.js";\nexport const x = h;\n',
+      'import { h } from "./helper.ts";\nexport const x = h;\n',
     );
 
     const build = await rollup({ input: indexPath });
@@ -295,7 +295,7 @@ describe("generate() code generation", () => {
   });
 
   it("populates exports array from entry module exports", async () => {
-    const indexPath = join(tempDir, "index.js");
+    const indexPath = join(tempDir, "index.ts");
     await writeFile(
       indexPath,
       "export const foo = 1;\nexport const bar = 2;\n",
@@ -313,7 +313,7 @@ describe("generate() code generation", () => {
   });
 
   it("sets facadeModuleId to entry module ID", async () => {
-    const indexPath = join(tempDir, "index.js");
+    const indexPath = join(tempDir, "index.ts");
     await writeFile(indexPath, "export const x = 1;\n");
 
     const build = await rollup({ input: indexPath });
@@ -327,7 +327,7 @@ describe("generate() code generation", () => {
   });
 
   it("applies banner addon to output", async () => {
-    const indexPath = join(tempDir, "index.js");
+    const indexPath = join(tempDir, "index.ts");
     await writeFile(indexPath, "export const x = 1;\n");
 
     const build = await rollup({ input: indexPath });
@@ -344,7 +344,7 @@ describe("generate() code generation", () => {
   });
 
   it("applies footer addon to output", async () => {
-    const indexPath = join(tempDir, "index.js");
+    const indexPath = join(tempDir, "index.ts");
     await writeFile(indexPath, "export const x = 1;\n");
 
     const build = await rollup({ input: indexPath });
@@ -361,7 +361,7 @@ describe("generate() code generation", () => {
   });
 
   it("handles default exports", async () => {
-    const indexPath = join(tempDir, "index.js");
+    const indexPath = join(tempDir, "index.ts");
     await writeFile(indexPath, "const x = 42;\nexport default x;\n");
 
     const build = await rollup({ input: indexPath });
@@ -376,19 +376,19 @@ describe("generate() code generation", () => {
   });
 
   it("handles three-module dependency chain", async () => {
-    const aPath = join(tempDir, "a.js");
+    const aPath = join(tempDir, "a.ts");
     await writeFile(aPath, "export const a = 'aaa';\n");
 
-    const bPath = join(tempDir, "b.js");
+    const bPath = join(tempDir, "b.ts");
     await writeFile(
       bPath,
-      'import { a } from "./a.js";\nexport const b = a + "bbb";\n',
+      'import { a } from "./a.ts";\nexport const b = a + "bbb";\n',
     );
 
-    const indexPath = join(tempDir, "index.js");
+    const indexPath = join(tempDir, "index.ts");
     await writeFile(
       indexPath,
-      'import { b } from "./b.js";\nexport const result = b;\n',
+      'import { b } from "./b.ts";\nexport const result = b;\n',
     );
 
     const build = await rollup({ input: indexPath });
@@ -400,8 +400,8 @@ describe("generate() code generation", () => {
       expect(chunk.code).toContain("bbb");
       expect(chunk.code).toContain("result");
       // Internal imports removed
-      expect(chunk.code).not.toContain('from "./a.js"');
-      expect(chunk.code).not.toContain('from "./b.js"');
+      expect(chunk.code).not.toContain('from "./a.ts"');
+      expect(chunk.code).not.toContain('from "./b.ts"');
     }
     await build.close();
   });

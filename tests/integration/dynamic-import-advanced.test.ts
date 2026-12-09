@@ -25,7 +25,7 @@ describe("dynamic import with code splitting and tree-shaking", () => {
   });
 
   it("tree-shakes unused exports within dynamically imported chunks", async () => {
-    const lazyPath = join(tempDir, "lazy.js");
+    const lazyPath = join(tempDir, "lazy.ts");
     await writeFile(
       lazyPath,
       [
@@ -35,11 +35,11 @@ describe("dynamic import with code splitting and tree-shaking", () => {
       ].join("\n"),
     );
 
-    const indexPath = join(tempDir, "index.js");
+    const indexPath = join(tempDir, "index.ts");
     await writeFile(
       indexPath,
       [
-        "const loadLazy = () => import('./lazy.js');",
+        "const loadLazy = () => import('./lazy.ts');",
         "export { loadLazy };",
         "",
       ].join("\n"),
@@ -70,21 +70,21 @@ describe("dynamic import with code splitting and tree-shaking", () => {
   });
 
   it("static and dynamic imports to the same module", async () => {
-    const sharedPath = join(tempDir, "shared.js");
+    const sharedPath = join(tempDir, "shared.ts");
     await writeFile(sharedPath, "export const shared = 'shared-value';\n");
 
-    const staticDepPath = join(tempDir, "static-dep.js");
+    const staticDepPath = join(tempDir, "static-dep.ts");
     await writeFile(
       staticDepPath,
-      'import { shared } from "./shared.js";\nexport const dep = shared;\n',
+      'import { shared } from "./shared.ts";\nexport const dep = shared;\n',
     );
 
-    const indexPath = join(tempDir, "index.js");
+    const indexPath = join(tempDir, "index.ts");
     await writeFile(
       indexPath,
       [
-        'import { dep } from "./static-dep.js";',
-        "const loadShared = () => import('./shared.js');",
+        'import { dep } from "./static-dep.ts";',
+        "const loadShared = () => import('./shared.ts');",
         "export { dep, loadShared };",
         "",
       ].join("\n"),
@@ -114,19 +114,19 @@ describe("dynamic import with code splitting and tree-shaking", () => {
   });
 
   it("dynamic import chain: A -> dynamic B -> dynamic C", async () => {
-    const cPath = join(tempDir, "c.js");
+    const cPath = join(tempDir, "c.ts");
     await writeFile(cPath, "export const c = 'deep-dynamic';\n");
 
-    const bPath = join(tempDir, "b.js");
+    const bPath = join(tempDir, "b.ts");
     await writeFile(
       bPath,
-      "const loadC = () => import('./c.js');\nexport { loadC };\nexport const b = 'mid-dynamic';\n",
+      "const loadC = () => import('./c.ts');\nexport { loadC };\nexport const b = 'mid-dynamic';\n",
     );
 
-    const aPath = join(tempDir, "a.js");
+    const aPath = join(tempDir, "a.ts");
     await writeFile(
       aPath,
-      "const loadB = () => import('./b.js');\nexport { loadB };\n",
+      "const loadB = () => import('./b.ts');\nexport { loadB };\n",
     );
 
     const build = await rollup({ input: aPath, treeshake: false });
@@ -148,16 +148,16 @@ describe("dynamic import with code splitting and tree-shaking", () => {
   });
 
   it("code splitting preserves exports metadata in dynamic chunks", async () => {
-    const lazyPath = join(tempDir, "lazy.js");
+    const lazyPath = join(tempDir, "lazy.ts");
     await writeFile(
       lazyPath,
       "export const alpha = 'a';\nexport const beta = 'b';\n",
     );
 
-    const indexPath = join(tempDir, "index.js");
+    const indexPath = join(tempDir, "index.ts");
     await writeFile(
       indexPath,
-      "const load = () => import('./lazy.js');\nexport { load };\n",
+      "const load = () => import('./lazy.ts');\nexport { load };\n",
     );
 
     const build = await rollup({ input: indexPath, treeshake: false });

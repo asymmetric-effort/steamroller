@@ -23,7 +23,7 @@ describe("plugin hook lifecycle", () => {
   });
 
   it("fires build hooks in correct order: options → buildStart → resolveId → load → transform → moduleParsed → buildEnd", async () => {
-    const indexPath = join(tempDir, "index.js");
+    const indexPath = join(tempDir, "index.ts");
     await writeFile(indexPath, "export const x = 1;\n");
 
     const hooksCalled: Array<string> = [];
@@ -85,7 +85,7 @@ describe("plugin hook lifecycle", () => {
   });
 
   it("fires output hooks during generate: renderStart → renderChunk → generateBundle", async () => {
-    const indexPath = join(tempDir, "index.js");
+    const indexPath = join(tempDir, "index.ts");
     await writeFile(indexPath, "export const x = 1;\n");
 
     const hooksCalled: Array<string> = [];
@@ -127,7 +127,7 @@ describe("plugin hook lifecycle", () => {
   });
 
   it("fires writeBundle hook after writing to disk", async () => {
-    const indexPath = join(tempDir, "index.js");
+    const indexPath = join(tempDir, "index.ts");
     await writeFile(indexPath, "export const x = 1;\n");
 
     const outDir = join(tempDir, "dist");
@@ -148,7 +148,7 @@ describe("plugin hook lifecycle", () => {
       plugins: [plugin],
     });
 
-    await build.write({ format: "es", file: join(outDir, "bundle.js") });
+    await build.write({ format: "es", file: join(outDir, "bundle.ts") });
 
     expect(hooksCalled).toContain("generateBundle");
     expect(hooksCalled).toContain("writeBundle");
@@ -161,7 +161,7 @@ describe("plugin hook lifecycle", () => {
   });
 
   it("fires closeBundle hook on close()", async () => {
-    const indexPath = join(tempDir, "index.js");
+    const indexPath = join(tempDir, "index.ts");
     await writeFile(indexPath, "export const x = 1;\n");
 
     const hooksCalled: Array<string> = [];
@@ -184,7 +184,7 @@ describe("plugin hook lifecycle", () => {
   });
 
   it("fires full lifecycle in order: build → generate → write → close", async () => {
-    const indexPath = join(tempDir, "index.js");
+    const indexPath = join(tempDir, "index.ts");
     await writeFile(indexPath, "export const x = 1;\n");
 
     const outDir = join(tempDir, "dist");
@@ -240,7 +240,7 @@ describe("plugin hook lifecycle", () => {
       plugins: [plugin],
     });
 
-    await build.write({ format: "es", file: join(outDir, "bundle.js") });
+    await build.write({ format: "es", file: join(outDir, "bundle.ts") });
     await build.close();
 
     // Verify the complete lifecycle order
@@ -274,7 +274,7 @@ describe("plugin hook lifecycle", () => {
   });
 
   it("passes correct arguments to renderStart", async () => {
-    const indexPath = join(tempDir, "index.js");
+    const indexPath = join(tempDir, "index.ts");
     await writeFile(indexPath, "export const x = 1;\n");
 
     let capturedOutputOptions: NormalizedOutputOptions | undefined;
@@ -303,7 +303,7 @@ describe("plugin hook lifecycle", () => {
   });
 
   it("passes code and chunk info to renderChunk", async () => {
-    const indexPath = join(tempDir, "index.js");
+    const indexPath = join(tempDir, "index.ts");
     await writeFile(indexPath, "export const x = 1;\n");
 
     let capturedCode: string | undefined;
@@ -334,7 +334,7 @@ describe("plugin hook lifecycle", () => {
   });
 
   it("renderChunk can transform the output code", async () => {
-    const indexPath = join(tempDir, "index.js");
+    const indexPath = join(tempDir, "index.ts");
     await writeFile(indexPath, "export const x = 1;\n");
 
     const plugin: Plugin = {
@@ -359,7 +359,7 @@ describe("plugin hook lifecycle", () => {
   });
 
   it("fires renderError when an error occurs during rendering", async () => {
-    const indexPath = join(tempDir, "index.js");
+    const indexPath = join(tempDir, "index.ts");
     await writeFile(indexPath, "export const x = 1;\n");
 
     let renderErrorCalled = false;
@@ -393,7 +393,7 @@ describe("plugin hook lifecycle", () => {
   });
 
   it("passes isWrite=true to generateBundle during write()", async () => {
-    const indexPath = join(tempDir, "index.js");
+    const indexPath = join(tempDir, "index.ts");
     await writeFile(indexPath, "export const x = 1;\n");
 
     const outDir = join(tempDir, "dist");
@@ -411,7 +411,7 @@ describe("plugin hook lifecycle", () => {
       plugins: [plugin],
     });
 
-    await build.write({ format: "es", file: join(outDir, "bundle.js") });
+    await build.write({ format: "es", file: join(outDir, "bundle.ts") });
 
     expect(capturedIsWrite).toBe(true);
 
@@ -419,7 +419,7 @@ describe("plugin hook lifecycle", () => {
   });
 
   it("passes isWrite=false to generateBundle during generate()", async () => {
-    const indexPath = join(tempDir, "index.js");
+    const indexPath = join(tempDir, "index.ts");
     await writeFile(indexPath, "export const x = 1;\n");
 
     let capturedIsWrite: boolean | undefined;
@@ -444,13 +444,13 @@ describe("plugin hook lifecycle", () => {
   });
 
   it("fires resolveDynamicImport for dynamic imports before resolveId", async () => {
-    const helperPath = join(tempDir, "helper.js");
+    const helperPath = join(tempDir, "helper.ts");
     await writeFile(helperPath, "export const h = 42;\n");
 
-    const indexPath = join(tempDir, "index.js");
+    const indexPath = join(tempDir, "index.ts");
     await writeFile(
       indexPath,
-      'const mod = import("./helper.js");\nexport const x = mod;\n',
+      'const mod = import("./helper.ts");\nexport const x = mod;\n',
     );
 
     const hooksCalled: Array<string> = [];
@@ -482,13 +482,13 @@ describe("plugin hook lifecycle", () => {
   });
 
   it("fires moduleParsed for each loaded module", async () => {
-    const helperPath = join(tempDir, "helper.js");
+    const helperPath = join(tempDir, "helper.ts");
     await writeFile(helperPath, "export const h = 1;\n");
 
-    const indexPath = join(tempDir, "index.js");
+    const indexPath = join(tempDir, "index.ts");
     await writeFile(
       indexPath,
-      'import { h } from "./helper.js";\nexport const x = h;\n',
+      'import { h } from "./helper.ts";\nexport const x = h;\n',
     );
 
     let moduleParsedCount = 0;
@@ -512,7 +512,7 @@ describe("plugin hook lifecycle", () => {
   });
 
   it("multiple plugins receive hooks in registration order", async () => {
-    const indexPath = join(tempDir, "index.js");
+    const indexPath = join(tempDir, "index.ts");
     await writeFile(indexPath, "export const x = 1;\n");
 
     const order: Array<string> = [];

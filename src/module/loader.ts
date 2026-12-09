@@ -142,7 +142,7 @@ export class ModuleLoader {
     this.loadHooks = options.loadHooks;
     this.transformHooks = options.transformHooks;
     this.moduleParsedHooks = options.moduleParsedHooks;
-    this.typescriptOnly = options.typescriptOnly ?? false;
+    this.typescriptOnly = options.typescriptOnly ?? true;
   }
 
   /**

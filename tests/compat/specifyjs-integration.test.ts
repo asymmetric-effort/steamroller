@@ -82,7 +82,7 @@ const scaffoldProject = async (dir: string): Promise<string> => {
 
   await write(
     dir,
-    "utils/strings.js",
+    "utils/strings.ts",
     [
       "export const capitalize = (s) => s.charAt(0).toUpperCase() + s.slice(1);",
       "export const slugify = (s) => s.toLowerCase().replace(/\\s+/g, '-');",
@@ -92,7 +92,7 @@ const scaffoldProject = async (dir: string): Promise<string> => {
 
   await write(
     dir,
-    "utils/arrays.js",
+    "utils/arrays.ts",
     [
       "export const unique = (arr) => Array.from(new Set(arr));",
       "export const chunk = (arr, size) => {",
@@ -106,7 +106,7 @@ const scaffoldProject = async (dir: string): Promise<string> => {
 
   await write(
     dir,
-    "utils/guards.js",
+    "utils/guards.ts",
     [
       'export const isString = (v) => typeof v === "string";',
       'export const isNumber = (v) => typeof v === "number" && !Number.isNaN(v);',
@@ -118,7 +118,7 @@ const scaffoldProject = async (dir: string): Promise<string> => {
   // Test-only utility -- should be tree-shaken from production bundles
   await write(
     dir,
-    "utils/test-helpers.js",
+    "utils/test-helpers.ts",
     [
       "export const mockFetch = () => Promise.resolve({ ok: true, json: function() { return {}; } });",
       "export const createFixture = (name) => ({ id: 1, name: name });",
@@ -129,11 +129,11 @@ const scaffoldProject = async (dir: string): Promise<string> => {
 
   await write(
     dir,
-    "utils/index.js",
+    "utils/index.ts",
     [
-      'import { capitalize, slugify } from "./strings.js";',
-      'import { unique, chunk } from "./arrays.js";',
-      'import { isString, isNumber, isDefined } from "./guards.js";',
+      'import { capitalize, slugify } from "./strings.ts";',
+      'import { unique, chunk } from "./arrays.ts";',
+      'import { isString, isNumber, isDefined } from "./guards.ts";',
       "// NOTE: test-helpers intentionally NOT imported from barrel",
       "export { capitalize, slugify, unique, chunk, isString, isNumber, isDefined };",
       "",
@@ -144,7 +144,7 @@ const scaffoldProject = async (dir: string): Promise<string> => {
 
   await write(
     dir,
-    "core/base.js",
+    "core/base.ts",
     [
       "export class BaseSpec {",
       "  constructor(name) {",
@@ -166,9 +166,9 @@ const scaffoldProject = async (dir: string): Promise<string> => {
   // registry.js and validator.js form a circular dependency
   await write(
     dir,
-    "core/registry.js",
+    "core/registry.ts",
     [
-      'import { createValidator } from "./validator.js";',
+      'import { createValidator } from "./validator.ts";',
       "",
       "const specs = new Map();",
       "",
@@ -189,10 +189,10 @@ const scaffoldProject = async (dir: string): Promise<string> => {
 
   await write(
     dir,
-    "core/validator.js",
+    "core/validator.ts",
     [
-      'import { BaseSpec } from "./base.js";',
-      'import { register } from "./registry.js";',
+      'import { BaseSpec } from "./base.ts";',
+      'import { register } from "./registry.ts";',
       "",
       "export const createValidator = (name, rules) => {",
       "  const spec = new BaseSpec(name);",
@@ -211,7 +211,7 @@ const scaffoldProject = async (dir: string): Promise<string> => {
 
   await write(
     dir,
-    "core/emitter.js",
+    "core/emitter.ts",
     [
       "export class EventEmitter {",
       "  constructor() {",
@@ -233,7 +233,7 @@ const scaffoldProject = async (dir: string): Promise<string> => {
 
   await write(
     dir,
-    "core/pipeline.js",
+    "core/pipeline.ts",
     [
       "export const createPipeline = (fns) => {",
       "  return async (input) => {",
@@ -248,13 +248,13 @@ const scaffoldProject = async (dir: string): Promise<string> => {
 
   await write(
     dir,
-    "core/index.js",
+    "core/index.ts",
     [
-      'import { BaseSpec } from "./base.js";',
-      'import { register, lookup, createAndRegister } from "./registry.js";',
-      'import { createValidator, createAndAutoRegister } from "./validator.js";',
-      'import { EventEmitter } from "./emitter.js";',
-      'import { createPipeline } from "./pipeline.js";',
+      'import { BaseSpec } from "./base.ts";',
+      'import { register, lookup, createAndRegister } from "./registry.ts";',
+      'import { createValidator, createAndAutoRegister } from "./validator.ts";',
+      'import { EventEmitter } from "./emitter.ts";',
+      'import { createPipeline } from "./pipeline.ts";',
       "export { BaseSpec, register, lookup, createAndRegister, createValidator, createAndAutoRegister, EventEmitter, createPipeline };",
       "",
     ].join("\n"),
@@ -264,9 +264,9 @@ const scaffoldProject = async (dir: string): Promise<string> => {
 
   await write(
     dir,
-    "api/request.js",
+    "api/request.ts",
     [
-      'import { isString } from "../utils/guards.js";',
+      'import { isString } from "../utils/guards.ts";',
       "",
       "export const createRequest = (method, url, body) => {",
       '  if (!isString(url)) throw new TypeError("url must be a string");',
@@ -284,7 +284,7 @@ const scaffoldProject = async (dir: string): Promise<string> => {
 
   await write(
     dir,
-    "api/response.js",
+    "api/response.ts",
     [
       "export const createResponse = (status, data) => ({",
       "  status: status,",
@@ -299,11 +299,11 @@ const scaffoldProject = async (dir: string): Promise<string> => {
 
   await write(
     dir,
-    "api/client.js",
+    "api/client.ts",
     [
-      'import { createRequest, withHeader } from "./request.js";',
-      'import { createResponse } from "./response.js";',
-      'import { EventEmitter } from "../core/emitter.js";',
+      'import { createRequest, withHeader } from "./request.ts";',
+      'import { createResponse } from "./response.ts";',
+      'import { EventEmitter } from "../core/emitter.ts";',
       "",
       "export const createClient = (baseUrl) => {",
       "  var emitter = new EventEmitter();",
@@ -329,11 +329,11 @@ const scaffoldProject = async (dir: string): Promise<string> => {
 
   await write(
     dir,
-    "api/index.js",
+    "api/index.ts",
     [
-      'import { createClient } from "./client.js";',
-      'import { createRequest, withHeader } from "./request.js";',
-      'import { createResponse, isOk } from "./response.js";',
+      'import { createClient } from "./client.ts";',
+      'import { createRequest, withHeader } from "./request.ts";',
+      'import { createResponse, isOk } from "./response.ts";',
       "export { createClient, createRequest, withHeader, createResponse, isOk };",
       "",
     ].join("\n"),
@@ -343,15 +343,15 @@ const scaffoldProject = async (dir: string): Promise<string> => {
   // Imports through barrel files to exercise the full module graph (15+
   // modules across the dependency tree).
 
-  const entryPath = join(dir, "index.js");
+  const entryPath = join(dir, "index.ts");
   await write(
     dir,
-    "index.js",
+    "index.ts",
     [
       "// SpecifyJS main entry -- re-exports from all subpackages",
-      'import { capitalize, slugify, unique, chunk, isString, isNumber, isDefined } from "./utils/index.js";',
-      'import { BaseSpec, register, lookup, createAndRegister, createValidator, createAndAutoRegister, EventEmitter, createPipeline } from "./core/index.js";',
-      'import { createClient, createRequest, withHeader, createResponse, isOk } from "./api/index.js";',
+      'import { capitalize, slugify, unique, chunk, isString, isNumber, isDefined } from "./utils/index.ts";',
+      'import { BaseSpec, register, lookup, createAndRegister, createValidator, createAndAutoRegister, EventEmitter, createPipeline } from "./core/index.ts";',
+      'import { createClient, createRequest, withHeader, createResponse, isOk } from "./api/index.ts";',
       "export { capitalize, slugify, unique, chunk, isString, isNumber, isDefined };",
       "export { BaseSpec, register, lookup, createAndRegister, createValidator, createAndAutoRegister, EventEmitter, createPipeline };",
       "export { createClient, createRequest, withHeader, createResponse, isOk };",

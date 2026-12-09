@@ -159,10 +159,10 @@ describe("normalizeInput", () => {
   });
 
   it("normalizes an array of strings using filenames as keys", () => {
-    const result = normalizeInput(["./src/index.ts", "./src/other.js"]);
+    const result = normalizeInput(["./src/index.ts", "./src/other.ts"]);
     expect(result).toEqual({
       index: "./src/index.ts",
-      other: "./src/other.js",
+      other: "./src/other.ts",
     });
   });
 

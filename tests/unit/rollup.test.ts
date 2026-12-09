@@ -324,8 +324,8 @@ describe("rollup", () => {
   it("handles multi-module build with imports and exports", async () => {
     const modules: Record<string, string> = {
       "src/index.ts":
-        'import { helper } from "./helper.js";\nexport const main = helper;\n',
-      "src/helper.js": "export const helper = 42;\n",
+        'import { helper } from "./helper.ts";\nexport const main = helper;\n',
+      "src/helper.ts": "export const helper = 42;\n",
     };
     const plugin: Plugin = {
       name: "multi-module",
@@ -340,9 +340,9 @@ describe("rollup", () => {
             resolvedBy: "virtual",
           };
         }
-        if (source === "./helper.js" && importer === "src/index.ts") {
+        if (source === "./helper.ts" && importer === "src/index.ts") {
           return {
-            id: "src/helper.js",
+            id: "src/helper.ts",
             external: false,
             moduleSideEffects: true,
             syntheticNamedExports: false,
@@ -380,8 +380,8 @@ describe("rollup", () => {
   it("handles multi-module build with cross-module tree-shaking", async () => {
     const modules: Record<string, string> = {
       "src/index.ts":
-        'import { helper } from "./helper.js";\nexport const main = helper;\n',
-      "src/helper.js": "export const helper = 42;\nexport const unused = 99;\n",
+        'import { helper } from "./helper.ts";\nexport const main = helper;\n',
+      "src/helper.ts": "export const helper = 42;\nexport const unused = 99;\n",
     };
     const plugin: Plugin = {
       name: "multi-treeshake",
@@ -396,9 +396,9 @@ describe("rollup", () => {
             resolvedBy: "virtual",
           };
         }
-        if (source === "./helper.js" && importer === "src/index.ts") {
+        if (source === "./helper.ts" && importer === "src/index.ts") {
           return {
-            id: "src/helper.js",
+            id: "src/helper.ts",
             external: false,
             moduleSideEffects: true,
             syntheticNamedExports: false,
@@ -426,8 +426,8 @@ describe("rollup", () => {
 
   it("handles export all re-export in entry module", async () => {
     const modules: Record<string, string> = {
-      "src/index.ts": 'export * from "./helper.js";\n',
-      "src/helper.js": "export const helper = 42;\n",
+      "src/index.ts": 'export * from "./helper.ts";\n',
+      "src/helper.ts": "export const helper = 42;\n",
     };
     const plugin: Plugin = {
       name: "export-all",
@@ -442,9 +442,9 @@ describe("rollup", () => {
             resolvedBy: "virtual",
           };
         }
-        if (source === "./helper.js" && importer === "src/index.ts") {
+        if (source === "./helper.ts" && importer === "src/index.ts") {
           return {
-            id: "src/helper.js",
+            id: "src/helper.ts",
             external: false,
             moduleSideEffects: true,
             syntheticNamedExports: false,

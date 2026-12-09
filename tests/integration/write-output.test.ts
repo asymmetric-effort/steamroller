@@ -31,7 +31,7 @@ describe("write() file output", () => {
   });
 
   it("writes ES module output to dir", async () => {
-    const indexPath = join(inputDir, "index.js");
+    const indexPath = join(inputDir, "index.ts");
     await writeFile(indexPath, "export const greeting = 'hello';\n");
 
     const build = await rollup({ input: indexPath });
@@ -52,7 +52,7 @@ describe("write() file output", () => {
   });
 
   it("output matches generate() code exactly", async () => {
-    const indexPath = join(inputDir, "index.js");
+    const indexPath = join(inputDir, "index.ts");
     await writeFile(indexPath, "export const x = 42;\nexport const y = 99;\n");
 
     const build = await rollup({ input: indexPath });
@@ -74,7 +74,7 @@ describe("write() file output", () => {
   });
 
   it("generates valid JavaScript that can be evaluated", async () => {
-    const indexPath = join(inputDir, "index.js");
+    const indexPath = join(inputDir, "index.ts");
     await writeFile(indexPath, "export const value = 123;\n");
 
     const build = await rollup({ input: indexPath });
@@ -93,10 +93,10 @@ describe("write() file output", () => {
   });
 
   it("writes to a specific file path using options.file", async () => {
-    const indexPath = join(inputDir, "index.js");
+    const indexPath = join(inputDir, "index.ts");
     await writeFile(indexPath, "export const msg = 'file-test';\n");
 
-    const outputFile = join(outputDir, "custom-name.js");
+    const outputFile = join(outputDir, "custom-name.ts");
     const build = await rollup({ input: indexPath });
     await build.write({ file: outputFile, format: "es" });
 
@@ -108,7 +108,7 @@ describe("write() file output", () => {
   });
 
   it("creates output directory if it does not exist", async () => {
-    const indexPath = join(inputDir, "index.js");
+    const indexPath = join(inputDir, "index.ts");
     await writeFile(indexPath, "export const x = 1;\n");
 
     const nestedDir = join(outputDir, "deeply", "nested", "path");
@@ -123,10 +123,10 @@ describe("write() file output", () => {
   });
 
   it("creates parent directory for options.file if it does not exist", async () => {
-    const indexPath = join(inputDir, "index.js");
+    const indexPath = join(inputDir, "index.ts");
     await writeFile(indexPath, "export const x = 1;\n");
 
-    const outputFile = join(outputDir, "sub", "dir", "output.js");
+    const outputFile = join(outputDir, "sub", "dir", "output.ts");
     const build = await rollup({ input: indexPath });
     await build.write({ file: outputFile, format: "es" });
 
@@ -137,7 +137,7 @@ describe("write() file output", () => {
   });
 
   it("writes ES format with export statements", async () => {
-    const indexPath = join(inputDir, "index.js");
+    const indexPath = join(inputDir, "index.ts");
     await writeFile(indexPath, "export const answer = 42;\n");
 
     const build = await rollup({ input: indexPath });
@@ -152,13 +152,13 @@ describe("write() file output", () => {
   });
 
   it("writes multi-module bundle correctly", async () => {
-    const helperPath = join(inputDir, "helper.js");
+    const helperPath = join(inputDir, "helper.ts");
     await writeFile(helperPath, "export const helper = 'helper-value';\n");
 
-    const indexPath = join(inputDir, "index.js");
+    const indexPath = join(inputDir, "index.ts");
     await writeFile(
       indexPath,
-      'import { helper } from "./helper.js";\nexport const result = helper;\n',
+      'import { helper } from "./helper.ts";\nexport const result = helper;\n',
     );
 
     const build = await rollup({ input: indexPath });
@@ -169,13 +169,13 @@ describe("write() file output", () => {
     expect(fileContent).toContain("helper-value");
     expect(fileContent).toContain("result");
     // Internal imports should be removed
-    expect(fileContent).not.toContain('from "./helper.js"');
+    expect(fileContent).not.toContain('from "./helper.ts"');
 
     await build.close();
   });
 
   it("defaults to 'dist' directory when neither dir nor file is specified", async () => {
-    const indexPath = join(inputDir, "index.js");
+    const indexPath = join(inputDir, "index.ts");
     await writeFile(indexPath, "export const x = 1;\n");
 
     // Change to tempDir so 'dist' is created there
@@ -197,7 +197,7 @@ describe("write() file output", () => {
   });
 
   it("throws error when write() is called after close()", async () => {
-    const indexPath = join(inputDir, "index.js");
+    const indexPath = join(inputDir, "index.ts");
     await writeFile(indexPath, "export const x = 1;\n");
 
     const build = await rollup({ input: indexPath });
@@ -209,7 +209,7 @@ describe("write() file output", () => {
   });
 
   it("returns RollupOutput with correct chunk metadata", async () => {
-    const indexPath = join(inputDir, "index.js");
+    const indexPath = join(inputDir, "index.ts");
     await writeFile(indexPath, "export const a = 1;\nexport const b = 2;\n");
 
     const build = await rollup({ input: indexPath });

@@ -30,7 +30,7 @@ describe("large module graph (10+ modules)", () => {
     // Create modules m0 through m9
     // Each imports the previous one
     for (let i = 0; i < 10; i++) {
-      const filePath = join(tempDir, `m${i}.js`);
+      const filePath = join(tempDir, `m${i}.ts`);
       paths.push(filePath);
 
       if (i === 0) {
@@ -38,7 +38,7 @@ describe("large module graph (10+ modules)", () => {
       } else {
         await writeFile(
           filePath,
-          `import { v${i - 1} } from "./m${i - 1}.js";\nexport const v${i} = v${i - 1} + '-${i}';\n`,
+          `import { v${i - 1} } from "./m${i - 1}.ts";\nexport const v${i} = v${i - 1} + '-${i}';\n`,
         );
       }
     }
@@ -55,7 +55,7 @@ describe("large module graph (10+ modules)", () => {
       expect(chunk.moduleIds.length).toBe(10);
       // No internal imports remaining
       for (let i = 0; i < 9; i++) {
-        expect(chunk.code).not.toContain(`from "./m${i}.js"`);
+        expect(chunk.code).not.toContain(`from "./m${i}.ts"`);
       }
     }
     await build.close();
@@ -63,27 +63,27 @@ describe("large module graph (10+ modules)", () => {
 
   it("handles diamond dependency pattern with shared module", async () => {
     // Diamond: entry -> left, entry -> right, left -> shared, right -> shared
-    const sharedPath = join(tempDir, "shared.js");
+    const sharedPath = join(tempDir, "shared.ts");
     await writeFile(sharedPath, "export const shared = 'diamond-shared';\n");
 
-    const leftPath = join(tempDir, "left.js");
+    const leftPath = join(tempDir, "left.ts");
     await writeFile(
       leftPath,
-      'import { shared } from "./shared.js";\nexport const left = "left:" + shared;\n',
+      'import { shared } from "./shared.ts";\nexport const left = "left:" + shared;\n',
     );
 
-    const rightPath = join(tempDir, "right.js");
+    const rightPath = join(tempDir, "right.ts");
     await writeFile(
       rightPath,
-      'import { shared } from "./shared.js";\nexport const right = "right:" + shared;\n',
+      'import { shared } from "./shared.ts";\nexport const right = "right:" + shared;\n',
     );
 
-    const entryPath = join(tempDir, "entry.js");
+    const entryPath = join(tempDir, "entry.ts");
     await writeFile(
       entryPath,
       [
-        'import { left } from "./left.js";',
-        'import { right } from "./right.js";',
+        'import { left } from "./left.ts";',
+        'import { right } from "./right.ts";',
         "export const result = { left, right };",
         "",
       ].join("\n"),
@@ -108,30 +108,30 @@ describe("large module graph (10+ modules)", () => {
     // entry -> usedA -> usedB
     // entry -> unusedC -> unusedD
 
-    const usedBPath = join(tempDir, "usedB.js");
+    const usedBPath = join(tempDir, "usedB.ts");
     await writeFile(usedBPath, "export const usedB = 'keep-B';\n");
 
-    const usedAPath = join(tempDir, "usedA.js");
+    const usedAPath = join(tempDir, "usedA.ts");
     await writeFile(
       usedAPath,
-      'import { usedB } from "./usedB.js";\nexport const usedA = "keep-A:" + usedB;\n',
+      'import { usedB } from "./usedB.ts";\nexport const usedA = "keep-A:" + usedB;\n',
     );
 
-    const unusedDPath = join(tempDir, "unusedD.js");
+    const unusedDPath = join(tempDir, "unusedD.ts");
     await writeFile(unusedDPath, "export const unusedD = 'drop-D';\n");
 
-    const unusedCPath = join(tempDir, "unusedC.js");
+    const unusedCPath = join(tempDir, "unusedC.ts");
     await writeFile(
       unusedCPath,
-      'import { unusedD } from "./unusedD.js";\nexport const unusedC = "drop-C:" + unusedD;\n',
+      'import { unusedD } from "./unusedD.ts";\nexport const unusedC = "drop-C:" + unusedD;\n',
     );
 
-    const entryPath = join(tempDir, "entry.js");
+    const entryPath = join(tempDir, "entry.ts");
     await writeFile(
       entryPath,
       [
-        'import { usedA } from "./usedA.js";',
-        'import { unusedC } from "./unusedC.js";',
+        'import { usedA } from "./usedA.ts";',
+        'import { unusedC } from "./unusedC.ts";',
         "export const result = usedA;",
         "",
       ].join("\n"),
@@ -157,30 +157,30 @@ describe("large module graph (10+ modules)", () => {
     await mkdir(libDir);
     await mkdir(utilsDir);
 
-    const formatPath = join(utilsDir, "format.js");
+    const formatPath = join(utilsDir, "format.ts");
     await writeFile(formatPath, "export const format = (x) => `[${x}]`;\n");
 
-    const validatePath = join(utilsDir, "validate.js");
+    const validatePath = join(utilsDir, "validate.ts");
     await writeFile(
       validatePath,
       "export const validate = (x) => x !== null;\n",
     );
 
-    const corePath = join(libDir, "core.js");
+    const corePath = join(libDir, "core.ts");
     await writeFile(
       corePath,
       [
-        'import { format } from "./utils/format.js";',
-        'import { validate } from "./utils/validate.js";',
+        'import { format } from "./utils/format.ts";',
+        'import { validate } from "./utils/validate.ts";',
         "export const process = (x) => validate(x) ? format(x) : 'invalid';",
         "",
       ].join("\n"),
     );
 
-    const entryPath = join(tempDir, "index.js");
+    const entryPath = join(tempDir, "index.ts");
     await writeFile(
       entryPath,
-      'import { process } from "./lib/core.js";\nexport { process };\n',
+      'import { process } from "./lib/core.ts";\nexport { process };\n',
     );
 
     const build = await rollup({ input: entryPath });
@@ -201,72 +201,72 @@ describe("large module graph (10+ modules)", () => {
     // Dynamic from a: -> lazy3
     // Each lazy module imports a static util
 
-    const utilPath = join(tempDir, "util.js");
+    const utilPath = join(tempDir, "util.ts");
     await writeFile(utilPath, "export const util = 'shared-util';\n");
 
-    const ePath = join(tempDir, "e.js");
+    const ePath = join(tempDir, "e.ts");
     await writeFile(ePath, "export const e = 'e-val';\n");
 
-    const dPath = join(tempDir, "d.js");
+    const dPath = join(tempDir, "d.ts");
     await writeFile(
       dPath,
-      'import { e } from "./e.js";\nexport const d = "d:" + e;\n',
+      'import { e } from "./e.ts";\nexport const d = "d:" + e;\n',
     );
 
-    const cPath = join(tempDir, "c.js");
+    const cPath = join(tempDir, "c.ts");
     await writeFile(
       cPath,
-      'import { d } from "./d.js";\nexport const c = "c:" + d;\n',
+      'import { d } from "./d.ts";\nexport const c = "c:" + d;\n',
     );
 
-    const bPath = join(tempDir, "b.js");
+    const bPath = join(tempDir, "b.ts");
     await writeFile(
       bPath,
-      'import { c } from "./c.js";\nexport const b = "b:" + c;\n',
+      'import { c } from "./c.ts";\nexport const b = "b:" + c;\n',
     );
 
-    const lazy2Path = join(tempDir, "lazy2.js");
+    const lazy2Path = join(tempDir, "lazy2.ts");
     await writeFile(
       lazy2Path,
-      'import { util } from "./util.js";\nexport const lazy2 = "lazy2:" + util;\n',
+      'import { util } from "./util.ts";\nexport const lazy2 = "lazy2:" + util;\n',
     );
 
-    const lazy1Path = join(tempDir, "lazy1.js");
+    const lazy1Path = join(tempDir, "lazy1.ts");
     await writeFile(
       lazy1Path,
       [
-        'import { util } from "./util.js";',
-        "const loadLazy2 = () => import('./lazy2.js');",
+        'import { util } from "./util.ts";',
+        "const loadLazy2 = () => import('./lazy2.ts');",
         "export const lazy1 = 'lazy1:' + util;",
         "export { loadLazy2 };",
         "",
       ].join("\n"),
     );
 
-    const lazy3Path = join(tempDir, "lazy3.js");
+    const lazy3Path = join(tempDir, "lazy3.ts");
     await writeFile(
       lazy3Path,
-      'import { util } from "./util.js";\nexport const lazy3 = "lazy3:" + util;\n',
+      'import { util } from "./util.ts";\nexport const lazy3 = "lazy3:" + util;\n',
     );
 
-    const aPath = join(tempDir, "a.js");
+    const aPath = join(tempDir, "a.ts");
     await writeFile(
       aPath,
       [
-        'import { b } from "./b.js";',
-        "const loadLazy3 = () => import('./lazy3.js');",
+        'import { b } from "./b.ts";',
+        "const loadLazy3 = () => import('./lazy3.ts');",
         "export const a = 'a:' + b;",
         "export { loadLazy3 };",
         "",
       ].join("\n"),
     );
 
-    const entryPath = join(tempDir, "entry.js");
+    const entryPath = join(tempDir, "entry.ts");
     await writeFile(
       entryPath,
       [
-        'import { a } from "./a.js";',
-        "const loadLazy1 = () => import('./lazy1.js');",
+        'import { a } from "./a.ts";',
+        "const loadLazy1 = () => import('./lazy1.ts');",
         "export { a, loadLazy1 };",
         "",
       ].join("\n"),
@@ -295,19 +295,19 @@ describe("large module graph (10+ modules)", () => {
   });
 
   it("handles multiple entry points sharing dependencies", async () => {
-    const sharedPath = join(tempDir, "shared.js");
+    const sharedPath = join(tempDir, "shared.ts");
     await writeFile(sharedPath, "export const shared = 'common';\n");
 
-    const entry1Path = join(tempDir, "entry1.js");
+    const entry1Path = join(tempDir, "entry1.ts");
     await writeFile(
       entry1Path,
-      'import { shared } from "./shared.js";\nexport const e1 = "entry1:" + shared;\n',
+      'import { shared } from "./shared.ts";\nexport const e1 = "entry1:" + shared;\n',
     );
 
-    const entry2Path = join(tempDir, "entry2.js");
+    const entry2Path = join(tempDir, "entry2.ts");
     await writeFile(
       entry2Path,
-      'import { shared } from "./shared.js";\nexport const e2 = "entry2:" + shared;\n',
+      'import { shared } from "./shared.ts";\nexport const e2 = "entry2:" + shared;\n',
     );
 
     const build = await rollup({

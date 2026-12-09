@@ -22,7 +22,7 @@ describe("tree-shaking integration", () => {
   });
 
   it("removes unused exports from dependency modules", async () => {
-    const aPath = join(tempDir, "a.js");
+    const aPath = join(tempDir, "a.ts");
     await writeFile(
       aPath,
       ["export const used = 'yes';", "export const unused = 'no';", ""].join(
@@ -30,11 +30,11 @@ describe("tree-shaking integration", () => {
       ),
     );
 
-    const bPath = join(tempDir, "b.js");
+    const bPath = join(tempDir, "b.ts");
     await writeFile(
       bPath,
       [
-        'import { used } from "./a.js";',
+        'import { used } from "./a.ts";',
         "export const result = used;",
         "",
       ].join("\n"),
@@ -55,7 +55,7 @@ describe("tree-shaking integration", () => {
   });
 
   it("preserves side-effectful top-level statements", async () => {
-    const aPath = join(tempDir, "a.js");
+    const aPath = join(tempDir, "a.ts");
     await writeFile(
       aPath,
       [
@@ -66,11 +66,11 @@ describe("tree-shaking integration", () => {
       ].join("\n"),
     );
 
-    const bPath = join(tempDir, "b.js");
+    const bPath = join(tempDir, "b.ts");
     await writeFile(
       bPath,
       [
-        'import { used } from "./a.js";',
+        'import { used } from "./a.ts";',
         "export const result = used;",
         "",
       ].join("\n"),
@@ -89,7 +89,7 @@ describe("tree-shaking integration", () => {
   });
 
   it("includes everything when treeshake is false", async () => {
-    const aPath = join(tempDir, "a.js");
+    const aPath = join(tempDir, "a.ts");
     await writeFile(
       aPath,
       ["export const used = 'yes';", "export const unused = 'no';", ""].join(
@@ -97,11 +97,11 @@ describe("tree-shaking integration", () => {
       ),
     );
 
-    const bPath = join(tempDir, "b.js");
+    const bPath = join(tempDir, "b.ts");
     await writeFile(
       bPath,
       [
-        'import { used } from "./a.js";',
+        'import { used } from "./a.ts";',
         "export const result = used;",
         "",
       ].join("\n"),
@@ -120,7 +120,7 @@ describe("tree-shaking integration", () => {
   });
 
   it("keeps entry module exports even if unused internally", async () => {
-    const indexPath = join(tempDir, "index.js");
+    const indexPath = join(tempDir, "index.ts");
     await writeFile(
       indexPath,
       ["export const foo = 1;", "export const bar = 2;", ""].join("\n"),
@@ -139,7 +139,7 @@ describe("tree-shaking integration", () => {
   });
 
   it("removes unused functions while keeping used ones", async () => {
-    const utilsPath = join(tempDir, "utils.js");
+    const utilsPath = join(tempDir, "utils.ts");
     await writeFile(
       utilsPath,
       [
@@ -150,11 +150,11 @@ describe("tree-shaking integration", () => {
       ].join("\n"),
     );
 
-    const mainPath = join(tempDir, "main.js");
+    const mainPath = join(tempDir, "main.ts");
     await writeFile(
       mainPath,
       [
-        'import { add } from "./utils.js";',
+        'import { add } from "./utils.ts";',
         "export const sum = add(1, 2);",
         "",
       ].join("\n"),
@@ -173,13 +173,13 @@ describe("tree-shaking integration", () => {
   });
 
   it("handles modules with no exports gracefully", async () => {
-    const sideEffectPath = join(tempDir, "side-effect.js");
+    const sideEffectPath = join(tempDir, "side-effect.ts");
     await writeFile(sideEffectPath, "console.log('init');\n");
 
-    const mainPath = join(tempDir, "main.js");
+    const mainPath = join(tempDir, "main.ts");
     await writeFile(
       mainPath,
-      ['import "./side-effect.js";', "export const x = 1;", ""].join("\n"),
+      ['import "./side-effect.ts";', "export const x = 1;", ""].join("\n"),
     );
 
     const build = await rollup({ input: mainPath });
@@ -195,7 +195,7 @@ describe("tree-shaking integration", () => {
   });
 
   it("produces valid output with three-module chain and tree-shaking", async () => {
-    const aPath = join(tempDir, "a.js");
+    const aPath = join(tempDir, "a.ts");
     await writeFile(
       aPath,
       [
@@ -205,22 +205,22 @@ describe("tree-shaking integration", () => {
       ].join("\n"),
     );
 
-    const bPath = join(tempDir, "b.js");
+    const bPath = join(tempDir, "b.ts");
     await writeFile(
       bPath,
       [
-        'import { needed } from "./a.js";',
+        'import { needed } from "./a.ts";',
         "export const middle = needed;",
         "export const extra = 'extra';",
         "",
       ].join("\n"),
     );
 
-    const cPath = join(tempDir, "c.js");
+    const cPath = join(tempDir, "c.ts");
     await writeFile(
       cPath,
       [
-        'import { middle } from "./b.js";',
+        'import { middle } from "./b.ts";',
         "export const final_val = middle;",
         "",
       ].join("\n"),
@@ -241,7 +241,7 @@ describe("tree-shaking integration", () => {
   });
 
   it("works with CJS format and tree-shaking enabled", async () => {
-    const aPath = join(tempDir, "a.js");
+    const aPath = join(tempDir, "a.ts");
     await writeFile(
       aPath,
       ["export const kept = 'yes';", "export const dropped = 'no';", ""].join(
@@ -249,10 +249,10 @@ describe("tree-shaking integration", () => {
       ),
     );
 
-    const bPath = join(tempDir, "b.js");
+    const bPath = join(tempDir, "b.ts");
     await writeFile(
       bPath,
-      ['import { kept } from "./a.js";', "export const out = kept;", ""].join(
+      ['import { kept } from "./a.ts";', "export const out = kept;", ""].join(
         "\n",
       ),
     );

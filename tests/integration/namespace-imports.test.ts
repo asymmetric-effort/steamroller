@@ -22,17 +22,17 @@ describe("namespace imports (import * as ns)", () => {
   });
 
   it("bundles namespace import with property access", async () => {
-    const mathPath = join(tempDir, "math.js");
+    const mathPath = join(tempDir, "math.ts");
     await writeFile(
       mathPath,
       "export const add = (a, b) => a + b;\nexport const PI = 3.14;\n",
     );
 
-    const indexPath = join(tempDir, "index.js");
+    const indexPath = join(tempDir, "index.ts");
     await writeFile(
       indexPath,
       [
-        'import * as math from "./math.js";',
+        'import * as math from "./math.ts";',
         "export const result = math.add(1, 2);",
         "export const pi = math.PI;",
         "",
@@ -46,23 +46,23 @@ describe("namespace imports (import * as ns)", () => {
     if (chunk.type === "chunk") {
       expect(chunk.code).toContain("add");
       expect(chunk.code).toContain("3.14");
-      expect(chunk.code).not.toContain('from "./math.js"');
+      expect(chunk.code).not.toContain('from "./math.ts"');
     }
     await build.close();
   });
 
   it("handles namespace import passed as a value", async () => {
-    const configPath = join(tempDir, "config.js");
+    const configPath = join(tempDir, "config.ts");
     await writeFile(
       configPath,
       "export const host = 'localhost';\nexport const port = 3000;\n",
     );
 
-    const indexPath = join(tempDir, "index.js");
+    const indexPath = join(tempDir, "index.ts");
     await writeFile(
       indexPath,
       [
-        'import * as config from "./config.js";',
+        'import * as config from "./config.ts";',
         "export const settings = config;",
         "",
       ].join("\n"),
@@ -80,16 +80,16 @@ describe("namespace imports (import * as ns)", () => {
   });
 
   it("namespace import works with ES format", async () => {
-    const utilsPath = join(tempDir, "utils.js");
+    const utilsPath = join(tempDir, "utils.ts");
     await writeFile(
       utilsPath,
       "export const greet = (name) => `Hello, ${name}`;\n",
     );
 
-    const indexPath = join(tempDir, "index.js");
+    const indexPath = join(tempDir, "index.ts");
     await writeFile(
       indexPath,
-      'import * as utils from "./utils.js";\nexport const msg = utils.greet("world");\n',
+      'import * as utils from "./utils.ts";\nexport const msg = utils.greet("world");\n',
     );
 
     const build = await rollup({ input: indexPath });
@@ -103,7 +103,7 @@ describe("namespace imports (import * as ns)", () => {
   });
 
   it("namespace import from external module is preserved", async () => {
-    const indexPath = join(tempDir, "index.js");
+    const indexPath = join(tempDir, "index.ts");
     await writeFile(
       indexPath,
       'import * as path from "node:path";\nexport const sep = path.sep;\n',
@@ -124,18 +124,18 @@ describe("namespace imports (import * as ns)", () => {
   });
 
   it("namespace import combined with named imports from same module", async () => {
-    const libPath = join(tempDir, "lib.js");
+    const libPath = join(tempDir, "lib.ts");
     await writeFile(
       libPath,
       "export const x = 1;\nexport const y = 2;\nexport const z = 3;\n",
     );
 
-    const indexPath = join(tempDir, "index.js");
+    const indexPath = join(tempDir, "index.ts");
     await writeFile(
       indexPath,
       [
-        'import * as lib from "./lib.js";',
-        'import { x } from "./lib.js";',
+        'import * as lib from "./lib.ts";',
+        'import { x } from "./lib.ts";',
         "export const all = lib;",
         "export const single = x;",
         "",
