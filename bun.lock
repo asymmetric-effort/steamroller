@@ -5,7 +5,7 @@
     "": {
       "name": "@asymmetric-effort/steamroller",
       "devDependencies": {
-        "@asymmetric-effort/nogginlessdom": "0.0.28",
+        "@asymmetric-effort/nogginlessdom": "0.0.44",
         "@types/node": "^26.1.0",
         "prettier": "^3.9.6",
         "typescript": "^5.9.3",
@@ -13,7 +13,7 @@
     },
   },
   "packages": {
-    "@asymmetric-effort/nogginlessdom": ["@asymmetric-effort/nogginlessdom@0.0.28", "", {}, "sha512-1SOP09xiE63dNpdBeQ+3h+UWb9LoEfQU7o3mXnVKRmN3qHhaeTuMfg7QqD7spBneTRl988n6AdF2jICGjitw2w=="],
+    "@asymmetric-effort/nogginlessdom": ["@asymmetric-effort/nogginlessdom@0.0.44", "", { "bin": { "nogginlessdom": "build/cli.js" } }, "sha512-11B1SZCEvJPxfIA9XViOorse9xM84n9hKWoJGTwVEwu+iyiQ/DDbVLuVnv171e6uy5u7N8GL9rk/+nAjK1bKiQ=="],
 
     "@types/node": ["@types/node@26.1.1", "", { "dependencies": { "undici-types": "~8.3.0" } }, "sha512-nxAkRSVkN1Y0JC1W8ky/fTfkGsMmcrRsbx+3XoZE+rMOX71kLYTV7fLXpqud1GpbpP5TuffXFqfX7fH2GgZREw=="],
 
