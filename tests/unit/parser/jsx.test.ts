@@ -425,4 +425,50 @@ describe("JSX Parser", () => {
       expect(child.type).toBe("JSXFragment");
     });
   });
+
+  describe("JSX error cases", () => {
+    it("should throw on empty JSX element name", () => {
+      expect(() => parseJSX("<123 />;")).toThrow();
+    });
+
+    it("should parse JSX namespaced name (xml:lang)", () => {
+      const expr = parseJSX("<xml:lang />;") as unknown as AST.JSXElement;
+      expect(expr.type).toBe("JSXElement");
+      const name = expr.openingElement.name as any;
+      expect(name.type).toBe("JSXNamespacedName");
+      expect(name.namespace.name).toBe("xml");
+      expect(name.name.name).toBe("lang");
+    });
+
+    it("should throw on empty namespaced name after colon (line 354-356)", () => {
+      expect(() => parse("<xml:></xml:>;", { jsx: true })).toThrow(
+        /Expected JSX identifier after ':'/,
+      );
+    });
+
+    it("should parse JSX member expression (Foo.Bar)", () => {
+      const expr = parseJSX("<Foo.Bar />;") as unknown as AST.JSXElement;
+      expect(expr.type).toBe("JSXElement");
+      const name = expr.openingElement.name as any;
+      expect(name.type).toBe("JSXMemberExpression");
+    });
+
+    it("should throw on empty member expression after dot (line 380-382)", () => {
+      expect(() => parse("<Foo.></Foo.>;", { jsx: true })).toThrow(
+        /Expected JSX identifier after '.'/,
+      );
+    });
+
+    it("should throw on missing } in spread attribute (line 434-436)", () => {
+      expect(() => parse('<div {...props x="y" />;', { jsx: true })).toThrow(
+        /Expected '\}' after JSX spread attribute/,
+      );
+    });
+
+    it("should throw on missing } in expression container (line 656-658)", () => {
+      expect(() => parse("<div>{x ;", { jsx: true })).toThrow(
+        /Expected '\}' in JSX expression container/,
+      );
+    });
+  });
 });

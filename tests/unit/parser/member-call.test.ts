@@ -596,5 +596,37 @@ describe("Member Access, Calls, and Optional Chaining", () => {
       const program = parse("function f() { new.target; }");
       expect(program.body.length).toBe(1);
     });
+
+    it("should wrap new.target with pending new expressions", () => {
+      const program = parse("function f() { new new.target; }");
+      const stmt = program.body[0] as any;
+      const body = stmt.body.body[0] as any;
+      const expr = body.expression;
+      expect(expr.type).toBe("NewExpression");
+      expect(expr.callee.type).toBe("MetaProperty");
+    });
+
+    it("should restore state when new.X is not target", () => {
+      // new.foo triggers the dot check but foo != target, so it restores (line 367-368)
+      expect(() => parse("new.foo();")).toThrow();
+    });
+
+    it("should parse plain new expression", () => {
+      const expr = parseExpr("new Foo();") as any;
+      expect(expr.type).toBe("NewExpression");
+      expect(expr.callee.name).toBe("Foo");
+    });
+  });
+
+  describe("unterminated argument list", () => {
+    it("should throw on unterminated argument list at EOF", () => {
+      expect(() => parse("foo(")).toThrow(/Unterminated argument list/);
+    });
+  });
+
+  describe("unexpected property name", () => {
+    it("should throw on unexpected token for property name after dot", () => {
+      expect(() => parse("x[0].;")).toThrow(/Expected property name/);
+    });
   });
 });

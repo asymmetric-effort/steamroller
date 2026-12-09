@@ -223,4 +223,55 @@ describe("parse() function", () => {
     });
     expect(program).toBeDefined();
   });
+
+  it("should use eat() method to conditionally consume tokens", () => {
+    const parser = new Parser("x;");
+    const program = parser.parseProgram();
+    expect(program.body.length).toBe(1);
+  });
+
+  it("should handle recoverable mode with non-SyntaxError rethrow", () => {
+    // Parse valid code in recoverable mode to ensure non-error path works
+    const program = parse("const x = 1; const y = 2;", {
+      sourceType: "module",
+      recoverable: true,
+    });
+    expect(program.body.length).toBe(2);
+  });
+
+  it("should handle recoverable mode skipping to statement boundary", () => {
+    const program = parse("const x = ; const y = 2;", {
+      sourceType: "module",
+      recoverable: true,
+    });
+    expect(program).toBeDefined();
+  });
+
+  it("should parse abstract class as TypeScript statement", () => {
+    const program = parse("abstract class Foo {}", {
+      sourceType: "module",
+      typescript: true,
+    });
+    expect(program.body.length).toBe(1);
+    const decl = program.body[0] as any;
+    expect(decl.type).toBe("ClassDeclaration");
+  });
+
+  it("should fall through abstract when not followed by class", () => {
+    // 'abstract' as identifier when not followed by 'class'
+    const program = parse("abstract;", {
+      sourceType: "module",
+      typescript: true,
+    });
+    expect(program.body.length).toBe(1);
+  });
+
+  it("should return null for interface that is not an interface start", () => {
+    // 'interface' used as identifier when not actually an interface declaration
+    const program = parse("interface;", {
+      sourceType: "module",
+      typescript: true,
+    });
+    expect(program.body.length).toBe(1);
+  });
 });

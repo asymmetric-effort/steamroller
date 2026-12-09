@@ -848,4 +848,46 @@ describe("patterns", () => {
       expect((value.left as AST.Identifier).name).toBe("b");
     });
   });
+
+  describe("AssignmentPattern from destructuring with = operator", () => {
+    it("should convert assignment expression (=) to AssignmentPattern via expressionToPattern", () => {
+      // Directly call expressionToPattern with a mock AssignmentExpression
+      // to exercise lines 385-393
+      const mockExpr = {
+        type: "AssignmentExpression",
+        operator: "=",
+        left: { type: "Identifier", name: "a", start: 0, end: 1 },
+        right: { type: "Literal", value: 1, raw: "1", start: 4, end: 5 },
+        start: 0,
+        end: 5,
+      };
+      const result = expressionToPattern(
+        mockExpr as unknown as AST.Expression,
+      ) as AST.AssignmentPattern;
+      expect(result.type).toBe("AssignmentPattern");
+      expect((result.left as AST.Identifier).name).toBe("a");
+    });
+
+    it("should convert assignment in real destructuring assignment", () => {
+      // ([a = 1] = arr) triggers expressionToPattern on the array
+      const program = parse("([a = 1] = arr);");
+      const stmt = program.body[0] as AST.ExpressionStatement;
+      const assign = stmt.expression as AST.AssignmentExpression;
+      expect(assign.left.type).toBe("ArrayPattern");
+    });
+
+    it("should throw on non-= assignment operator in destructuring", () => {
+      expect(() => {
+        const mockExpr = {
+          type: "AssignmentExpression",
+          operator: "+=",
+          left: { type: "Identifier", name: "a", start: 0, end: 1 },
+          right: { type: "Literal", value: 1, start: 4, end: 5 },
+          start: 0,
+          end: 5,
+        };
+        expressionToPattern(mockExpr as unknown as AST.Expression);
+      }).toThrow(/Invalid destructuring/);
+    });
+  });
 });
