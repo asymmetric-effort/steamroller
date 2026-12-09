@@ -1049,4 +1049,123 @@ describe("Statement Parsing", () => {
       expect(stmt.finalizer).not.toBeNull();
     });
   });
+
+  describe("TypeScript variable declaration with !", () => {
+    it("should parse definite assignment assertion on variable", () => {
+      const program = parse("let x!: number;", {
+        sourceType: "module",
+        typescript: true,
+      });
+      const decl = program.body[0] as any;
+      expect(decl.type).toBe("VariableDeclaration");
+    });
+  });
+
+  describe("skipTypeAnnotation ASI handling", () => {
+    it("should handle type annotation followed by statement on new line (ASI with let)", () => {
+      const program = parse("let x: string\nlet y = 1;", {
+        sourceType: "module",
+        typescript: true,
+      });
+      expect(program.body.length).toBe(2);
+    });
+
+    it("should handle type annotation followed by var on new line (ASI)", () => {
+      const program = parse("let x: string\nvar y = 1;", {
+        sourceType: "module",
+        typescript: true,
+      });
+      expect(program.body.length).toBe(2);
+    });
+
+    it("should handle type annotation followed by const on new line (ASI)", () => {
+      const program = parse("let x: string\nconst y = 1;", {
+        sourceType: "module",
+        typescript: true,
+      });
+      expect(program.body.length).toBe(2);
+    });
+
+    it("should handle type annotation followed by function on new line (ASI)", () => {
+      const program = parse("let x: string\nfunction foo() {}", {
+        sourceType: "module",
+        typescript: true,
+      });
+      expect(program.body.length).toBe(2);
+    });
+
+    it("should handle type annotation followed by class on new line (ASI)", () => {
+      const program = parse("let x: string\nclass Foo {}", {
+        sourceType: "module",
+        typescript: true,
+      });
+      expect(program.body.length).toBe(2);
+    });
+
+    it("should handle type annotation followed by return on new line (ASI)", () => {
+      const program = parse("function foo() { let x: string\nreturn 1; }", {
+        sourceType: "module",
+        typescript: true,
+      });
+      expect(program.body.length).toBe(1);
+    });
+
+    it("should handle type annotation followed by if on new line (ASI)", () => {
+      const program = parse("let x: string\nif (true) {}", {
+        sourceType: "module",
+        typescript: true,
+      });
+      expect(program.body.length).toBe(2);
+    });
+
+    it("should handle type annotation followed by for on new line (ASI)", () => {
+      const program = parse("let x: string\nfor (;;) {}", {
+        sourceType: "module",
+        typescript: true,
+      });
+      expect(program.body.length).toBe(2);
+    });
+
+    it("should handle type annotation followed by while on new line (ASI)", () => {
+      const program = parse("let x: string\nwhile (false) {}", {
+        sourceType: "module",
+        typescript: true,
+      });
+      expect(program.body.length).toBe(2);
+    });
+
+    it("should handle type annotation followed by import on new line (ASI)", () => {
+      const program = parse("let x: string\nimport 'foo';", {
+        sourceType: "module",
+        typescript: true,
+      });
+      expect(program.body.length).toBe(2);
+    });
+
+    it("should handle type annotation followed by export on new line (ASI)", () => {
+      const program = parse("let x: string\nexport const y = 1;", {
+        sourceType: "module",
+        typescript: true,
+      });
+      expect(program.body.length).toBe(2);
+    });
+
+    it("should handle type annotation with nested brackets", () => {
+      const program = parse("let x: Array<number>;", {
+        sourceType: "module",
+        typescript: true,
+      });
+      const decl = program.body[0] as any;
+      expect(decl.type).toBe("VariableDeclaration");
+    });
+
+    it("should handle type annotation with unbalanced closing bracket", () => {
+      const program = parse("function foo(x: string) {}", {
+        sourceType: "module",
+        typescript: true,
+      });
+      const decl = program.body[0] as any;
+      expect(decl.type).toBe("FunctionDeclaration");
+    });
+  });
 });

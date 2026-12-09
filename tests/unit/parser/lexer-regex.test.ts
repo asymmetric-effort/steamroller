@@ -557,4 +557,17 @@ describe("isRegExpStart", () => {
       expect(isRegExpStart(TokenType.QuestionMark)).toBe(true);
     });
   });
+
+  describe("regex with invalid pattern fallback", () => {
+    it("should fall back to raw string when RegExp constructor throws", () => {
+      // A pattern with an unbalanced paren that passes the lexer scan but
+      // fails the native RegExp constructor, triggering the catch fallback
+      const result = scanRegExpLiteral("/(?<=a/g", 0);
+      expect(result.token.type).toBe(TokenType.RegExpLiteral);
+      expect(result.token.raw).toBe("/(?<=a/g");
+      // Value should be the raw string since RegExp constructor fails
+      expect(typeof result.token.value).toBe("string");
+      expect(result.token.value).toBe("/(?<=a/g");
+    });
+  });
 });

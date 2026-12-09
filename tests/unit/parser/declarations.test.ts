@@ -1060,4 +1060,196 @@ describe("Declaration Parsing", () => {
       expect(exportDecl.specifiers[0].exported.name).toBe("default");
     });
   });
+
+  describe("TypeScript rest parameter with type annotation", () => {
+    it("should parse rest parameter with type annotation in TS function", () => {
+      const program = parse("function foo(...args: number[]) {}", {
+        sourceType: "module",
+        typescript: true,
+      });
+      expect(program.body.length).toBe(1);
+      const decl = program.body[0] as any;
+      expect(decl.type).toBe("FunctionDeclaration");
+      expect(decl.params.length).toBe(1);
+      expect(decl.params[0].type).toBe("RestElement");
+    });
+  });
+
+  describe("TypeScript optional parameter", () => {
+    it("should parse optional parameter with ? in TS function", () => {
+      const program = parse("function foo(x?: number) {}", {
+        sourceType: "module",
+        typescript: true,
+      });
+      const decl = program.body[0] as any;
+      expect(decl.type).toBe("FunctionDeclaration");
+      expect(decl.params.length).toBe(1);
+    });
+  });
+
+  describe("skipParamTypeAnnotation depth tracking", () => {
+    it("should handle nested parens and brackets in param type annotations", () => {
+      const program = parse(
+        "function foo(x: (string | number), y: [string]) {}",
+        { sourceType: "module", typescript: true },
+      );
+      const decl = program.body[0] as any;
+      expect(decl.type).toBe("FunctionDeclaration");
+      expect(decl.params.length).toBe(2);
+    });
+
+    it("should handle generic type in param", () => {
+      const program = parse("function foo(x: Array<number>, y: string) {}", {
+        sourceType: "module",
+        typescript: true,
+      });
+      const decl = program.body[0] as any;
+      expect(decl.type).toBe("FunctionDeclaration");
+      expect(decl.params.length).toBe(2);
+    });
+  });
+
+  describe("TypeScript class with generics", () => {
+    it("should parse class with generic type parameters", () => {
+      const program = parse("class Box<T> {}", {
+        sourceType: "module",
+        typescript: true,
+      });
+      const decl = program.body[0] as any;
+      expect(decl.type).toBe("ClassDeclaration");
+      expect(decl.id.name).toBe("Box");
+    });
+
+    it("should parse class with generic extends and type args", () => {
+      const program = parse("class Foo<T> extends Bar<T> {}", {
+        sourceType: "module",
+        typescript: true,
+      });
+      const decl = program.body[0] as any;
+      expect(decl.type).toBe("ClassDeclaration");
+      expect(decl.superClass.name).toBe("Bar");
+    });
+
+    it("should parse class with implements clause", () => {
+      const program = parse("class Foo implements Bar, Baz<number> {}", {
+        sourceType: "module",
+        typescript: true,
+      });
+      const decl = program.body[0] as any;
+      expect(decl.type).toBe("ClassDeclaration");
+    });
+  });
+
+  describe("Spread in decorator arguments (parseArgumentList)", () => {
+    it("should parse spread in class member decorator arguments", () => {
+      const program = parse("class Foo { @dec(...args) method() {} }", {
+        sourceType: "module",
+      });
+      const cls = program.body[0] as any;
+      expect(cls.type).toBe("ClassDeclaration");
+      expect(cls.body.body.length).toBe(1);
+      const member = cls.body.body[0] as any;
+      expect(member.decorators.length).toBe(1);
+    });
+
+    it("should parse multiple args with spread in class member decorator", () => {
+      const program = parse("class Foo { @dec(a, ...args) method() {} }", {
+        sourceType: "module",
+      });
+      const cls = program.body[0] as any;
+      const member = cls.body.body[0] as any;
+      expect(member.decorators.length).toBe(1);
+    });
+  });
+
+  describe("import type * as namespace", () => {
+    it("should parse import type * as ns from module", () => {
+      const program = parse("import type * as NS from 'module';", {
+        sourceType: "module",
+        typescript: true,
+      });
+      const decl = program.body[0] as any;
+      expect(decl.type).toBe("ImportDeclaration");
+      expect(decl.importKind).toBe("type");
+      expect(decl.specifiers[0].type).toBe("ImportNamespaceSpecifier");
+    });
+
+    it("should parse 'import type from' as default import of 'type' (line 693-694)", () => {
+      // When 'type' is followed by 'from' (not Identifier/LeftBrace/Star),
+      // restore state and treat 'type' as default import name
+      const program = parse("import type from 'module';", {
+        sourceType: "module",
+        typescript: true,
+      });
+      const decl = program.body[0] as any;
+      expect(decl.type).toBe("ImportDeclaration");
+      expect(decl.importKind).toBe("value");
+      expect(decl.specifiers[0].type).toBe("ImportDefaultSpecifier");
+      expect(decl.specifiers[0].local.name).toBe("type");
+    });
+  });
+
+  describe("export type identifier (not alias)", () => {
+    it("should parse export type { X } re-export", () => {
+      const program = parse("export type { Foo } from 'bar';", {
+        sourceType: "module",
+        typescript: true,
+      });
+      const decl = program.body[0] as any;
+      expect(decl.type).toBe("ExportNamedDeclaration");
+      expect(decl.exportKind).toBe("type");
+    });
+
+    it("should handle export type followed by non-alias identifier", () => {
+      // 'export type Foo' where Foo is not followed by '=' or '<'
+      // triggers restoreState(saved2) and sets exportKind = "type"
+      // Then continues to find '{' or other valid export tokens
+      // This exercises the code path at lines 1017-1019
+      expect(() =>
+        parse("export type Foo;", {
+          sourceType: "module",
+          typescript: true,
+        }),
+      ).toThrow();
+    });
+  });
+
+  describe("export abstract class", () => {
+    it("should parse export abstract class declaration", () => {
+      const program = parse("export abstract class Foo {}", {
+        sourceType: "module",
+        typescript: true,
+      });
+      const decl = program.body[0] as any;
+      expect(decl.type).toBe("ExportNamedDeclaration");
+      expect(decl.declaration.type).toBe("ClassDeclaration");
+    });
+  });
+
+  describe("import specifier with non-identifier token", () => {
+    it("should handle import with keyword specifier name", () => {
+      const program = parse("import { default as foo } from 'bar';");
+      const decl = program.body[0] as any;
+      expect(decl.type).toBe("ImportDeclaration");
+      expect(decl.specifiers[0].imported.name).toBe("default");
+    });
+
+    it("should break on non-identifier/non-keyword token in import specifiers (line 845)", () => {
+      expect(() => parse("import { 123 } from 'bar';")).toThrow();
+    });
+  });
+
+  describe("export specifier with non-identifier token break", () => {
+    it("should handle export with keyword specifier name", () => {
+      const program = parse("const x = 1; export { x as default };");
+      const decl = program.body[1] as any;
+      expect(decl.type).toBe("ExportNamedDeclaration");
+      expect(decl.specifiers[0].exported.name).toBe("default");
+    });
+
+    it("should break on non-identifier/non-keyword token in export specifiers (line 1367-1368)", () => {
+      // A numeric literal inside export braces triggers the break
+      expect(() => parse("export { 123 };")).toThrow();
+    });
+  });
 });
