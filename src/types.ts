@@ -350,6 +350,7 @@ export interface InputOptions {
   readonly preserveSymlinks?: boolean;
   readonly shimMissingExports?: boolean;
   readonly strictDeprecations?: boolean;
+  readonly strictTypes?: boolean;
   readonly treeshake?: boolean | TreeshakingPreset | TreeshakingOptions;
   /** Whether to use native (Rust) bindings for performance-critical paths.
    *  - `true`: require native bindings (error if unavailable)
@@ -881,6 +882,7 @@ export interface NormalizedInputOptions {
   readonly preserveSymlinks: boolean;
   readonly shimMissingExports: boolean;
   readonly strictDeprecations: boolean;
+  readonly strictTypes: boolean;
   readonly treeshake: false | NormalizedTreeshakingOptions;
 }
 
