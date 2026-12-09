@@ -12,15 +12,20 @@ permissions:
   security-events: write
   contents: read
 
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
 jobs:
+  # CodeQL security analysis for JavaScript/TypeScript.
+  # Runs on push, PR and weekly schedule.
   analyze:
     name: Analyze
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     strategy:
       matrix:
         language: [javascript-typescript]
     steps:
-      - uses: asymmetric-effort/actions/actions/checkout@b9346f850c6159e6c7d5121f1b54bb378b8220c7 # main
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
       - uses: github/codeql-action/init@v3
         with:
           languages: ${{ matrix.language }}

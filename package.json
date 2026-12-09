@@ -1,7 +1,7 @@
 {
   "name": "@asymmetric-effort/steamroller",
   "version": "0.2.9",
-  "description": "A zero-dependency JavaScript bundler",
+  "description": "A zero-dependency TypeScript-only optimizer and bundler for SpecifyJS",
   "license": "MIT",
   "author": "Asymmetric Effort <info@asymmetric-effort.com>",
   "repository": {
@@ -45,14 +45,14 @@
     "format": "prettier --write .",
     "benchmark": "bun test benchmarks/",
     "clean": "rm -rf dist coverage",
-    "prepublishOnly": "npm run clean && npm run lint && npm run typecheck && npm run build && npm run test"
+    "prepublishOnly": "bun run clean && bun run lint && bun run typecheck && bun run build && bun run test"
   },
   "engines": {
-    "node": ">=24"
+    "bun": ">=1.0.0"
   },
   "devDependencies": {
     "@asymmetric-effort/nogginlessdom": "0.0.44",
-    "@types/node": "^26.1.0",
+    "bun-types": "^1.4.5",
     "prettier": "^3.9.6",
     "typescript": "^5.9.3"
   }

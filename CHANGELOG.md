@@ -7,6 +7,79 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+
+- CommonJS, UMD, AMD and SystemJS output formats — only ES module and IIFE remain (E14.1)
+- Syntax downleveling for older browsers — modern syntax passes through unchanged (E14.2)
+- Vue and Svelte plugins — projects use Vite plugins through compatibility layer (E14.3)
+- Native Rust accelerator scaffolding — TypeScript parser, minifier and resolver called directly (E14.4)
+- `@types/node` — replaced with `bun-types` (E1.2)
+- `package-lock.json` — Bun is the only package manager (E1.1)
+
+### Changed
+
+- Package engine requirement: Node >= 24 → Bun >= 1.0.0 (E1.1)
+- Package description updated to match spec
+- All npm/npx references replaced with bun (E1.1)
+- CONTRIBUTING.md rewritten with bun commands and dependency table (E1.2)
+- README.md rewritten against the spec — no longer claims Rollup drop-in status
+- PLAN.md replaced with pointer to GitHub roadmap (#354)
+- GapAnalysis.md removed (superseded by roadmap issues)
+
+### Added
+
+- Golden-output, reproducibility and size-meter test harnesses (E1.4)
+- `bun-types` for TypeScript type definitions (E1.2)
+- Build API: `banner`, `alias`, and `splitting`/`chunkNames` options (v0.2.7)
+
+## [0.2.9] - 2026-09-02
+
+### Fixed
+
+- CodeQL: federation remote-entry dynamic import sanitization (path lookup table)
+- CodeQL: scoped-css incomplete string escaping (replaceAll)
+- Bump typescript 5.8.0 → 5.9.3
+- Bump prettier 3.9.4 → 3.9.6
+
+## [0.2.8] - 2026-07-16
+
+### Fixed
+
+- npm-publish action: preserve OIDC auth from actions/setup-node
+- Update all asymmetric-effort/actions SHAs
+
+## [0.2.7] - 2026-07-15
+
+### Added
+
+- `banner` option for `build()` API — prepend text to output files
+- `alias` option for `build()` API — cwd-relative module path remapping
+- `splitting` and `chunkNames` options for `build()` API — ESM code splitting
+- Node >= 24 engine requirement (from Node >= 20)
+
+## [0.2.6] - 2026-07-11
+
+### Fixed
+
+- setup-bun macOS broken pipe in resolve-version.sh
+- Async benchmark fire-and-forget errors
+- upload-pages-artifact local path resolution
+- deploy-pages: revert to actions/deploy-pages (API-based)
+
+## [0.2.5] - 2026-06-30
+
+### Changed
+
+- Replace oven-sh/setup-bun with asymmetric-effort/actions/actions/setup-bun
+
+## [0.2.4] - 2026-06-28
+
+### Changed
+
+- Replace vitest and @vitest/coverage-v8 with @asymmetric-effort/nogginlessdom
+- Migrate CI actions from third-party to asymmetric-effort/actions
+- Benchmarks rewritten to use internal runBenchmarkSuite infrastructure
+
 ## [0.2.3] - 2026-06-12
 
 ### Changed
