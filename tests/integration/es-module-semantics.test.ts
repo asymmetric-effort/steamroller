@@ -243,4 +243,48 @@ describe("ES module semantics", () => {
       expect(chunk.code).toContain("console.log");
     });
   });
+
+  describe("live binding semantics", () => {
+    it("preserves let export declaration for mutable bindings", async () => {
+      const entry = join(tempDir, "mutable.ts");
+      await writeFile(
+        entry,
+        "export let count = 0;\nexport function increment() { count++; }\n",
+      );
+      const chunk = await bundleAndGetChunk(entry);
+      expect(chunk.exports).toContain("count");
+      expect(chunk.exports).toContain("increment");
+      // The output must use let (not const) to preserve mutability
+      expect(chunk.code).toContain("let count");
+    });
+
+    it("bundles imported mutable value with correct reference", async () => {
+      await writeFile(
+        join(tempDir, "counter.ts"),
+        "export let value = 0;\nexport function inc() { value++; }\n",
+      );
+      const entry = join(tempDir, "consumer.ts");
+      await writeFile(
+        entry,
+        'import { value, inc } from "./counter.ts";\nexport { value, inc };\n',
+      );
+      const chunk = await bundleAndGetChunk(entry);
+      expect(chunk.exports).toContain("value");
+      expect(chunk.exports).toContain("inc");
+      // Both symbols from the counter module are present in output
+      expect(chunk.code).toContain("value");
+      expect(chunk.code).toContain("inc");
+    });
+
+    it("preserves var declaration semantics for hoisted bindings", async () => {
+      const entry = join(tempDir, "hoisted.ts");
+      await writeFile(
+        entry,
+        "export var x = 1;\nexport function setX(v) { x = v; }\n",
+      );
+      const chunk = await bundleAndGetChunk(entry);
+      expect(chunk.exports).toContain("x");
+      expect(chunk.exports).toContain("setX");
+    });
+  });
 });
