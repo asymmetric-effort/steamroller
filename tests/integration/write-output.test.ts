@@ -136,23 +136,17 @@ describe("write() file output", () => {
     await build.close();
   });
 
-  it("writes CJS format that can be required", async () => {
+  it("writes ES format with export statements", async () => {
     const indexPath = join(inputDir, "index.js");
     await writeFile(indexPath, "export const answer = 42;\n");
 
     const build = await rollup({ input: indexPath });
-    await build.write({ dir: outputDir, format: "cjs" });
+    await build.write({ dir: outputDir, format: "es" });
 
     const outputPath = join(outputDir, "bundle.js");
     const fileContent = await readFile(outputPath, "utf-8");
-    expect(fileContent).toContain("'use strict'");
-    expect(fileContent).toContain("exports");
-
-    // Verify the CJS output is executable
-    const module = { exports: {} } as { exports: Record<string, unknown> };
-    const fn = new Function("module", "exports", "require", fileContent);
-    fn(module, module.exports, require);
-    expect(module.exports["answer"]).toBe(42);
+    expect(fileContent).toContain("answer");
+    expect(fileContent).toContain("export");
 
     await build.close();
   });

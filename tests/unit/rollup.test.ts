@@ -736,80 +736,6 @@ describe("rollup", () => {
     expect(output.output[0].code).toBeDefined();
   });
 
-  it("handles umd format with name", async () => {
-    const build = await rollup({
-      input: "src/index.ts",
-      plugins: [virtualPlugin],
-    });
-    const output = await build.generate({ format: "umd", name: "MyLib" });
-    expect(output.output[0].code).toBeDefined();
-  });
-
-  it("handles system format", async () => {
-    const build = await rollup({
-      input: "src/index.ts",
-      plugins: [virtualPlugin],
-    });
-    const output = await build.generate({ format: "system" });
-    expect(output.output[0].code).toContain("System.register");
-  });
-
-  it("handles amd format", async () => {
-    const build = await rollup({
-      input: "src/index.ts",
-      plugins: [virtualPlugin],
-    });
-    const output = await build.generate({ format: "amd" });
-    expect(output.output[0].code).toContain("define");
-  });
-
-  it("handles system format with external imports", async () => {
-    const modules: Record<string, string> = {
-      "src/index.ts":
-        'import { map } from "lodash";\nexport const result = map([1]);\n',
-    };
-    const plugin: Plugin = {
-      name: "system-ext-test",
-      resolveId(source: string) {
-        if (source === "lodash") {
-          return {
-            id: "lodash",
-            external: true,
-            moduleSideEffects: true,
-            syntheticNamedExports: false,
-            meta: {},
-            resolvedBy: "virtual",
-          };
-        }
-        if (source === "src/index.ts" || source.endsWith("/src/index.ts")) {
-          return {
-            id: "src/index.ts",
-            external: false,
-            moduleSideEffects: true,
-            syntheticNamedExports: false,
-            meta: {},
-            resolvedBy: "virtual",
-          };
-        }
-        return null;
-      },
-      load(id: string) {
-        if (modules[id] !== undefined) {
-          return { code: modules[id] };
-        }
-        return null;
-      },
-    };
-    const build = await rollup({
-      input: "src/index.ts",
-      plugins: [plugin],
-      external: ["lodash"],
-    });
-    const output = await build.generate({ format: "system" });
-    expect(output.output[0].code).toContain("System.register");
-    expect(output.output[0].code).toContain("lodash");
-  });
-
   it("handles tree-shaking with for loops and switch statements", async () => {
     const code = [
       "const arr = [1, 2, 3];",
@@ -1011,7 +937,7 @@ describe("rollup", () => {
     }
   });
 
-  it("handles complex cjs build with external imports and tree-shaking", async () => {
+  it("handles complex es build with external imports and tree-shaking", async () => {
     const modules: Record<string, string> = {
       "src/index.ts": [
         'import { map } from "lodash";',
@@ -1025,7 +951,7 @@ describe("rollup", () => {
       ].join("\n"),
     };
     const plugin: Plugin = {
-      name: "cjs-ext-test",
+      name: "es-ext-test",
       resolveId(source: string) {
         if (source === "lodash") {
           return {
@@ -1069,7 +995,7 @@ describe("rollup", () => {
       external: ["lodash"],
       treeshake: true,
     });
-    const output = await build.generate({ format: "cjs" });
+    const output = await build.generate({ format: "es" });
     expect(output.output[0].code).toBeDefined();
     expect(output.output[0].code).toContain("result");
   });

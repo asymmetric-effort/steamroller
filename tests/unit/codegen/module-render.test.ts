@@ -7,12 +7,7 @@ import { describe, it, expect } from "bun:test";
 import {
   renderModule,
   generateEsImportRewrite,
-  generateCjsImportRewrite,
   generateEsExportRewrite,
-  generateCjsExportRewrite,
-  generateCjsDefaultExportRewrite,
-  generateCjsNamespaceImportRewrite,
-  generateCjsDefaultImportRewrite,
 } from "../../../src/codegen/module-render.js";
 import type {
   ModuleRenderOptions,
@@ -217,62 +212,6 @@ describe("renderModule", () => {
     });
   });
 
-  describe("import to require conversion (CJS format)", () => {
-    it("should convert import statement to require()", () => {
-      const source = "import { foo, bar } from './utils';\n";
-      const stmts = [{ start: 0, end: 35, type: "ImportDeclaration" }];
-      const ast = makeProgram(source, stmts);
-      const included = new Set([0]);
-
-      const importRewrites: ReadonlyArray<ImportRewrite> = [
-        {
-          start: 0,
-          end: 35,
-          replacement: "const { foo, bar } = require('./utils');",
-        },
-      ];
-
-      const result = renderModule(
-        source,
-        ast,
-        included,
-        importRewrites,
-        [],
-        new Map(),
-        makeOptions({ format: "cjs" }),
-      );
-
-      expect(result.code).toBe("const { foo, bar } = require('./utils');\n");
-    });
-
-    it("should handle renamed bindings in CJS conversion", () => {
-      const source = "import { foo as f } from './mod';\n";
-      const stmts = [{ start: 0, end: 33, type: "ImportDeclaration" }];
-      const ast = makeProgram(source, stmts);
-      const included = new Set([0]);
-
-      const importRewrites: ReadonlyArray<ImportRewrite> = [
-        {
-          start: 0,
-          end: 33,
-          replacement: "const { foo: f } = require('./mod');",
-        },
-      ];
-
-      const result = renderModule(
-        source,
-        ast,
-        included,
-        importRewrites,
-        [],
-        new Map(),
-        makeOptions({ format: "cjs" }),
-      );
-
-      expect(result.code).toBe("const { foo: f } = require('./mod');\n");
-    });
-  });
-
   describe("export rewriting", () => {
     it("should rewrite named export declaration", () => {
       const source = "export { foo, bar };\n";
@@ -284,7 +223,7 @@ describe("renderModule", () => {
         {
           start: 0,
           end: 20,
-          replacement: "exports.foo = foo;\nexports.bar = bar;",
+          replacement: "export { foo, bar };",
         },
       ];
 
@@ -295,33 +234,10 @@ describe("renderModule", () => {
         [],
         exportRewrites,
         new Map(),
-        makeOptions({ format: "cjs" }),
+        makeOptions({ format: "es" }),
       );
 
-      expect(result.code).toBe("exports.foo = foo;\nexports.bar = bar;\n");
-    });
-
-    it("should rewrite default export to module.exports", () => {
-      const source = "export default myFunc;\n";
-      const stmts = [{ start: 0, end: 22, type: "ExportDefaultDeclaration" }];
-      const ast = makeProgram(source, stmts);
-      const included = new Set([0]);
-
-      const exportRewrites: ReadonlyArray<ExportRewrite> = [
-        { start: 0, end: 22, replacement: "module.exports = myFunc;" },
-      ];
-
-      const result = renderModule(
-        source,
-        ast,
-        included,
-        [],
-        exportRewrites,
-        new Map(),
-        makeOptions({ format: "cjs" }),
-      );
-
-      expect(result.code).toBe("module.exports = myFunc;\n");
+      expect(result.code).toBe("export { foo, bar };\n");
     });
   });
 
@@ -920,47 +836,6 @@ describe("generateEsImportRewrite", () => {
   });
 });
 
-describe("generateCjsImportRewrite", () => {
-  it("should convert to require() with same-name bindings", () => {
-    const importDecl: AST.ImportDeclaration = {
-      type: "ImportDeclaration",
-      start: 0,
-      end: 30,
-      specifiers: [],
-      source: { type: "Literal", value: "./mod", start: 22, end: 29 },
-    };
-
-    const rewrite = generateCjsImportRewrite(importDecl, "./mod.js", [
-      { local: "foo", imported: "foo" },
-      { local: "bar", imported: "bar" },
-    ]);
-
-    expect(rewrite.start).toBe(0);
-    expect(rewrite.end).toBe(30);
-    expect(rewrite.replacement).toBe(
-      "const { foo, bar } = require('./mod.js');",
-    );
-  });
-
-  it("should handle renamed bindings", () => {
-    const importDecl: AST.ImportDeclaration = {
-      type: "ImportDeclaration",
-      start: 0,
-      end: 35,
-      specifiers: [],
-      source: { type: "Literal", value: "./mod", start: 25, end: 32 },
-    };
-
-    const rewrite = generateCjsImportRewrite(importDecl, "./mod.js", [
-      { local: "myFoo", imported: "foo" },
-    ]);
-
-    expect(rewrite.replacement).toBe(
-      "const { foo: myFoo } = require('./mod.js');",
-    );
-  });
-});
-
 describe("generateEsExportRewrite", () => {
   it("should generate export statement with same-name exports", () => {
     const exportDecl: AST.ExportNamedDeclaration = {
@@ -995,98 +870,5 @@ describe("generateEsExportRewrite", () => {
     ]);
 
     expect(rewrite.replacement).toBe("export { foo as publicFoo };");
-  });
-});
-
-describe("generateCjsExportRewrite", () => {
-  it("should generate exports assignments", () => {
-    const exportDecl: AST.ExportNamedDeclaration = {
-      type: "ExportNamedDeclaration",
-      start: 0,
-      end: 20,
-      declaration: null,
-      specifiers: [],
-      source: null,
-    };
-
-    const rewrite = generateCjsExportRewrite(exportDecl, [
-      { local: "foo", exported: "foo" },
-      { local: "bar", exported: "baz" },
-    ]);
-
-    expect(rewrite.replacement).toBe("exports.foo = foo;\nexports.baz = bar;");
-  });
-});
-
-describe("generateCjsDefaultExportRewrite", () => {
-  it("should generate module.exports assignment", () => {
-    const exportDecl: AST.ExportDefaultDeclaration = {
-      type: "ExportDefaultDeclaration",
-      start: 0,
-      end: 22,
-      declaration: { type: "Identifier", name: "myFunc", start: 15, end: 21 },
-    };
-
-    const rewrite = generateCjsDefaultExportRewrite(exportDecl, "myFunc");
-    expect(rewrite.replacement).toBe("module.exports = myFunc;");
-  });
-});
-
-describe("generateCjsNamespaceImportRewrite", () => {
-  it("should generate const = require() for namespace import", () => {
-    const importDecl: AST.ImportDeclaration = {
-      type: "ImportDeclaration",
-      start: 0,
-      end: 28,
-      specifiers: [],
-      source: { type: "Literal", value: "./mod", start: 20, end: 27 },
-    };
-
-    const rewrite = generateCjsNamespaceImportRewrite(
-      importDecl,
-      "./mod.js",
-      "ns",
-    );
-    expect(rewrite.replacement).toBe("const ns = require('./mod.js');");
-  });
-});
-
-describe("generateCjsDefaultImportRewrite", () => {
-  it("should generate require().default with default interop", () => {
-    const importDecl: AST.ImportDeclaration = {
-      type: "ImportDeclaration",
-      start: 0,
-      end: 25,
-      specifiers: [],
-      source: { type: "Literal", value: "./mod", start: 17, end: 24 },
-    };
-
-    const rewrite = generateCjsDefaultImportRewrite(
-      importDecl,
-      "./mod.js",
-      "foo",
-      "default",
-    );
-    expect(rewrite.replacement).toBe(
-      "const foo = require('./mod.js').default;",
-    );
-  });
-
-  it("should generate plain require() with non-default interop", () => {
-    const importDecl: AST.ImportDeclaration = {
-      type: "ImportDeclaration",
-      start: 0,
-      end: 25,
-      specifiers: [],
-      source: { type: "Literal", value: "./mod", start: 17, end: 24 },
-    };
-
-    const rewrite = generateCjsDefaultImportRewrite(
-      importDecl,
-      "./mod.js",
-      "foo",
-      "compat",
-    );
-    expect(rewrite.replacement).toBe("const foo = require('./mod.js');");
   });
 });

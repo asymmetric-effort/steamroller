@@ -63,17 +63,6 @@ describe("resolveChunkFileName", () => {
       expect(result).toBe("main.mjs");
     });
 
-    it("substitutes [extname] for cjs format", () => {
-      const cjsChunk: ChunkNamingInfo = {
-        name: "lib",
-        content: "module.exports = {}",
-        format: "cjs",
-        isEntry: true,
-      };
-      const result = resolveChunkFileName(cjsChunk, "[name][extname]");
-      expect(result).toBe("lib.cjs");
-    });
-
     it("substitutes [extname] for iife format", () => {
       const iifeChunk: ChunkNamingInfo = {
         name: "app",
@@ -83,39 +72,6 @@ describe("resolveChunkFileName", () => {
       };
       const result = resolveChunkFileName(iifeChunk, "[name][extname]");
       expect(result).toBe("app.js");
-    });
-
-    it("substitutes [extname] for amd format", () => {
-      const amdChunk: ChunkNamingInfo = {
-        name: "mod",
-        content: "define([])",
-        format: "amd",
-        isEntry: true,
-      };
-      const result = resolveChunkFileName(amdChunk, "[name][extname]");
-      expect(result).toBe("mod.js");
-    });
-
-    it("substitutes [extname] for umd format", () => {
-      const umdChunk: ChunkNamingInfo = {
-        name: "lib",
-        content: "(function(){})()",
-        format: "umd",
-        isEntry: true,
-      };
-      const result = resolveChunkFileName(umdChunk, "[name][extname]");
-      expect(result).toBe("lib.js");
-    });
-
-    it("substitutes [extname] for system format", () => {
-      const sysChunk: ChunkNamingInfo = {
-        name: "sys",
-        content: "System.register()",
-        format: "system",
-        isEntry: true,
-      };
-      const result = resolveChunkFileName(sysChunk, "[name][extname]");
-      expect(result).toBe("sys.js");
     });
 
     it("handles multiple placeholders in one pattern", () => {

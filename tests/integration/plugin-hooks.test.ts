@@ -293,10 +293,10 @@ describe("plugin hook lifecycle", () => {
       plugins: [plugin],
     });
 
-    await build.generate({ format: "cjs" });
+    await build.generate({ format: "es" });
 
     expect(capturedOutputOptions).toBeDefined();
-    expect(capturedOutputOptions!.format).toBe("cjs");
+    expect(capturedOutputOptions!.format).toBe("es");
     expect(capturedInputOptions).toBeDefined();
 
     await build.close();

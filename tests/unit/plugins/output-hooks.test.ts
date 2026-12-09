@@ -593,7 +593,7 @@ describe("OutputHookExecutor", () => {
 
       const result = await executor.renderDynamicImport({
         customResolution: null,
-        format: "cjs",
+        format: "es",
         moduleId: "./x.js",
         targetModuleId: "./y.js",
       });

@@ -14,10 +14,6 @@ describe("build", () => {
       expect(mapFormat("esm")).toBe("es");
     });
 
-    it("maps cjs to cjs", () => {
-      expect(mapFormat("cjs")).toBe("cjs");
-    });
-
     it("maps iife to iife", () => {
       expect(mapFormat("iife")).toBe("iife");
     });
@@ -377,11 +373,11 @@ describe("build", () => {
       await build({
         entryPoints: ["entry.js"],
         outdir: "out",
-        format: "cjs",
+        format: "iife",
       });
 
       expect(mockBundle.generate).toHaveBeenCalledWith(
-        expect.objectContaining({ format: "cjs" }),
+        expect.objectContaining({ format: "iife" }),
       );
     });
 
@@ -771,20 +767,6 @@ describe("build", () => {
       expect(result.errors.length).toBeGreaterThan(0);
       expect(result.errors[0].text).toContain(
         "splitting requires outdir, not outfile",
-      );
-    });
-
-    it("returns error when splitting is used with cjs format", async () => {
-      const result = await build({
-        entryPoints: ["entry.js"],
-        outdir: "out",
-        format: "cjs",
-        splitting: true,
-      });
-
-      expect(result.errors.length).toBeGreaterThan(0);
-      expect(result.errors[0].text).toContain(
-        'splitting is only supported with format "esm"',
       );
     });
 

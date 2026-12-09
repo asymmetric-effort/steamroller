@@ -30,12 +30,6 @@ export interface FormatOptions {
   readonly strict?: boolean;
   readonly extend?: boolean;
   readonly globals?: Readonly<Record<string, string>>;
-  readonly amd?: {
-    readonly id?: string;
-    readonly define?: string;
-    readonly forceJsExtensionForImports?: boolean;
-  };
-  readonly systemNullSetters?: boolean;
   readonly compact?: boolean;
   readonly indent?: string;
   readonly externalImports?: ReadonlyArray<ImportBinding>;
@@ -84,11 +78,7 @@ export const generateSourceMapComment = (
 export const getFileExtension = (format: ModuleFormat): string => {
   const extensionMap: Readonly<Record<ModuleFormat, string>> = {
     es: ".mjs",
-    cjs: ".cjs",
-    amd: ".js",
     iife: ".js",
-    umd: ".js",
-    system: ".js",
   };
   return extensionMap[format];
 };
@@ -112,7 +102,7 @@ export const getExportMode = (
   const hasNamed = exports.some((e) => e !== "default");
 
   if (hasDefault && !hasNamed) {
-    if ((format === "iife" || format === "umd") && name) {
+    if (format === "iife" && name) {
       return "default";
     }
     return "default";

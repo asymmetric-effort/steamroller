@@ -110,7 +110,7 @@ describe("default export combined with named exports", () => {
     await build.close();
   });
 
-  it("CJS format handles default and named exports", async () => {
+  it("ES format handles default and named exports", async () => {
     const indexPath = join(tempDir, "index.js");
     await writeFile(
       indexPath,
@@ -123,11 +123,10 @@ describe("default export combined with named exports", () => {
     );
 
     const build = await rollup({ input: indexPath });
-    const { output } = await build.generate({ format: "cjs" });
+    const { output } = await build.generate({ format: "es" });
 
     const chunk = output[0];
     if (chunk.type === "chunk") {
-      expect(chunk.code).toContain("'use strict'");
       expect(chunk.code).toContain("named-val");
       expect(chunk.exports).toContain("default");
       expect(chunk.exports).toContain("named");

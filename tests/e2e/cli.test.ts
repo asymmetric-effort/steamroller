@@ -181,22 +181,6 @@ describe("CLI end-to-end", () => {
       expect(output).not.toContain("require");
     });
 
-    it("outputs CommonJS format", async () => {
-      const outputFile = join(tempDir, "format-cjs.js");
-      const result = await runCli([
-        "-i",
-        inputFile,
-        "-o",
-        outputFile,
-        "-f",
-        "cjs",
-      ]);
-
-      expect(result.exitCode).toBe(0);
-      const output = await readFile(outputFile, "utf-8");
-      expect(output).toContain("exports");
-    });
-
     it("outputs IIFE format", async () => {
       const outputFile = join(tempDir, "format-iife.js");
       const result = await runCli([
@@ -215,26 +199,6 @@ describe("CLI end-to-end", () => {
       // IIFE wraps in a self-executing function
       expect(output).toContain("(function");
       expect(output).toContain("'use strict'");
-    });
-
-    it("outputs UMD format", async () => {
-      const outputFile = join(tempDir, "format-umd.js");
-      const result = await runCli([
-        "-i",
-        inputFile,
-        "-o",
-        outputFile,
-        "-f",
-        "umd",
-        "--name",
-        "MyUmd",
-      ]);
-
-      expect(result.exitCode).toBe(0);
-      const output = await readFile(outputFile, "utf-8");
-      // UMD includes AMD/CommonJS detection
-      expect(output).toContain("define");
-      expect(output).toContain("exports");
     });
   });
 

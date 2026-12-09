@@ -8,7 +8,6 @@ import type {
   OutputOptions,
   NormalizedInputOptions,
   NormalizedOutputOptions,
-  NormalizedAmdOptions,
   NormalizedGeneratedCodeOptions,
   ModuleFormat,
   InteropType,
@@ -29,14 +28,7 @@ import { INVALID_OPTION } from "../utils/error-codes.js";
 import { dtsPlugin } from "../plugins/dts-plugin.js";
 
 /** Valid module format values for validation. */
-const VALID_FORMATS: ReadonlyArray<ModuleFormat> = [
-  "amd",
-  "cjs",
-  "es",
-  "iife",
-  "system",
-  "umd",
-];
+const VALID_FORMATS: ReadonlyArray<ModuleFormat> = ["es", "iife"];
 
 /**
  * Normalize interop option into function form.
@@ -95,31 +87,6 @@ export const normalizeAddon = (
   }
   const value = addon;
   return () => value;
-};
-
-/**
- * Normalize AMD options.
- *
- * @param amd - Raw AMD options.
- * @returns Normalized AMD options with defaults.
- */
-const normalizeAmd = (amd: OutputOptions["amd"]): NormalizedAmdOptions => {
-  if (!amd) {
-    return {
-      autoId: false,
-      basePath: "",
-      define: "define",
-      forceJsExtensionForImports: false,
-      id: undefined,
-    };
-  }
-  return {
-    autoId: amd.autoId ?? false,
-    basePath: amd.basePath ?? "",
-    define: amd.define ?? "define",
-    forceJsExtensionForImports: amd.forceJsExtensionForImports ?? false,
-    id: amd.id ?? undefined,
-  };
 };
 
 /**
@@ -255,13 +222,11 @@ export const normalizeOutputOptions = (
   const generatedCode = normalizeGeneratedCode(options.generatedCode);
 
   return {
-    amd: normalizeAmd(options.amd),
     assetFileNames: options.assetFileNames ?? "assets/[name]-[hash][extname]",
     banner: normalizeAddon(options.banner),
     chunkFileNames: options.chunkFileNames ?? "[name]-[hash].js",
     compact: options.compact ?? false,
     dir: options.dir ?? undefined,
-    dynamicImportInCjs: options.dynamicImportInCjs ?? true,
     entryFileNames: options.entryFileNames ?? "[name].js",
     esModule: options.esModule ?? "if-default-prop",
     experimentalMinChunkSize: options.experimentalMinChunkSize ?? 1,
@@ -287,8 +252,7 @@ export const normalizeOutputOptions = (
     interop: normalizeInterop(options.interop),
     intro: normalizeAddon(options.intro),
     manualChunks: (options.manualChunks as ManualChunksOption) ?? {},
-    minifyInternalExports:
-      options.minifyInternalExports ?? (format === "es" || format === "system"),
+    minifyInternalExports: options.minifyInternalExports ?? format === "es",
     name: options.name ?? undefined,
     noConflict: options.noConflict ?? false,
     outro: normalizeAddon(options.outro),
@@ -313,7 +277,6 @@ export const normalizeOutputOptions = (
       (options.sourcemapPathTransform as
         SourcemapPathTransformOption | undefined) ?? undefined,
     strict: options.strict ?? true,
-    systemNullSetters: options.systemNullSetters ?? true,
     validate: options.validate ?? false,
     virtualDirname: options.virtualDirname ?? "__virtual__",
   };

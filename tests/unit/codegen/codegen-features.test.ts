@@ -187,34 +187,6 @@ describe("variable name deconfliction", () => {
       expect(mod1Renames?.has("myVar")).toBe(false);
     });
 
-    it("avoids format-specific globals for cjs", () => {
-      const result = deconflictChunk(
-        [{ moduleId: "mod1", names: ["exports", "safeVar"] }],
-        "cjs",
-      );
-      const mod1Renames = result.renames.get("mod1");
-      expect(mod1Renames?.get("exports")).toBe("exports$1");
-      expect(mod1Renames?.has("safeVar")).toBe(false);
-    });
-
-    it("avoids format-specific globals for amd", () => {
-      const result = deconflictChunk(
-        [{ moduleId: "mod1", names: ["define"] }],
-        "amd",
-      );
-      const mod1Renames = result.renames.get("mod1");
-      expect(mod1Renames?.get("define")).toBe("define$1");
-    });
-
-    it("avoids format-specific globals for umd", () => {
-      const result = deconflictChunk(
-        [{ moduleId: "mod1", names: ["module"] }],
-        "umd",
-      );
-      const mod1Renames = result.renames.get("mod1");
-      expect(mod1Renames?.get("module")).toBe("module$1");
-    });
-
     it("handles unknown format gracefully", () => {
       const result = deconflictChunk(
         [{ moduleId: "mod1", names: ["safeVar"] }],
