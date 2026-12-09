@@ -184,12 +184,12 @@ describe("validateSyntheticExports", () => {
 
   it("includes moduleId in error messages", () => {
     const result = validateSyntheticExports(
-      "/path/to/module.js",
+      "/path/to/module.ts",
       true,
       [],
       true,
     );
-    expect(result?.message).toContain("/path/to/module.js");
+    expect(result?.message).toContain("/path/to/module.ts");
   });
 });
 

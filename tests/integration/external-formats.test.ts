@@ -22,7 +22,7 @@ describe("external modules with different formats", () => {
   });
 
   it("ES format preserves import for external modules", async () => {
-    const indexPath = join(tempDir, "index.js");
+    const indexPath = join(tempDir, "index.ts");
     await writeFile(
       indexPath,
       [
@@ -51,7 +51,7 @@ describe("external modules with different formats", () => {
   });
 
   it("ES format preserves import statements for external modules", async () => {
-    const indexPath = join(tempDir, "index.js");
+    const indexPath = join(tempDir, "index.ts");
     await writeFile(
       indexPath,
       [
@@ -79,7 +79,7 @@ describe("external modules with different formats", () => {
   });
 
   it("external function callback determines external status", async () => {
-    const indexPath = join(tempDir, "index.js");
+    const indexPath = join(tempDir, "index.ts");
     await writeFile(
       indexPath,
       [
@@ -104,15 +104,15 @@ describe("external modules with different formats", () => {
   });
 
   it("mixes internal and external modules correctly", async () => {
-    const helperPath = join(tempDir, "helper.js");
+    const helperPath = join(tempDir, "helper.ts");
     await writeFile(helperPath, "export const helper = 'internal';\n");
 
-    const indexPath = join(tempDir, "index.js");
+    const indexPath = join(tempDir, "index.ts");
     await writeFile(
       indexPath,
       [
         'import { readFile } from "node:fs/promises";',
-        'import { helper } from "./helper.js";',
+        'import { helper } from "./helper.ts";',
         "export const read = readFile;",
         "export const h = helper;",
         "",
@@ -131,13 +131,13 @@ describe("external modules with different formats", () => {
       expect(chunk.code).toContain("node:fs/promises");
       // Internal import inlined
       expect(chunk.code).toContain("internal");
-      expect(chunk.code).not.toContain('from "./helper.js"');
+      expect(chunk.code).not.toContain('from "./helper.ts"');
     }
     await build.close();
   });
 
   it("default import from external module in ES format", async () => {
-    const indexPath = join(tempDir, "index.js");
+    const indexPath = join(tempDir, "index.ts");
     await writeFile(
       indexPath,
       'import path from "node:path";\nexport const p = path;\n',
@@ -158,7 +158,7 @@ describe("external modules with different formats", () => {
   });
 
   it("default import from external module in IIFE format", async () => {
-    const indexPath = join(tempDir, "index.js");
+    const indexPath = join(tempDir, "index.ts");
     await writeFile(
       indexPath,
       'import path from "node:path";\nexport const p = path;\n',
@@ -179,7 +179,7 @@ describe("external modules with different formats", () => {
   });
 
   it("multiple external modules produce correct import order", async () => {
-    const indexPath = join(tempDir, "index.js");
+    const indexPath = join(tempDir, "index.ts");
     await writeFile(
       indexPath,
       [

@@ -27,20 +27,20 @@ describe("code splitting via dynamic imports", () => {
 
   it("produces multiple chunks when a module dynamically imports another", async () => {
     // Module B: statically imported by A
-    const bPath = join(tempDir, "b.js");
+    const bPath = join(tempDir, "b.ts");
     await writeFile(bPath, "export const b = 'from-b';\n");
 
     // Module C: dynamically imported by A
-    const cPath = join(tempDir, "c.js");
+    const cPath = join(tempDir, "c.ts");
     await writeFile(cPath, "export const c = 'from-c';\n");
 
     // Module A: entry, statically imports B, dynamically imports C
-    const aPath = join(tempDir, "a.js");
+    const aPath = join(tempDir, "a.ts");
     await writeFile(
       aPath,
       [
-        'import { b } from "./b.js";',
-        'const loadC = () => import("./c.js");',
+        'import { b } from "./b.ts";',
+        'const loadC = () => import("./c.ts");',
         "export { b, loadC };",
       ].join("\n") + "\n",
     );
@@ -85,18 +85,18 @@ describe("code splitting via dynamic imports", () => {
   });
 
   it("entry chunk moduleIds include A and B but not C", async () => {
-    const bPath = join(tempDir, "b.js");
+    const bPath = join(tempDir, "b.ts");
     await writeFile(bPath, "export const b = 1;\n");
 
-    const cPath = join(tempDir, "c.js");
+    const cPath = join(tempDir, "c.ts");
     await writeFile(cPath, "export const c = 2;\n");
 
-    const aPath = join(tempDir, "a.js");
+    const aPath = join(tempDir, "a.ts");
     await writeFile(
       aPath,
       [
-        'import { b } from "./b.js";',
-        'const getC = () => import("./c.js");',
+        'import { b } from "./b.ts";',
+        'const getC = () => import("./c.ts");',
         "export { b, getC };",
       ].join("\n") + "\n",
     );
@@ -126,13 +126,13 @@ describe("code splitting via dynamic imports", () => {
   });
 
   it("inlineDynamicImports=true produces a single chunk", async () => {
-    const cPath = join(tempDir, "c.js");
+    const cPath = join(tempDir, "c.ts");
     await writeFile(cPath, "export const c = 'inline-c';\n");
 
-    const aPath = join(tempDir, "a.js");
+    const aPath = join(tempDir, "a.ts");
     await writeFile(
       aPath,
-      'const getC = () => import("./c.js");\nexport { getC };\n',
+      'const getC = () => import("./c.ts");\nexport { getC };\n',
     );
 
     const build = await rollup({ input: aPath, treeshake: false });
@@ -149,13 +149,13 @@ describe("code splitting via dynamic imports", () => {
   });
 
   it("dynamic chunk has isDynamicEntry=true and isEntry=false", async () => {
-    const cPath = join(tempDir, "c.js");
+    const cPath = join(tempDir, "c.ts");
     await writeFile(cPath, "export const c = 3;\n");
 
-    const aPath = join(tempDir, "a.js");
+    const aPath = join(tempDir, "a.ts");
     await writeFile(
       aPath,
-      'const lazy = () => import("./c.js");\nexport { lazy };\n',
+      'const lazy = () => import("./c.ts");\nexport { lazy };\n',
     );
 
     const build = await rollup({ input: aPath, treeshake: false });
@@ -173,13 +173,13 @@ describe("code splitting via dynamic imports", () => {
   });
 
   it("entry chunk dynamicImports array references the dynamic chunk file name", async () => {
-    const cPath = join(tempDir, "c.js");
+    const cPath = join(tempDir, "c.ts");
     await writeFile(cPath, "export const c = 'dyn';\n");
 
-    const aPath = join(tempDir, "a.js");
+    const aPath = join(tempDir, "a.ts");
     await writeFile(
       aPath,
-      'const load = () => import("./c.js");\nexport { load };\n',
+      'const load = () => import("./c.ts");\nexport { load };\n',
     );
 
     const build = await rollup({ input: aPath, treeshake: false });
@@ -199,13 +199,13 @@ describe("code splitting via dynamic imports", () => {
   });
 
   it("chunks have distinct file names", async () => {
-    const cPath = join(tempDir, "c.js");
+    const cPath = join(tempDir, "c.ts");
     await writeFile(cPath, "export const c = 'unique';\n");
 
-    const aPath = join(tempDir, "a.js");
+    const aPath = join(tempDir, "a.ts");
     await writeFile(
       aPath,
-      'const fn = () => import("./c.js");\nexport { fn };\n',
+      'const fn = () => import("./c.ts");\nexport { fn };\n',
     );
 
     const build = await rollup({ input: aPath, treeshake: false });
@@ -223,13 +223,13 @@ describe("code splitting via dynamic imports", () => {
   });
 
   it("no splitting when there are no dynamic imports", async () => {
-    const bPath = join(tempDir, "b.js");
+    const bPath = join(tempDir, "b.ts");
     await writeFile(bPath, "export const b = 10;\n");
 
-    const aPath = join(tempDir, "a.js");
+    const aPath = join(tempDir, "a.ts");
     await writeFile(
       aPath,
-      'import { b } from "./b.js";\nexport const result = b;\n',
+      'import { b } from "./b.ts";\nexport const result = b;\n',
     );
 
     const build = await rollup({ input: aPath, treeshake: false });
@@ -244,13 +244,13 @@ describe("code splitting via dynamic imports", () => {
   });
 
   it("facadeModuleId of dynamic chunk points to the dynamically imported module", async () => {
-    const cPath = join(tempDir, "c.js");
+    const cPath = join(tempDir, "c.ts");
     await writeFile(cPath, "export const c = 'facade-test';\n");
 
-    const aPath = join(tempDir, "a.js");
+    const aPath = join(tempDir, "a.ts");
     await writeFile(
       aPath,
-      'const go = () => import("./c.js");\nexport { go };\n',
+      'const go = () => import("./c.ts");\nexport { go };\n',
     );
 
     const build = await rollup({ input: aPath, treeshake: false });
@@ -267,18 +267,18 @@ describe("code splitting via dynamic imports", () => {
   });
 
   it("multiple dynamic imports produce separate chunks", async () => {
-    const cPath = join(tempDir, "c.js");
+    const cPath = join(tempDir, "c.ts");
     await writeFile(cPath, "export const c = 'chunk-c';\n");
 
-    const dPath = join(tempDir, "d.js");
+    const dPath = join(tempDir, "d.ts");
     await writeFile(dPath, "export const d = 'chunk-d';\n");
 
-    const aPath = join(tempDir, "a.js");
+    const aPath = join(tempDir, "a.ts");
     await writeFile(
       aPath,
       [
-        'const loadC = () => import("./c.js");',
-        'const loadD = () => import("./d.js");',
+        'const loadC = () => import("./c.ts");',
+        'const loadD = () => import("./d.ts");',
         "export { loadC, loadD };",
       ].join("\n") + "\n",
     );
@@ -302,13 +302,13 @@ describe("code splitting via dynamic imports", () => {
   });
 
   it("entry chunk's import() call references the dynamic chunk file path", async () => {
-    const cPath = join(tempDir, "c.js");
+    const cPath = join(tempDir, "c.ts");
     await writeFile(cPath, "export const c = 'ref-test';\n");
 
-    const aPath = join(tempDir, "a.js");
+    const aPath = join(tempDir, "a.ts");
     await writeFile(
       aPath,
-      'const load = () => import("./c.js");\nexport { load };\n',
+      'const load = () => import("./c.ts");\nexport { load };\n',
     );
 
     const build = await rollup({ input: aPath, treeshake: false });
@@ -328,13 +328,13 @@ describe("code splitting via dynamic imports", () => {
   });
 
   it("ES format produces separate chunks with dynamic imports", async () => {
-    const cPath = join(tempDir, "c.js");
+    const cPath = join(tempDir, "c.ts");
     await writeFile(cPath, "export const c = 'split-test';\n");
 
-    const aPath = join(tempDir, "a.js");
+    const aPath = join(tempDir, "a.ts");
     await writeFile(
       aPath,
-      'const load = () => import("./c.js");\nexport { load };\n',
+      'const load = () => import("./c.ts");\nexport { load };\n',
     );
 
     const build = await rollup({ input: aPath, treeshake: false });
@@ -358,13 +358,13 @@ describe("code splitting via dynamic imports", () => {
   });
 
   it("handles dynamic import with single-quoted source in code", async () => {
-    const cPath = join(tempDir, "c.js");
+    const cPath = join(tempDir, "c.ts");
     await writeFile(cPath, "export const c = 'quote-test';\n");
 
-    const aPath = join(tempDir, "a.js");
+    const aPath = join(tempDir, "a.ts");
     await writeFile(
       aPath,
-      "const load = () => import('./c.js');\nexport { load };\n",
+      "const load = () => import('./c.ts');\nexport { load };\n",
     );
 
     const build = await rollup({ input: aPath, treeshake: false });
@@ -382,16 +382,16 @@ describe("code splitting via dynamic imports", () => {
   });
 
   it("external imports are preserved in split chunks", async () => {
-    const cPath = join(tempDir, "c.js");
+    const cPath = join(tempDir, "c.ts");
     await writeFile(
       cPath,
       'import { readFile } from "node:fs/promises";\nexport const read = readFile;\n',
     );
 
-    const aPath = join(tempDir, "a.js");
+    const aPath = join(tempDir, "a.ts");
     await writeFile(
       aPath,
-      'const load = () => import("./c.js");\nexport { load };\n',
+      'const load = () => import("./c.ts");\nexport { load };\n',
     );
 
     const build = await rollup({
@@ -413,13 +413,13 @@ describe("code splitting via dynamic imports", () => {
   });
 
   it("custom chunkFileNames pattern is applied to dynamic chunks", async () => {
-    const cPath = join(tempDir, "c.js");
+    const cPath = join(tempDir, "c.ts");
     await writeFile(cPath, "export const c = 'pattern-test';\n");
 
-    const aPath = join(tempDir, "a.js");
+    const aPath = join(tempDir, "a.ts");
     await writeFile(
       aPath,
-      'const load = () => import("./c.js");\nexport { load };\n',
+      'const load = () => import("./c.ts");\nexport { load };\n',
     );
 
     const build = await rollup({ input: aPath, treeshake: false });
@@ -440,13 +440,13 @@ describe("code splitting via dynamic imports", () => {
   });
 
   it("custom entryFileNames pattern is applied to entry chunks", async () => {
-    const cPath = join(tempDir, "c.js");
+    const cPath = join(tempDir, "c.ts");
     await writeFile(cPath, "export const c = 1;\n");
 
-    const aPath = join(tempDir, "a.js");
+    const aPath = join(tempDir, "a.ts");
     await writeFile(
       aPath,
-      'const load = () => import("./c.js");\nexport { load };\n',
+      'const load = () => import("./c.ts");\nexport { load };\n',
     );
 
     const build = await rollup({ input: aPath, treeshake: false });
@@ -467,13 +467,13 @@ describe("code splitting via dynamic imports", () => {
   });
 
   it("banner and footer addons are applied to each chunk", async () => {
-    const cPath = join(tempDir, "c.js");
+    const cPath = join(tempDir, "c.ts");
     await writeFile(cPath, "export const c = 'addon-test';\n");
 
-    const aPath = join(tempDir, "a.js");
+    const aPath = join(tempDir, "a.ts");
     await writeFile(
       aPath,
-      'const load = () => import("./c.js");\nexport { load };\n',
+      'const load = () => import("./c.ts");\nexport { load };\n',
     );
 
     const build = await rollup({ input: aPath, treeshake: false });
@@ -494,13 +494,13 @@ describe("code splitting via dynamic imports", () => {
   });
 
   it("modules record in dynamic chunk has correct entries", async () => {
-    const cPath = join(tempDir, "c.js");
+    const cPath = join(tempDir, "c.ts");
     await writeFile(cPath, "export const c = 'mod-record';\n");
 
-    const aPath = join(tempDir, "a.js");
+    const aPath = join(tempDir, "a.ts");
     await writeFile(
       aPath,
-      'const load = () => import("./c.js");\nexport { load };\n',
+      'const load = () => import("./c.ts");\nexport { load };\n',
     );
 
     const build = await rollup({ input: aPath, treeshake: false });
@@ -522,16 +522,16 @@ describe("code splitting via dynamic imports", () => {
   });
 
   it("code splitting works with tree-shaking enabled", async () => {
-    const cPath = join(tempDir, "c.js");
+    const cPath = join(tempDir, "c.ts");
     await writeFile(
       cPath,
       "export const c = 'ts-test';\nexport const unused = 'gone';\n",
     );
 
-    const aPath = join(tempDir, "a.js");
+    const aPath = join(tempDir, "a.ts");
     await writeFile(
       aPath,
-      'const load = () => import("./c.js");\nexport { load };\n',
+      'const load = () => import("./c.ts");\nexport { load };\n',
     );
 
     // treeshake defaults to true
@@ -556,13 +556,13 @@ describe("code splitting via dynamic imports", () => {
   });
 
   it("default export module as dynamic import", async () => {
-    const cPath = join(tempDir, "c.js");
+    const cPath = join(tempDir, "c.ts");
     await writeFile(cPath, "const c = 42;\nexport default c;\n");
 
-    const aPath = join(tempDir, "a.js");
+    const aPath = join(tempDir, "a.ts");
     await writeFile(
       aPath,
-      'const load = () => import("./c.js");\nexport { load };\n',
+      'const load = () => import("./c.ts");\nexport { load };\n',
     );
 
     const build = await rollup({ input: aPath, treeshake: false });
@@ -581,19 +581,19 @@ describe("code splitting via dynamic imports", () => {
   });
 
   it("dynamically imported module with re-exports", async () => {
-    const helperPath = join(tempDir, "helper.js");
+    const helperPath = join(tempDir, "helper.ts");
     await writeFile(helperPath, "export const h = 'helper-val';\n");
 
-    const cPath = join(tempDir, "c.js");
+    const cPath = join(tempDir, "c.ts");
     await writeFile(
       cPath,
-      'export { h } from "./helper.js";\nexport const c = "reexport";\n',
+      'export { h } from "./helper.ts";\nexport const c = "reexport";\n',
     );
 
-    const aPath = join(tempDir, "a.js");
+    const aPath = join(tempDir, "a.ts");
     await writeFile(
       aPath,
-      'const load = () => import("./c.js");\nexport { load };\n',
+      'const load = () => import("./c.ts");\nexport { load };\n',
     );
 
     const build = await rollup({ input: aPath, treeshake: false });
@@ -604,19 +604,19 @@ describe("code splitting via dynamic imports", () => {
   });
 
   it("split chunk with export * from another module", async () => {
-    const helperPath = join(tempDir, "helper.js");
+    const helperPath = join(tempDir, "helper.ts");
     await writeFile(helperPath, "export const h = 'star-export';\n");
 
-    const cPath = join(tempDir, "c.js");
+    const cPath = join(tempDir, "c.ts");
     await writeFile(
       cPath,
-      'export * from "./helper.js";\nexport const c = "star";\n',
+      'export * from "./helper.ts";\nexport const c = "star";\n',
     );
 
-    const aPath = join(tempDir, "a.js");
+    const aPath = join(tempDir, "a.ts");
     await writeFile(
       aPath,
-      'const load = () => import("./c.js");\nexport { load };\n',
+      'const load = () => import("./c.ts");\nexport { load };\n',
     );
 
     const build = await rollup({ input: aPath, treeshake: false });
@@ -628,18 +628,18 @@ describe("code splitting via dynamic imports", () => {
 
   it("duplicate dynamic import source maps to same chunk", async () => {
     // Two modules both dynamically import the same target
-    const cPath = join(tempDir, "c.js");
+    const cPath = join(tempDir, "c.ts");
     await writeFile(cPath, "export const c = 'shared-dyn';\n");
 
-    const bPath = join(tempDir, "b.js");
-    await writeFile(bPath, 'export const loadC = () => import("./c.js");\n');
+    const bPath = join(tempDir, "b.ts");
+    await writeFile(bPath, 'export const loadC = () => import("./c.ts");\n');
 
-    const aPath = join(tempDir, "a.js");
+    const aPath = join(tempDir, "a.ts");
     await writeFile(
       aPath,
       [
-        'import { loadC } from "./b.js";',
-        'const myLoad = () => import("./c.js");',
+        'import { loadC } from "./b.ts";',
+        'const myLoad = () => import("./c.ts");',
         "export { loadC, myLoad };",
       ].join("\n") + "\n",
     );
@@ -658,7 +658,7 @@ describe("code splitting via dynamic imports", () => {
   });
 
   it("handles default export in entry module (single-chunk)", async () => {
-    const aPath = join(tempDir, "a.js");
+    const aPath = join(tempDir, "a.ts");
     await writeFile(aPath, "const val = 99;\nexport default val;\n");
 
     const build = await rollup({ input: aPath, treeshake: false });
@@ -672,13 +672,13 @@ describe("code splitting via dynamic imports", () => {
   });
 
   it("handles default export in non-entry with ES format (single-chunk)", async () => {
-    const bPath = join(tempDir, "b.js");
+    const bPath = join(tempDir, "b.ts");
     await writeFile(bPath, "const b = 50;\nexport default b;\n");
 
-    const aPath = join(tempDir, "a.js");
+    const aPath = join(tempDir, "a.ts");
     await writeFile(
       aPath,
-      'import b from "./b.js";\nexport const result = b;\n',
+      'import b from "./b.ts";\nexport const result = b;\n',
     );
 
     const build = await rollup({ input: aPath, treeshake: false });
@@ -691,13 +691,13 @@ describe("code splitting via dynamic imports", () => {
   });
 
   it("handles export all from in entry that also imports (single-chunk)", async () => {
-    const bPath = join(tempDir, "b.js");
+    const bPath = join(tempDir, "b.ts");
     await writeFile(bPath, "export const b = 'star-val';\n");
 
-    const aPath = join(tempDir, "a.js");
+    const aPath = join(tempDir, "a.ts");
     await writeFile(
       aPath,
-      'import { b } from "./b.js";\nexport { b };\nexport const a = 1;\n',
+      'import { b } from "./b.ts";\nexport { b };\nexport const a = 1;\n',
     );
 
     const build = await rollup({ input: aPath, treeshake: false });
@@ -711,19 +711,19 @@ describe("code splitting via dynamic imports", () => {
   });
 
   it("re-export named from internal in non-entry ES format", async () => {
-    const cPath = join(tempDir, "c.js");
+    const cPath = join(tempDir, "c.ts");
     await writeFile(cPath, "export const c = 'reexp';\n");
 
-    const bPath = join(tempDir, "b.js");
+    const bPath = join(tempDir, "b.ts");
     await writeFile(
       bPath,
-      'import { c } from "./c.js";\nexport { c };\nexport const b = "bval";\n',
+      'import { c } from "./c.ts";\nexport { c };\nexport const b = "bval";\n',
     );
 
-    const aPath = join(tempDir, "a.js");
+    const aPath = join(tempDir, "a.ts");
     await writeFile(
       aPath,
-      'import { b, c } from "./b.js";\nexport const result = b + c;\n',
+      'import { b, c } from "./b.ts";\nexport const result = b + c;\n',
     );
 
     const build = await rollup({ input: aPath, treeshake: false });
@@ -737,13 +737,13 @@ describe("code splitting via dynamic imports", () => {
   });
 
   it("tree-shaking skips unused modules in single-chunk path", async () => {
-    const helperPath = join(tempDir, "helper.js");
+    const helperPath = join(tempDir, "helper.ts");
     await writeFile(helperPath, "export const unused = 'unused-val';\n");
 
-    const aPath = join(tempDir, "a.js");
+    const aPath = join(tempDir, "a.ts");
     await writeFile(
       aPath,
-      'import { unused } from "./helper.js";\nexport const x = 1;\n',
+      'import { unused } from "./helper.ts";\nexport const x = 1;\n',
     );
 
     // Tree-shaking enabled (default), no dynamic imports -> single-chunk path
@@ -759,13 +759,13 @@ describe("code splitting via dynamic imports", () => {
   });
 
   it("write() with code splitting creates multiple files", async () => {
-    const cPath = join(tempDir, "c.js");
+    const cPath = join(tempDir, "c.ts");
     await writeFile(cPath, "export const c = 'write-test';\n");
 
-    const aPath = join(tempDir, "a.js");
+    const aPath = join(tempDir, "a.ts");
     await writeFile(
       aPath,
-      'const load = () => import("./c.js");\nexport { load };\n',
+      'const load = () => import("./c.ts");\nexport { load };\n',
     );
 
     const outDir = join(tempDir, "dist");

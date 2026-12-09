@@ -135,8 +135,8 @@ describe("ExternalModule", () => {
   describe("renameId", () => {
     it("can be set to a string", () => {
       const ext = new ExternalModule("lodash");
-      ext.renameId = "https://cdn.example.com/lodash.js";
-      expect(ext.renameId).toBe("https://cdn.example.com/lodash.js");
+      ext.renameId = "https://cdn.example.com/lodash.ts";
+      expect(ext.renameId).toBe("https://cdn.example.com/lodash.ts");
     });
 
     it("can be set back to null", () => {

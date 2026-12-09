@@ -24,7 +24,7 @@ describe("default export combined with named exports", () => {
   });
 
   it("entry module with both default and named exports", async () => {
-    const indexPath = join(tempDir, "index.js");
+    const indexPath = join(tempDir, "index.ts");
     await writeFile(
       indexPath,
       [
@@ -50,7 +50,7 @@ describe("default export combined with named exports", () => {
   });
 
   it("imports both default and named from same module", async () => {
-    const libPath = join(tempDir, "lib.js");
+    const libPath = join(tempDir, "lib.ts");
     await writeFile(
       libPath,
       [
@@ -61,11 +61,11 @@ describe("default export combined with named exports", () => {
       ].join("\n"),
     );
 
-    const indexPath = join(tempDir, "index.js");
+    const indexPath = join(tempDir, "index.ts");
     await writeFile(
       indexPath,
       [
-        'import lib, { helper } from "./lib.js";',
+        'import lib, { helper } from "./lib.ts";',
         "export const result = { lib, helper };",
         "",
       ].join("\n"),
@@ -78,13 +78,13 @@ describe("default export combined with named exports", () => {
     if (chunk.type === "chunk") {
       // The dependency module's declarations should be included
       expect(chunk.code).toContain("named-helper");
-      expect(chunk.code).not.toContain('from "./lib.js"');
+      expect(chunk.code).not.toContain('from "./lib.ts"');
     }
     await build.close();
   });
 
   it("default export function with named exports", async () => {
-    const modulePath = join(tempDir, "module.js");
+    const modulePath = join(tempDir, "module.ts");
     await writeFile(
       modulePath,
       [
@@ -111,7 +111,7 @@ describe("default export combined with named exports", () => {
   });
 
   it("ES format handles default and named exports", async () => {
-    const indexPath = join(tempDir, "index.js");
+    const indexPath = join(tempDir, "index.ts");
     await writeFile(
       indexPath,
       [
@@ -135,16 +135,16 @@ describe("default export combined with named exports", () => {
   });
 
   it("re-exports default from another module", async () => {
-    const srcPath = join(tempDir, "src.js");
+    const srcPath = join(tempDir, "src.ts");
     await writeFile(
       srcPath,
       "const value = 'default-reexport';\nexport default value;\n",
     );
 
-    const indexPath = join(tempDir, "index.js");
+    const indexPath = join(tempDir, "index.ts");
     await writeFile(
       indexPath,
-      'export { default } from "./src.js";\nexport const extra = "extra-val";\n',
+      'export { default } from "./src.ts";\nexport const extra = "extra-val";\n',
     );
 
     const build = await rollup({ input: indexPath });
@@ -159,7 +159,7 @@ describe("default export combined with named exports", () => {
   });
 
   it("tree-shakes unused named export from dependency with both default and named", async () => {
-    const libPath = join(tempDir, "lib.js");
+    const libPath = join(tempDir, "lib.ts");
     await writeFile(
       libPath,
       [
@@ -171,11 +171,11 @@ describe("default export combined with named exports", () => {
       ].join("\n"),
     );
 
-    const indexPath = join(tempDir, "index.js");
+    const indexPath = join(tempDir, "index.ts");
     await writeFile(
       indexPath,
       [
-        'import def, { used } from "./lib.js";',
+        'import def, { used } from "./lib.ts";',
         "export const result = { def, used };",
         "",
       ].join("\n"),

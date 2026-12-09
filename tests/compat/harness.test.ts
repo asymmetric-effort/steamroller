@@ -1,5 +1,5 @@
 import { describe, it, expect } from "bun:test";
-import { diffOutputs } from "./harness.js";
+import { diffOutputs } from "./harness.ts";
 
 describe("compat harness", () => {
   describe("diffOutputs", () => {

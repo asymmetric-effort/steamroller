@@ -43,16 +43,16 @@ describe("rollup-suite behavioral parity", () => {
   describe("simple re-exports", () => {
     it("re-exports a named binding from another module", async () => {
       await writeFile(
-        join(tempDir, "utils.js"),
+        join(tempDir, "utils.ts"),
         "export const add = (a, b) => a + b;\n",
       );
       await writeFile(
-        join(tempDir, "index.js"),
-        ['import { add } from "./utils.js";', "export { add };", ""].join("\n"),
+        join(tempDir, "index.ts"),
+        ['import { add } from "./utils.ts";', "export { add };", ""].join("\n"),
       );
 
       const build = await rollup({
-        input: join(tempDir, "index.js"),
+        input: join(tempDir, "index.ts"),
         treeshake: false,
       });
       const { output } = await build.generate({ format: "es" });
@@ -68,7 +68,7 @@ describe("rollup-suite behavioral parity", () => {
 
     it("re-exports multiple named bindings", async () => {
       await writeFile(
-        join(tempDir, "math.js"),
+        join(tempDir, "math.ts"),
         [
           "export const add = (a, b) => a + b;",
           "export const mul = (a, b) => a * b;",
@@ -77,16 +77,16 @@ describe("rollup-suite behavioral parity", () => {
         ].join("\n"),
       );
       await writeFile(
-        join(tempDir, "index.js"),
+        join(tempDir, "index.ts"),
         [
-          'import { add, mul } from "./math.js";',
+          'import { add, mul } from "./math.ts";',
           "export { add, mul };",
           "",
         ].join("\n"),
       );
 
       const build = await rollup({
-        input: join(tempDir, "index.js"),
+        input: join(tempDir, "index.ts"),
         treeshake: false,
       });
       const { output } = await build.generate({ format: "es" });
@@ -100,16 +100,16 @@ describe("rollup-suite behavioral parity", () => {
     });
 
     it("re-exports with renaming", async () => {
-      await writeFile(join(tempDir, "lib.js"), "export const foo = 42;\n");
+      await writeFile(join(tempDir, "lib.ts"), "export const foo = 42;\n");
       await writeFile(
-        join(tempDir, "index.js"),
-        ['import { foo } from "./lib.js";', "export { foo as bar };", ""].join(
+        join(tempDir, "index.ts"),
+        ['import { foo } from "./lib.ts";', "export { foo as bar };", ""].join(
           "\n",
         ),
       );
 
       const build = await rollup({
-        input: join(tempDir, "index.js"),
+        input: join(tempDir, "index.ts"),
         treeshake: false,
       });
       const { output } = await build.generate({ format: "es" });
@@ -121,16 +121,16 @@ describe("rollup-suite behavioral parity", () => {
 
     it("export-from syntax produces output with the re-export", async () => {
       await writeFile(
-        join(tempDir, "origin.js"),
+        join(tempDir, "origin.ts"),
         "export const value = 'from-origin';\n",
       );
       await writeFile(
-        join(tempDir, "index.js"),
-        'export { value } from "./origin.js";\n',
+        join(tempDir, "index.ts"),
+        'export { value } from "./origin.ts";\n',
       );
 
       const build = await rollup({
-        input: join(tempDir, "index.js"),
+        input: join(tempDir, "index.ts"),
         treeshake: false,
       });
 
@@ -141,7 +141,7 @@ describe("rollup-suite behavioral parity", () => {
       expect(chunk.exports).toContain("value");
       // The entry module should be in watchFiles
       const watchFiles = build.watchFiles.map(norm);
-      expect(watchFiles).toContain(norm(join(tempDir, "index.js")));
+      expect(watchFiles).toContain(norm(join(tempDir, "index.ts")));
       await build.close();
     });
   });
@@ -152,22 +152,22 @@ describe("rollup-suite behavioral parity", () => {
   describe("namespace imports", () => {
     it("bundles namespace import into a single chunk", async () => {
       await writeFile(
-        join(tempDir, "constants.js"),
+        join(tempDir, "constants.ts"),
         ["export const WIDTH = 800;", "export const HEIGHT = 600;", ""].join(
           "\n",
         ),
       );
       await writeFile(
-        join(tempDir, "index.js"),
+        join(tempDir, "index.ts"),
         [
-          'import * as C from "./constants.js";',
+          'import * as C from "./constants.ts";',
           "export const area = C.WIDTH * C.HEIGHT;",
           "",
         ].join("\n"),
       );
 
       const build = await rollup({
-        input: join(tempDir, "index.js"),
+        input: join(tempDir, "index.ts"),
         treeshake: false,
       });
       const { output } = await build.generate({ format: "es" });
@@ -182,7 +182,7 @@ describe("rollup-suite behavioral parity", () => {
 
     it("namespace import resolves all exported members", async () => {
       await writeFile(
-        join(tempDir, "data.js"),
+        join(tempDir, "data.ts"),
         [
           "export const x = 1;",
           "export const y = 2;",
@@ -191,16 +191,16 @@ describe("rollup-suite behavioral parity", () => {
         ].join("\n"),
       );
       await writeFile(
-        join(tempDir, "index.js"),
+        join(tempDir, "index.ts"),
         [
-          'import * as data from "./data.js";',
+          'import * as data from "./data.ts";',
           "export const sum = data.x + data.y + data.z;",
           "",
         ].join("\n"),
       );
 
       const build = await rollup({
-        input: join(tempDir, "index.js"),
+        input: join(tempDir, "index.ts"),
         treeshake: false,
       });
       const { output } = await build.generate({ format: "es" });
@@ -219,7 +219,7 @@ describe("rollup-suite behavioral parity", () => {
   describe("default + named exports combined", () => {
     it("bundles module with both default and named exports", async () => {
       await writeFile(
-        join(tempDir, "greeter.js"),
+        join(tempDir, "greeter.ts"),
         [
           "export const version = '1.0';",
           "const greet = (name) => `Hello, ${name}!`;",
@@ -228,16 +228,16 @@ describe("rollup-suite behavioral parity", () => {
         ].join("\n"),
       );
       await writeFile(
-        join(tempDir, "index.js"),
+        join(tempDir, "index.ts"),
         [
-          'import greet, { version } from "./greeter.js";',
+          'import greet, { version } from "./greeter.ts";',
           "export { greet, version };",
           "",
         ].join("\n"),
       );
 
       const build = await rollup({
-        input: join(tempDir, "index.js"),
+        input: join(tempDir, "index.ts"),
         treeshake: false,
       });
       const { output } = await build.generate({ format: "es" });
@@ -250,7 +250,7 @@ describe("rollup-suite behavioral parity", () => {
 
     it("default export function is preserved", async () => {
       await writeFile(
-        join(tempDir, "util.js"),
+        join(tempDir, "util.ts"),
         [
           "export default function double(n) { return n * 2; }",
           "export const label = 'double';",
@@ -258,16 +258,16 @@ describe("rollup-suite behavioral parity", () => {
         ].join("\n"),
       );
       await writeFile(
-        join(tempDir, "index.js"),
+        join(tempDir, "index.ts"),
         [
-          'import double, { label } from "./util.js";',
+          'import double, { label } from "./util.ts";',
           "export { double, label };",
           "",
         ].join("\n"),
       );
 
       const build = await rollup({
-        input: join(tempDir, "index.js"),
+        input: join(tempDir, "index.ts"),
         treeshake: false,
       });
       const { output } = await build.generate({ format: "es" });
@@ -285,33 +285,33 @@ describe("rollup-suite behavioral parity", () => {
   describe("circular dependencies", () => {
     it("handles circular imports without failing", async () => {
       await writeFile(
-        join(tempDir, "a.js"),
+        join(tempDir, "a.ts"),
         [
-          'import { bValue } from "./b.js";',
+          'import { bValue } from "./b.ts";',
           "export const aValue = 'A';",
           "export const combined = aValue + bValue;",
           "",
         ].join("\n"),
       );
       await writeFile(
-        join(tempDir, "b.js"),
+        join(tempDir, "b.ts"),
         [
-          'import { aValue } from "./a.js";',
+          'import { aValue } from "./a.ts";',
           "export const bValue = 'B';",
           "export const pair = aValue + bValue;",
           "",
         ].join("\n"),
       );
       await writeFile(
-        join(tempDir, "index.js"),
-        ['import { combined } from "./a.js";', "export { combined };", ""].join(
+        join(tempDir, "index.ts"),
+        ['import { combined } from "./a.ts";', "export { combined };", ""].join(
           "\n",
         ),
       );
 
       const warnings: Array<RollupLog> = [];
       const build = await rollup({
-        input: join(tempDir, "index.js"),
+        input: join(tempDir, "index.ts"),
         treeshake: false,
         onLog(_level, log) {
           warnings.push(log);
@@ -336,30 +336,30 @@ describe("rollup-suite behavioral parity", () => {
 
     it("produces output that contains declarations from both sides of the cycle", async () => {
       await writeFile(
-        join(tempDir, "even.js"),
+        join(tempDir, "even.ts"),
         [
-          'import { isOdd } from "./odd.js";',
+          'import { isOdd } from "./odd.ts";',
           "export const isEven = (n) => n === 0 ? true : isOdd(n - 1);",
           "",
         ].join("\n"),
       );
       await writeFile(
-        join(tempDir, "odd.js"),
+        join(tempDir, "odd.ts"),
         [
-          'import { isEven } from "./even.js";',
+          'import { isEven } from "./even.ts";',
           "export const isOdd = (n) => n === 0 ? false : isEven(n - 1);",
           "",
         ].join("\n"),
       );
       await writeFile(
-        join(tempDir, "index.js"),
-        ['import { isEven } from "./even.js";', "export { isEven };", ""].join(
+        join(tempDir, "index.ts"),
+        ['import { isEven } from "./even.ts";', "export { isEven };", ""].join(
           "\n",
         ),
       );
 
       const build = await rollup({
-        input: join(tempDir, "index.js"),
+        input: join(tempDir, "index.ts"),
         treeshake: false,
       });
       const { output } = await build.generate({ format: "es" });
@@ -378,20 +378,20 @@ describe("rollup-suite behavioral parity", () => {
   describe("dynamic imports produce separate chunks", () => {
     it("splits dynamic import into its own chunk", async () => {
       await writeFile(
-        join(tempDir, "lazy.js"),
+        join(tempDir, "lazy.ts"),
         "export const lazy = 'loaded-lazily';\n",
       );
       await writeFile(
-        join(tempDir, "index.js"),
+        join(tempDir, "index.ts"),
         [
-          'const loadLazy = () => import("./lazy.js");',
+          'const loadLazy = () => import("./lazy.ts");',
           "export { loadLazy };",
           "",
         ].join("\n"),
       );
 
       const build = await rollup({
-        input: join(tempDir, "index.js"),
+        input: join(tempDir, "index.ts"),
         treeshake: false,
       });
       const { output } = await build.generate({ format: "es", dir: "dist" });
@@ -420,25 +420,25 @@ describe("rollup-suite behavioral parity", () => {
 
     it("static dependencies remain in the entry chunk alongside dynamic splits", async () => {
       await writeFile(
-        join(tempDir, "static-dep.js"),
+        join(tempDir, "static-dep.ts"),
         "export const dep = 'static-value';\n",
       );
       await writeFile(
-        join(tempDir, "dynamic-dep.js"),
+        join(tempDir, "dynamic-dep.ts"),
         "export const dyn = 'dynamic-value';\n",
       );
       await writeFile(
-        join(tempDir, "index.js"),
+        join(tempDir, "index.ts"),
         [
-          'import { dep } from "./static-dep.js";',
-          'const loadDyn = () => import("./dynamic-dep.js");',
+          'import { dep } from "./static-dep.ts";',
+          'const loadDyn = () => import("./dynamic-dep.ts");',
           "export { dep, loadDyn };",
           "",
         ].join("\n"),
       );
 
       const build = await rollup({
-        input: join(tempDir, "index.js"),
+        input: join(tempDir, "index.ts"),
         treeshake: false,
       });
       const { output } = await build.generate({ format: "es", dir: "dist" });
@@ -465,7 +465,7 @@ describe("rollup-suite behavioral parity", () => {
   describe("tree-shaking removes unused exports", () => {
     it("removes unused named exports from dependencies", async () => {
       await writeFile(
-        join(tempDir, "helpers.js"),
+        join(tempDir, "helpers.ts"),
         [
           "export const used = 'keep-me';",
           "export const unused = 'remove-me';",
@@ -474,15 +474,15 @@ describe("rollup-suite behavioral parity", () => {
         ].join("\n"),
       );
       await writeFile(
-        join(tempDir, "index.js"),
+        join(tempDir, "index.ts"),
         [
-          'import { used } from "./helpers.js";',
+          'import { used } from "./helpers.ts";',
           "export const result = used;",
           "",
         ].join("\n"),
       );
 
-      const build = await rollup({ input: join(tempDir, "index.js") });
+      const build = await rollup({ input: join(tempDir, "index.ts") });
       const { output } = await build.generate({ format: "es" });
       const chunk = getChunk(output);
 
@@ -494,7 +494,7 @@ describe("rollup-suite behavioral parity", () => {
 
     it("preserves side-effectful statements even when exports are unused", async () => {
       await writeFile(
-        join(tempDir, "side-effects.js"),
+        join(tempDir, "side-effects.ts"),
         [
           "console.log('initializing');",
           "export const unused = 'not-used';",
@@ -502,15 +502,15 @@ describe("rollup-suite behavioral parity", () => {
         ].join("\n"),
       );
       await writeFile(
-        join(tempDir, "index.js"),
+        join(tempDir, "index.ts"),
         [
-          'import "./side-effects.js";',
+          'import "./side-effects.ts";',
           "export const main = 'entry';",
           "",
         ].join("\n"),
       );
 
-      const build = await rollup({ input: join(tempDir, "index.js") });
+      const build = await rollup({ input: join(tempDir, "index.ts") });
       const { output } = await build.generate({ format: "es" });
       const chunk = getChunk(output);
 
@@ -522,7 +522,7 @@ describe("rollup-suite behavioral parity", () => {
 
     it("includes everything when treeshake is disabled", async () => {
       await writeFile(
-        join(tempDir, "all.js"),
+        join(tempDir, "all.ts"),
         [
           "export const a = 'alpha';",
           "export const b = 'beta';",
@@ -531,14 +531,14 @@ describe("rollup-suite behavioral parity", () => {
         ].join("\n"),
       );
       await writeFile(
-        join(tempDir, "index.js"),
-        ['import { a } from "./all.js";', "export const result = a;", ""].join(
+        join(tempDir, "index.ts"),
+        ['import { a } from "./all.ts";', "export const result = a;", ""].join(
           "\n",
         ),
       );
 
       const build = await rollup({
-        input: join(tempDir, "index.js"),
+        input: join(tempDir, "index.ts"),
         treeshake: false,
       });
       const { output } = await build.generate({ format: "es" });
@@ -558,7 +558,7 @@ describe("rollup-suite behavioral parity", () => {
   describe("external modules preserved in output", () => {
     it("preserves external import statements in ES format", async () => {
       await writeFile(
-        join(tempDir, "index.js"),
+        join(tempDir, "index.ts"),
         [
           'import { readFile } from "node:fs/promises";',
           "export const read = readFile;",
@@ -567,7 +567,7 @@ describe("rollup-suite behavioral parity", () => {
       );
 
       const build = await rollup({
-        input: join(tempDir, "index.js"),
+        input: join(tempDir, "index.ts"),
         external: ["node:fs/promises"],
       });
       const { output } = await build.generate({ format: "es" });
@@ -583,7 +583,7 @@ describe("rollup-suite behavioral parity", () => {
 
     it("preserves multiple external modules", async () => {
       await writeFile(
-        join(tempDir, "index.js"),
+        join(tempDir, "index.ts"),
         [
           'import { readFile } from "node:fs/promises";',
           'import { resolve } from "node:path";',
@@ -593,7 +593,7 @@ describe("rollup-suite behavioral parity", () => {
       );
 
       const build = await rollup({
-        input: join(tempDir, "index.js"),
+        input: join(tempDir, "index.ts"),
         external: ["node:fs/promises", "node:path"],
       });
       const { output } = await build.generate({ format: "es" });
@@ -608,7 +608,7 @@ describe("rollup-suite behavioral parity", () => {
 
     it("external function predicate marks modules as external", async () => {
       await writeFile(
-        join(tempDir, "index.js"),
+        join(tempDir, "index.ts"),
         [
           'import { join } from "node:path";',
           "export const p = join('a', 'b');",
@@ -617,7 +617,7 @@ describe("rollup-suite behavioral parity", () => {
       );
 
       const build = await rollup({
-        input: join(tempDir, "index.js"),
+        input: join(tempDir, "index.ts"),
         external: (id) => id.startsWith("node:"),
       });
       const { output } = await build.generate({ format: "es" });
@@ -636,55 +636,55 @@ describe("rollup-suite behavioral parity", () => {
     it("resolves all entry points and their shared dependencies", async () => {
       await mkdir(join(tempDir, "lib"), { recursive: true });
       await writeFile(
-        join(tempDir, "lib", "shared.js"),
+        join(tempDir, "lib", "shared.ts"),
         "export const shared = 'shared-value';\n",
       );
       await writeFile(
-        join(tempDir, "entry-a.js"),
+        join(tempDir, "entry-a.ts"),
         [
-          'import { shared } from "./lib/shared.js";',
+          'import { shared } from "./lib/shared.ts";',
           "export const a = shared + '-a';",
           "",
         ].join("\n"),
       );
       await writeFile(
-        join(tempDir, "entry-b.js"),
+        join(tempDir, "entry-b.ts"),
         [
-          'import { shared } from "./lib/shared.js";',
+          'import { shared } from "./lib/shared.ts";',
           "export const b = shared + '-b';",
           "",
         ].join("\n"),
       );
 
       const build = await rollup({
-        input: [join(tempDir, "entry-a.js"), join(tempDir, "entry-b.js")],
+        input: [join(tempDir, "entry-a.ts"), join(tempDir, "entry-b.ts")],
         treeshake: false,
       });
 
       // All three modules should be tracked
       const watchFiles = build.watchFiles.map(norm);
-      expect(watchFiles).toContain(norm(join(tempDir, "entry-a.js")));
-      expect(watchFiles).toContain(norm(join(tempDir, "entry-b.js")));
-      expect(watchFiles).toContain(norm(join(tempDir, "lib", "shared.js")));
+      expect(watchFiles).toContain(norm(join(tempDir, "entry-a.ts")));
+      expect(watchFiles).toContain(norm(join(tempDir, "entry-b.ts")));
+      expect(watchFiles).toContain(norm(join(tempDir, "lib", "shared.ts")));
       await build.close();
     });
 
     it("generates output that includes shared dependency code", async () => {
       await writeFile(
-        join(tempDir, "shared.js"),
+        join(tempDir, "shared.ts"),
         "export const common = 'shared-code';\n",
       );
       await writeFile(
-        join(tempDir, "main.js"),
+        join(tempDir, "main.ts"),
         [
-          'import { common } from "./shared.js";',
+          'import { common } from "./shared.ts";',
           "export const main = common + '-main';",
           "",
         ].join("\n"),
       );
 
       const build = await rollup({
-        input: join(tempDir, "main.js"),
+        input: join(tempDir, "main.ts"),
         treeshake: false,
       });
       const { output } = await build.generate({ format: "es" });
@@ -696,19 +696,19 @@ describe("rollup-suite behavioral parity", () => {
     });
 
     it("handles named entry points via object input", async () => {
-      await writeFile(join(tempDir, "shared.js"), "export const val = 100;\n");
+      await writeFile(join(tempDir, "shared.ts"), "export const val = 100;\n");
       await writeFile(
-        join(tempDir, "app.js"),
+        join(tempDir, "app.ts"),
         [
-          'import { val } from "./shared.js";',
+          'import { val } from "./shared.ts";',
           "export const app = val;",
           "",
         ].join("\n"),
       );
       await writeFile(
-        join(tempDir, "worker.js"),
+        join(tempDir, "worker.ts"),
         [
-          'import { val } from "./shared.js";',
+          'import { val } from "./shared.ts";',
           "export const worker = val * 2;",
           "",
         ].join("\n"),
@@ -716,16 +716,16 @@ describe("rollup-suite behavioral parity", () => {
 
       const build = await rollup({
         input: {
-          app: join(tempDir, "app.js"),
-          worker: join(tempDir, "worker.js"),
+          app: join(tempDir, "app.ts"),
+          worker: join(tempDir, "worker.ts"),
         },
         treeshake: false,
       });
 
       const watchFiles = build.watchFiles.map(norm);
-      expect(watchFiles).toContain(norm(join(tempDir, "app.js")));
-      expect(watchFiles).toContain(norm(join(tempDir, "worker.js")));
-      expect(watchFiles).toContain(norm(join(tempDir, "shared.js")));
+      expect(watchFiles).toContain(norm(join(tempDir, "app.ts")));
+      expect(watchFiles).toContain(norm(join(tempDir, "worker.ts")));
+      expect(watchFiles).toContain(norm(join(tempDir, "shared.ts")));
       await build.close();
     });
   });

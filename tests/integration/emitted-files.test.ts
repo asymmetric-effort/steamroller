@@ -30,7 +30,7 @@ describe("emitted files in generate/write pipeline", () => {
   });
 
   it("emitted asset appears in generate() output", async () => {
-    const indexPath = join(inputDir, "index.js");
+    const indexPath = join(inputDir, "index.ts");
     await writeFile(indexPath, "export const x = 1;\n");
 
     const plugin: Plugin = {
@@ -67,7 +67,7 @@ describe("emitted files in generate/write pipeline", () => {
   });
 
   it("emitted asset is written to disk by write()", async () => {
-    const indexPath = join(inputDir, "index.js");
+    const indexPath = join(inputDir, "index.ts");
     await writeFile(indexPath, "export const greeting = 'hello';\n");
 
     const plugin: Plugin = {
@@ -110,7 +110,7 @@ describe("emitted files in generate/write pipeline", () => {
   });
 
   it("emitted asset with name gets default path under assets/", async () => {
-    const indexPath = join(inputDir, "index.js");
+    const indexPath = join(inputDir, "index.ts");
     await writeFile(indexPath, "export const x = 1;\n");
 
     const plugin: Plugin = {
@@ -142,7 +142,7 @@ describe("emitted files in generate/write pipeline", () => {
   });
 
   it("multiple emitted assets all appear in output", async () => {
-    const indexPath = join(inputDir, "index.js");
+    const indexPath = join(inputDir, "index.ts");
     await writeFile(indexPath, "export const x = 1;\n");
 
     const plugin: Plugin = {
@@ -179,7 +179,7 @@ describe("emitted files in generate/write pipeline", () => {
   });
 
   it("emitted binary asset is written correctly", async () => {
-    const indexPath = join(inputDir, "index.js");
+    const indexPath = join(inputDir, "index.ts");
     await writeFile(indexPath, "export const x = 1;\n");
 
     const binaryData = new Uint8Array([0x89, 0x50, 0x4e, 0x47]);

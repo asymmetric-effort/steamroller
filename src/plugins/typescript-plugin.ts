@@ -118,8 +118,13 @@ export const stripTypescript = (
   result = stripGenericTypeParameters(result);
 
   // 8. Remove `as` type assertions: value as Type
+  //    Only strip `as` followed by known type keywords (string, number, etc.),
+  //    `const`, or capitalized identifiers (convention for user-defined types).
+  //    Negative lookbehind (?<!\*) preserves namespace imports (import * as ns).
+  //    This also avoids stripping rename aliases in import/export specifiers
+  //    (e.g., `export { x as y }`) where the identifier after `as` is lowercase.
   result = result.replace(
-    /\s+as\s+(?:const|(?:[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)(?:<[^>]*>)?(?:\[\])*)/g,
+    /(?<!\*)\s+as\s+(?:const|string|number|boolean|bigint|symbol|object|any|unknown|never|void|undefined|null|(?:[A-Z][\w$]*(?:\.[A-Za-z_$][\w$]*)*)(?:<[^>]*>)?(?:\[\])*)/g,
     (match) => " ".repeat(match.length),
   );
 
@@ -380,9 +385,10 @@ const preserveNewlines = (str: string): string => {
  */
 const stripGenericTypeParameters = (code: string): string => {
   // Match generic parameters after identifiers: foo<T>, Foo<T extends U>
-  // We need to be careful not to match comparison operators
+  // The `<` must immediately follow the identifier (no whitespace) to
+  // distinguish generics from comparison operators like `a < b`.
   const genericPattern =
-    /([A-Za-z_$][\w$]*)\s*<(?=[A-Za-z_$\s{(\[])(?![^>]*(?:>>>|<<))/g;
+    /([A-Za-z_$][\w$]*)<(?=[A-Za-z_$\s{(\[])(?![^>]*(?:>>>|<<))/g;
 
   let result = code;
   let safetyCounter = 0;
@@ -535,17 +541,64 @@ const stripTypeAnnotations = (code: string): string => {
     "with",
     "debugger",
   ]);
+  // Known TypeScript primitive / builtin type keywords (lowercase)
+  const TS_TYPE_KEYWORDS = new Set([
+    "string",
+    "number",
+    "boolean",
+    "bigint",
+    "symbol",
+    "object",
+    "any",
+    "unknown",
+    "never",
+    "void",
+    "undefined",
+    "null",
+    "Array",
+    "Promise",
+    "Record",
+    "Map",
+    "Set",
+    "Function",
+    "Readonly",
+    "Partial",
+    "Required",
+    "Omit",
+    "Pick",
+    "Exclude",
+    "Extract",
+    "ReturnType",
+    "InstanceType",
+  ]);
+
   result = result.replace(
-    /([A-Za-z_$][\w$]*\??)\s*:\s*(?:readonly\s+)?(?:[A-Za-z_$][\w$.|&]*(?:<[^>]*>)?(?:\[\])*)(?:\s*[=,);}\n])/g,
-    (match, ident: string) => {
+    /([A-Za-z_$][\w$]*\??)\s*:\s*(?:readonly\s+)?([A-Za-z_$][\w$.|&]*(?:<[^>]*>)?(?:\[\])*)(?=\s*[=,);}\n])/g,
+    (match, ident: string, typeText: string) => {
       // Do not strip colons that follow JS keywords (e.g., `default: break`)
       const bareIdent = ident.replace(/\?$/, "");
       if (COLON_KEYWORDS.has(bareIdent)) {
         return match;
       }
-      // Keep the identifier and the trailing delimiter
-      const trailingChar = match[match.length - 1];
-      return ident + " ".repeat(match.length - ident.length - 1) + trailingChar;
+      // Only strip if the type text looks like a TypeScript type:
+      // - Known type keyword (string, number, boolean, etc.)
+      // - Starts with uppercase (convention for user-defined types)
+      // - Contains | or & (union/intersection types)
+      // - Contains [] (array type)
+      // - Contains < > (generic type)
+      const baseType = typeText.split(/[|&<\[.]/)[0];
+      if (
+        !TS_TYPE_KEYWORDS.has(baseType) &&
+        !/^[A-Z_$]/.test(baseType) &&
+        !/[|&]/.test(typeText) &&
+        !/\[\]/.test(typeText) &&
+        !/</.test(typeText)
+      ) {
+        return match;
+      }
+      // Keep the identifier, replace the type annotation with spaces
+      const afterIdent = match.slice(ident.length);
+      return ident + " ".repeat(afterIdent.length);
     },
   );
 

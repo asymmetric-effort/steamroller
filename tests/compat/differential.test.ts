@@ -222,12 +222,12 @@ const TEST_CASES: ReadonlyArray<DifferentialTestCase> = [
     label: "simple constant export",
     files: [
       {
-        name: "index.js",
+        name: "index.ts",
         content:
           "export const answer = 42;\nexport const greeting = 'hello';\n",
       },
     ],
-    entry: "index.js",
+    entry: "index.ts",
     expectedExports: { answer: 42, greeting: "hello" },
   },
 
@@ -236,7 +236,7 @@ const TEST_CASES: ReadonlyArray<DifferentialTestCase> = [
     label: "function export",
     files: [
       {
-        name: "index.js",
+        name: "index.ts",
         content: [
           "export function add(a, b) { return a + b; }",
           "export function multiply(a, b) { return a * b; }",
@@ -244,7 +244,7 @@ const TEST_CASES: ReadonlyArray<DifferentialTestCase> = [
         ].join("\n"),
       },
     ],
-    entry: "index.js",
+    entry: "index.ts",
     validate: (output) => {
       const chunk = output[0];
       const exports = evaluateEsModule(chunk.code);
@@ -262,7 +262,7 @@ const TEST_CASES: ReadonlyArray<DifferentialTestCase> = [
     label: "class export",
     files: [
       {
-        name: "index.js",
+        name: "index.ts",
         content: [
           "export class Counter {",
           "  constructor(initial) { this.count = initial || 0; }",
@@ -273,7 +273,7 @@ const TEST_CASES: ReadonlyArray<DifferentialTestCase> = [
         ].join("\n"),
       },
     ],
-    entry: "index.js",
+    entry: "index.ts",
     validate: (output) => {
       const chunk = output[0];
       const exports = evaluateEsModule(chunk.code);
@@ -293,15 +293,15 @@ const TEST_CASES: ReadonlyArray<DifferentialTestCase> = [
     label: "re-exports from another module",
     files: [
       {
-        name: "utils.js",
+        name: "utils.ts",
         content: "export const PI = 3.14159;\nexport const E = 2.71828;\n",
       },
       {
-        name: "index.js",
-        content: 'export { PI, E } from "./utils.js";\n',
+        name: "index.ts",
+        content: 'export { PI, E } from "./utils.ts";\n',
       },
     ],
-    entry: "index.js",
+    entry: "index.ts",
     inputOptions: { treeshake: false },
     validate: (output) => {
       const chunk = output[0];
@@ -319,20 +319,20 @@ const TEST_CASES: ReadonlyArray<DifferentialTestCase> = [
     label: "tree-shaking removes unused export",
     files: [
       {
-        name: "lib.js",
+        name: "lib.ts",
         content:
           "export const used = 'included';\nexport const unused = 'excluded';\n",
       },
       {
-        name: "index.js",
+        name: "index.ts",
         content: [
-          'import { used } from "./lib.js";',
+          'import { used } from "./lib.ts";',
           "export const result = used;",
           "",
         ].join("\n"),
       },
     ],
-    entry: "index.js",
+    entry: "index.ts",
     validate: (output) => {
       const chunk = output[0];
       // The unused export should be tree-shaken away
@@ -348,18 +348,18 @@ const TEST_CASES: ReadonlyArray<DifferentialTestCase> = [
     label: "dynamic import produces separate chunks",
     files: [
       {
-        name: "lazy.js",
+        name: "lazy.ts",
         content: "export const lazyValue = 'loaded-lazily';\n",
       },
       {
-        name: "index.js",
+        name: "index.ts",
         content: [
-          "export const loadLazy = () => import('./lazy.js');",
+          "export const loadLazy = () => import('./lazy.ts');",
           "",
         ].join("\n"),
       },
     ],
-    entry: "index.js",
+    entry: "index.ts",
     outputOptions: { format: "es", dir: "dist" },
     validate: (output) => {
       // Should produce at least 2 chunks: entry + dynamic
@@ -379,7 +379,7 @@ const TEST_CASES: ReadonlyArray<DifferentialTestCase> = [
     label: "external modules are preserved as imports",
     files: [
       {
-        name: "index.js",
+        name: "index.ts",
         content: [
           'import { readFileSync } from "node:fs";',
           "export const reader = readFileSync;",
@@ -387,7 +387,7 @@ const TEST_CASES: ReadonlyArray<DifferentialTestCase> = [
         ].join("\n"),
       },
     ],
-    entry: "index.js",
+    entry: "index.ts",
     inputOptions: { external: ["node:fs"] },
     validate: (output) => {
       const chunk = output[0];
@@ -403,27 +403,27 @@ const TEST_CASES: ReadonlyArray<DifferentialTestCase> = [
     label: "multiple entry points produce output",
     files: [
       {
-        name: "shared.js",
+        name: "shared.ts",
         content: "export const shared = 'shared-value';\n",
       },
       {
-        name: "entry-a.js",
+        name: "entry-a.ts",
         content: [
-          'import { shared } from "./shared.js";',
+          'import { shared } from "./shared.ts";',
           "export const a = 'entry-a-' + shared;",
           "",
         ].join("\n"),
       },
       {
-        name: "entry-b.js",
+        name: "entry-b.ts",
         content: [
-          'import { shared } from "./shared.js";',
+          'import { shared } from "./shared.ts";',
           "export const b = 'entry-b-' + shared;",
           "",
         ].join("\n"),
       },
     ],
-    entry: ["entry-a.js", "entry-b.js"],
+    entry: ["entry-a.ts", "entry-b.ts"],
     outputOptions: { format: "es", dir: "dist" },
     validate: (output) => {
       // At least one entry chunk should exist
@@ -442,7 +442,7 @@ const TEST_CASES: ReadonlyArray<DifferentialTestCase> = [
     label: "ES format output is evaluable",
     files: [
       {
-        name: "index.js",
+        name: "index.ts",
         content: [
           "export const name = 'steamroller';",
           "export const version = 1;",
@@ -450,7 +450,7 @@ const TEST_CASES: ReadonlyArray<DifferentialTestCase> = [
         ].join("\n"),
       },
     ],
-    entry: "index.js",
+    entry: "index.ts",
     outputOptions: { format: "es" },
     validate: (output) => {
       const chunk = output[0];
@@ -465,7 +465,7 @@ const TEST_CASES: ReadonlyArray<DifferentialTestCase> = [
     label: "mixed default and named exports",
     files: [
       {
-        name: "index.js",
+        name: "index.ts",
         content: [
           "export const tag = 'widget';",
           "export const version = 2;",
@@ -475,7 +475,7 @@ const TEST_CASES: ReadonlyArray<DifferentialTestCase> = [
         ].join("\n"),
       },
     ],
-    entry: "index.js",
+    entry: "index.ts",
     validate: (output) => {
       const chunk = output[0];
       // All export names should be declared in the chunk metadata
@@ -494,7 +494,7 @@ const TEST_CASES: ReadonlyArray<DifferentialTestCase> = [
     label: "namespace re-export with export star",
     files: [
       {
-        name: "math.js",
+        name: "math.ts",
         content: [
           "export const add = (a, b) => a + b;",
           "export const sub = (a, b) => a - b;",
@@ -502,11 +502,11 @@ const TEST_CASES: ReadonlyArray<DifferentialTestCase> = [
         ].join("\n"),
       },
       {
-        name: "index.js",
-        content: 'export * from "./math.js";\n',
+        name: "index.ts",
+        content: 'export * from "./math.ts";\n',
       },
     ],
-    entry: "index.js",
+    entry: "index.ts",
     inputOptions: { treeshake: false },
     validate: (output) => {
       const chunk = output[0];
@@ -527,27 +527,27 @@ const TEST_CASES: ReadonlyArray<DifferentialTestCase> = [
     label: "chained imports across three modules",
     files: [
       {
-        name: "base.js",
+        name: "base.ts",
         content: "export const base = 100;\n",
       },
       {
-        name: "middle.js",
+        name: "middle.ts",
         content: [
-          'import { base } from "./base.js";',
+          'import { base } from "./base.ts";',
           "export const doubled = base * 2;",
           "",
         ].join("\n"),
       },
       {
-        name: "index.js",
+        name: "index.ts",
         content: [
-          'import { doubled } from "./middle.js";',
+          'import { doubled } from "./middle.ts";',
           "export const result = doubled + 1;",
           "",
         ].join("\n"),
       },
     ],
-    entry: "index.js",
+    entry: "index.ts",
     inputOptions: { treeshake: false },
     validate: (output) => {
       const chunk = output[0];

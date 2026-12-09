@@ -31,7 +31,7 @@ describe("CSS file detection", () => {
   });
 
   it("rejects non-CSS files", () => {
-    expect(isCSSFile("script.js")).toBe(false);
+    expect(isCSSFile("script.ts")).toBe(false);
     expect(isCSSFile("styles.scss")).toBe(false);
     expect(isCSSFile("styles.less")).toBe(false);
   });
@@ -208,7 +208,7 @@ describe("CSS plugin", () => {
     const plugin = cssPlugin();
     const result = (plugin.transform as (code: string, id: string) => unknown)(
       "const x = 1;",
-      "file.js",
+      "file.ts",
     );
     expect(result).toBeNull();
   });
