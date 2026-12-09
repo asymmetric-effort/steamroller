@@ -59,6 +59,7 @@ const BOOLEAN_FLAGS: ReadonlyArray<string> = [
   "silent",
   "validate",
   "import-map",
+  "strict-types",
 ];
 
 /** Flags treated as strings. */
@@ -170,6 +171,10 @@ export const parseCli = (args: ReadonlyArray<string>): ParseCliResult => {
 
   if (parsed["perf"] === true) {
     (inputOptions as Record<string, unknown>)["perf"] = true;
+  }
+
+  if (parsed["strict-types"] === true) {
+    (inputOptions as Record<string, unknown>)["strictTypes"] = true;
   }
 
   const output = parsed["output"] as Record<string, unknown> | undefined;
