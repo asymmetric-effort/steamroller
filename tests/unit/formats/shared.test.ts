@@ -66,24 +66,8 @@ describe("formats/shared", () => {
       expect(getFileExtension("es")).toBe(".mjs");
     });
 
-    it("should return .cjs for cjs format", () => {
-      expect(getFileExtension("cjs")).toBe(".cjs");
-    });
-
-    it("should return .js for amd format", () => {
-      expect(getFileExtension("amd")).toBe(".js");
-    });
-
     it("should return .js for iife format", () => {
       expect(getFileExtension("iife")).toBe(".js");
-    });
-
-    it("should return .js for umd format", () => {
-      expect(getFileExtension("umd")).toBe(".js");
-    });
-
-    it("should return .js for system format", () => {
-      expect(getFileExtension("system")).toBe(".js");
     });
   });
 
@@ -108,16 +92,8 @@ describe("formats/shared", () => {
       expect(getExportMode(["default"], "iife", "MyLib")).toBe("default");
     });
 
-    it("should return default for umd with name and only default export", () => {
-      expect(getExportMode(["default"], "umd", "MyLib")).toBe("default");
-    });
-
-    it("should return named for cjs with mixed exports", () => {
-      expect(getExportMode(["default", "helper"], "cjs")).toBe("named");
-    });
-
     it("should return named for single named export", () => {
-      expect(getExportMode(["myFunc"], "amd")).toBe("named");
+      expect(getExportMode(["myFunc"], "es")).toBe("named");
     });
   });
 });

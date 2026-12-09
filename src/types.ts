@@ -100,7 +100,7 @@ export type SourceMapInput =
 // ============================================================
 
 /** Supported output module formats. */
-export type ModuleFormat = "amd" | "cjs" | "es" | "iife" | "system" | "umd";
+export type ModuleFormat = "es" | "iife";
 
 /** Interop mode for CJS/ESM boundary handling. */
 export type InteropType =
@@ -407,14 +407,12 @@ export type HasModuleSideEffects = (id: string, external: boolean) => boolean;
 
 /** Configuration options for the output (generate/write) phase. */
 export interface OutputOptions {
-  readonly amd?: AmdOptions;
   readonly assetFileNames?: string | ((assetInfo: PreRenderedAsset) => string);
   readonly banner?: string | (() => MaybePromise<string>);
   readonly chunkFileNames?: string | ((chunkInfo: PreRenderedChunk) => string);
   readonly compact?: boolean;
   readonly dir?: string;
   readonly dts?: boolean;
-  readonly dynamicImportInCjs?: boolean;
   readonly entryFileNames?: string | ((chunkInfo: PreRenderedChunk) => string);
   readonly esModule?: boolean | "if-default-prop";
   readonly experimentalMinChunkSize?: number;
@@ -455,7 +453,6 @@ export interface OutputOptions {
   readonly sourcemapIgnoreList?: SourcemapIgnoreListOption;
   readonly sourcemapPathTransform?: SourcemapPathTransformOption;
   readonly strict?: boolean;
-  readonly systemNullSetters?: boolean;
   readonly minify?: boolean;
   readonly target?: string;
   readonly validate?: boolean;
@@ -517,15 +514,6 @@ export type SourcemapPathTransformOption = (
 export type OutputPluginOption = MaybePromise<
   OutputPlugin | NullValue | false | ReadonlyArray<OutputPluginOption>
 >;
-
-/** AMD module format configuration. */
-export interface AmdOptions {
-  readonly autoId?: boolean;
-  readonly basePath?: string;
-  readonly define?: string;
-  readonly forceJsExtensionForImports?: boolean;
-  readonly id?: string;
-}
 
 // ============================================================
 // RollupOptions (combined input + output)
@@ -909,13 +897,11 @@ export interface NormalizedTreeshakingOptions {
 
 /** Output options after normalization and validation. */
 export interface NormalizedOutputOptions {
-  readonly amd: NormalizedAmdOptions;
   readonly assetFileNames: string | ((assetInfo: PreRenderedAsset) => string);
   readonly banner: () => MaybePromise<string>;
   readonly chunkFileNames: string | ((chunkInfo: PreRenderedChunk) => string);
   readonly compact: boolean;
   readonly dir: string | undefined;
-  readonly dynamicImportInCjs: boolean;
   readonly entryFileNames: string | ((chunkInfo: PreRenderedChunk) => string);
   readonly esModule: boolean | "if-default-prop";
   readonly experimentalMinChunkSize: number;
@@ -955,18 +941,8 @@ export interface NormalizedOutputOptions {
   readonly sourcemapIgnoreList: SourcemapIgnoreListOption;
   readonly sourcemapPathTransform: SourcemapPathTransformOption | undefined;
   readonly strict: boolean;
-  readonly systemNullSetters: boolean;
   readonly validate: boolean;
   readonly virtualDirname: string;
-}
-
-/** Normalized AMD options. */
-export interface NormalizedAmdOptions {
-  readonly autoId: boolean;
-  readonly basePath: string;
-  readonly define: string;
-  readonly forceJsExtensionForImports: boolean;
-  readonly id: string | undefined;
 }
 
 /** Normalized generated code options. */

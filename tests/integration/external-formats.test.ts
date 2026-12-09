@@ -50,7 +50,7 @@ describe("external modules with different formats", () => {
     await build.close();
   });
 
-  it("CJS format uses require() for external modules", async () => {
+  it("ES format preserves import statements for external modules", async () => {
     const indexPath = join(tempDir, "index.js");
     await writeFile(
       indexPath,
@@ -67,14 +67,13 @@ describe("external modules with different formats", () => {
       input: indexPath,
       external: ["node:fs/promises", "node:path"],
     });
-    const { output } = await build.generate({ format: "cjs" });
+    const { output } = await build.generate({ format: "es" });
 
     const chunk = output[0];
     if (chunk.type === "chunk") {
-      expect(chunk.code).toContain("require");
+      expect(chunk.code).toContain("import");
       expect(chunk.code).toContain("node:fs/promises");
       expect(chunk.code).toContain("node:path");
-      expect(chunk.code).toContain("'use strict'");
     }
     await build.close();
   });
@@ -158,7 +157,7 @@ describe("external modules with different formats", () => {
     await build.close();
   });
 
-  it("default import from external module in CJS format", async () => {
+  it("default import from external module in IIFE format", async () => {
     const indexPath = join(tempDir, "index.js");
     await writeFile(
       indexPath,
@@ -169,12 +168,11 @@ describe("external modules with different formats", () => {
       input: indexPath,
       external: ["node:path"],
     });
-    const { output } = await build.generate({ format: "cjs" });
+    const { output } = await build.generate({ format: "iife", name: "MyApp" });
 
     const chunk = output[0];
     if (chunk.type === "chunk") {
-      expect(chunk.code).toContain("require");
-      expect(chunk.code).toContain("node:path");
+      expect(chunk.code).toContain("node_path");
       expect(chunk.code).toContain("'use strict'");
     }
     await build.close();

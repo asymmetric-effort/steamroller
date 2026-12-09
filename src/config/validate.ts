@@ -37,14 +37,12 @@ const KNOWN_INPUT_OPTIONS: ReadonlyArray<string> = [
 
 /** Known valid output option keys. */
 const KNOWN_OUTPUT_OPTIONS: ReadonlyArray<string> = [
-  "amd",
   "assetFileNames",
   "banner",
   "chunkFileNames",
   "compact",
   "dir",
   "dts",
-  "dynamicImportInCjs",
   "entryFileNames",
   "esModule",
   "experimentalMinChunkSize",
@@ -84,7 +82,6 @@ const KNOWN_OUTPUT_OPTIONS: ReadonlyArray<string> = [
   "sourcemapIgnoreList",
   "sourcemapPathTransform",
   "strict",
-  "systemNullSetters",
   "validate",
   "virtualDirname",
 ];

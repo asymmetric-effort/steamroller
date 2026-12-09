@@ -327,9 +327,9 @@ describe("code splitting via dynamic imports", () => {
     await build.close();
   });
 
-  it("CJS format produces separate chunks with require-style wrapping", async () => {
+  it("ES format produces separate chunks with dynamic imports", async () => {
     const cPath = join(tempDir, "c.js");
-    await writeFile(cPath, "export const c = 'cjs-test';\n");
+    await writeFile(cPath, "export const c = 'split-test';\n");
 
     const aPath = join(tempDir, "a.js");
     await writeFile(
@@ -338,7 +338,7 @@ describe("code splitting via dynamic imports", () => {
     );
 
     const build = await rollup({ input: aPath, treeshake: false });
-    const { output } = await build.generate({ format: "cjs", dir: "dist" });
+    const { output } = await build.generate({ format: "es", dir: "dist" });
 
     // Should still split into multiple chunks
     expect(output.length).toBeGreaterThanOrEqual(2);
@@ -352,8 +352,7 @@ describe("code splitting via dynamic imports", () => {
 
     expect(entryChunk).toBeDefined();
     expect(dynamicChunk).toBeDefined();
-    expect(entryChunk.code).toContain("use strict");
-    expect(dynamicChunk.code).toContain("cjs-test");
+    expect(dynamicChunk.code).toContain("split-test");
 
     await build.close();
   });
@@ -672,7 +671,7 @@ describe("code splitting via dynamic imports", () => {
     await build.close();
   });
 
-  it("handles default export in non-entry with CJS format (single-chunk)", async () => {
+  it("handles default export in non-entry with ES format (single-chunk)", async () => {
     const bPath = join(tempDir, "b.js");
     await writeFile(bPath, "const b = 50;\nexport default b;\n");
 
@@ -683,11 +682,10 @@ describe("code splitting via dynamic imports", () => {
     );
 
     const build = await rollup({ input: aPath, treeshake: false });
-    const { output } = await build.generate({ format: "cjs" });
+    const { output } = await build.generate({ format: "es" });
 
     const chunk = output[0] as OutputChunk;
     expect(chunk.code).toContain("50");
-    expect(chunk.code).toContain("use strict");
 
     await build.close();
   });
@@ -712,7 +710,7 @@ describe("code splitting via dynamic imports", () => {
     await build.close();
   });
 
-  it("re-export named from internal in non-entry CJS format", async () => {
+  it("re-export named from internal in non-entry ES format", async () => {
     const cPath = join(tempDir, "c.js");
     await writeFile(cPath, "export const c = 'reexp';\n");
 
@@ -729,7 +727,7 @@ describe("code splitting via dynamic imports", () => {
     );
 
     const build = await rollup({ input: aPath, treeshake: false });
-    const { output } = await build.generate({ format: "cjs" });
+    const { output } = await build.generate({ format: "es" });
 
     const chunk = output[0] as OutputChunk;
     expect(chunk.code).toContain("reexp");

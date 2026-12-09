@@ -30,7 +30,7 @@ export interface ExportBinding {
  * Options controlling how imports/exports are rewritten for a target format.
  */
 export interface RewriteOptions {
-  readonly format: "es" | "cjs" | "iife" | "umd" | "amd" | "system";
+  readonly format: "es" | "iife";
   readonly esModule?: boolean | "if-default-prop";
   readonly externalLiveBindings?: boolean;
   readonly freeze?: boolean;
@@ -98,65 +98,6 @@ const generateEsImport = (bindings: ReadonlyArray<ImportBinding>): string => {
         parts.push(`{ ${specifiers.join(", ")} }`);
       }
       lines.push(`import ${parts.join(", ")} from '${source}';`);
-    }
-  }
-
-  return lines.join("\n");
-};
-
-/**
- * Generates CJS require() statements.
- * Example: const { foo } = require('source');
- */
-const generateCjsImport = (
-  bindings: ReadonlyArray<ImportBinding>,
-  options: RewriteOptions,
-): string => {
-  if (bindings.length === 0) return "";
-  const groups = groupBySource(bindings);
-  const lines: Array<string> = [];
-  const varKw = options.constBindings ? "const" : "var";
-
-  for (const [source, group] of groups) {
-    const defaultBindings: Array<ImportBinding> = [];
-    const namedBindings: Array<ImportBinding> = [];
-    const namespaceBindings: Array<ImportBinding> = [];
-
-    for (let i = 0; i < group.length; i++) {
-      const b = group[i];
-      if (b.type === "default") {
-        defaultBindings.push(b);
-      } else if (b.type === "namespace") {
-        namespaceBindings.push(b);
-      } else {
-        namedBindings.push(b);
-      }
-    }
-
-    for (let i = 0; i < namespaceBindings.length; i++) {
-      lines.push(
-        `${varKw} ${namespaceBindings[i].local} = require('${source}');`,
-      );
-    }
-
-    if (defaultBindings.length > 0) {
-      const requireExpr = `require('${source}')`;
-      if (options.interop === "defaultOnly") {
-        lines.push(`${varKw} ${defaultBindings[0].local} = ${requireExpr};`);
-      } else {
-        lines.push(
-          `${varKw} ${defaultBindings[0].local} = ${requireExpr}.default;`,
-        );
-      }
-    }
-
-    if (namedBindings.length > 0) {
-      const destructured = namedBindings.map((b) =>
-        b.imported === b.local ? b.imported : `${b.imported}: ${b.local}`,
-      );
-      lines.push(
-        `${varKw} { ${destructured.join(", ")} } = require('${source}');`,
-      );
     }
   }
 
@@ -245,35 +186,6 @@ const generateEsExport = (bindings: ReadonlyArray<ExportBinding>): string => {
 };
 
 /**
- * Generates CJS export code.
- * With live bindings: Object.defineProperty(exports, 'x', { get: () => x })
- * Without live bindings: exports.x = x;
- */
-const generateCjsExport = (
-  bindings: ReadonlyArray<ExportBinding>,
-  options: RewriteOptions,
-): string => {
-  if (bindings.length === 0) return "";
-  const useLiveBindings = options.externalLiveBindings !== false;
-  const lines: Array<string> = [];
-
-  for (let i = 0; i < bindings.length; i++) {
-    const b = bindings[i];
-    const exportName = b.type === "default" ? "default" : b.exported;
-
-    if (useLiveBindings) {
-      lines.push(
-        `Object.defineProperty(exports, '${exportName}', { enumerable: true, get: function() { return ${b.local}; } });`,
-      );
-    } else {
-      lines.push(`exports.${exportName} = ${b.local};`);
-    }
-  }
-
-  return lines.join("\n");
-};
-
-/**
  * Generates IIFE/UMD export code that assigns to a return object or globals.
  */
 const generateIifeExport = (
@@ -301,25 +213,6 @@ const generateIifeExport = (
 };
 
 /**
- * Generates SystemJS register export calls.
- * Example: exports('name', value)
- */
-const generateSystemExport = (
-  bindings: ReadonlyArray<ExportBinding>,
-): string => {
-  if (bindings.length === 0) return "";
-  const lines: Array<string> = [];
-
-  for (let i = 0; i < bindings.length; i++) {
-    const b = bindings[i];
-    const exportName = b.type === "default" ? "default" : b.exported;
-    lines.push(`exports('${exportName}', ${b.local});`);
-  }
-
-  return lines.join("\n");
-};
-
-/**
  * Generate import code for a given format.
  * Dispatches to format-specific import generators.
  */
@@ -330,15 +223,8 @@ export const generateImportCode = (
   switch (options.format) {
     case "es":
       return generateEsImport(bindings);
-    case "cjs":
-      return generateCjsImport(bindings, options);
     case "iife":
-    case "umd":
       return generateIifeImport(bindings, options);
-    case "amd":
-      return "";
-    case "system":
-      return "";
   }
 };
 
@@ -353,25 +239,9 @@ export const generateExportCode = (
   switch (options.format) {
     case "es":
       return generateEsExport(bindings);
-    case "cjs":
-      return generateCjsExport(bindings, options);
     case "iife":
-    case "umd":
       return generateIifeExport(bindings, options);
-    case "amd":
-      return generateCjsExport(bindings, options);
-    case "system":
-      return generateSystemExport(bindings);
   }
-};
-
-/**
- * Generate __esModule marker for CJS output.
- * Marks the module as having ES module semantics for interop.
- */
-export const generateEsModuleMarker = (options: RewriteOptions): string => {
-  if (!options.esModule) return "";
-  return `Object.defineProperty(exports, '__esModule', { value: true });`;
 };
 
 /**

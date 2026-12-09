@@ -5,7 +5,6 @@
 
 import { describe, expect, it } from "bun:test";
 import {
-  generateEsModuleMarker,
   generateExportCode,
   generateImportCode,
   generateNamespaceObject,
@@ -85,86 +84,7 @@ describe("codegen/import-export", () => {
       });
     });
 
-    describe("CJS format", () => {
-      const options: RewriteOptions = { ...baseOptions, format: "cjs" };
-
-      it("generates require for named imports", () => {
-        const bindings: ReadonlyArray<ImportBinding> = [
-          { source: "utils", imported: "foo", local: "foo", type: "named" },
-          { source: "utils", imported: "bar", local: "baz", type: "named" },
-        ];
-        const result = generateImportCode(bindings, options);
-        expect(result).toBe("const { foo, bar: baz } = require('utils');");
-      });
-
-      it("generates require for default import with .default access", () => {
-        const bindings: ReadonlyArray<ImportBinding> = [
-          {
-            source: "lodash",
-            imported: "default",
-            local: "_",
-            type: "default",
-          },
-        ];
-        const result = generateImportCode(bindings, options);
-        expect(result).toBe("const _ = require('lodash').default;");
-      });
-
-      it("generates require for default import with defaultOnly interop", () => {
-        const opts: RewriteOptions = { ...options, interop: "defaultOnly" };
-        const bindings: ReadonlyArray<ImportBinding> = [
-          {
-            source: "lodash",
-            imported: "default",
-            local: "_",
-            type: "default",
-          },
-        ];
-        const result = generateImportCode(bindings, opts);
-        expect(result).toBe("const _ = require('lodash');");
-      });
-
-      it("generates require for namespace import", () => {
-        const bindings: ReadonlyArray<ImportBinding> = [
-          { source: "fs", imported: "*", local: "fs", type: "namespace" },
-        ];
-        const result = generateImportCode(bindings, options);
-        expect(result).toBe("const fs = require('fs');");
-      });
-
-      it("uses var when constBindings is false", () => {
-        const opts: RewriteOptions = { ...options, constBindings: false };
-        const bindings: ReadonlyArray<ImportBinding> = [
-          { source: "x", imported: "a", local: "a", type: "named" },
-        ];
-        const result = generateImportCode(bindings, opts);
-        expect(result).toBe("var { a } = require('x');");
-      });
-
-      it("returns empty string for empty bindings", () => {
-        const result = generateImportCode([], options);
-        expect(result).toBe("");
-      });
-
-      it("handles multiple sources with different binding types", () => {
-        const bindings: ReadonlyArray<ImportBinding> = [
-          {
-            source: "a",
-            imported: "default",
-            local: "aDefault",
-            type: "default",
-          },
-          { source: "a", imported: "foo", local: "foo", type: "named" },
-          { source: "b", imported: "*", local: "bAll", type: "namespace" },
-        ];
-        const result = generateImportCode(bindings, options);
-        expect(result).toContain("const aDefault = require('a').default;");
-        expect(result).toContain("const { foo } = require('a');");
-        expect(result).toContain("const bAll = require('b');");
-      });
-    });
-
-    describe("IIFE/UMD format", () => {
+    describe("IIFE format", () => {
       const options: RewriteOptions = { ...baseOptions, format: "iife" };
 
       it("generates global access for named imports", () => {
@@ -226,39 +146,8 @@ describe("codegen/import-export", () => {
         expect(result).toBe("const x = globalThis._module.x;");
       });
 
-      it("UMD format uses same logic as IIFE", () => {
-        const umdOpts: RewriteOptions = { ...baseOptions, format: "umd" };
-        const bindings: ReadonlyArray<ImportBinding> = [
-          { source: "lib", imported: "x", local: "x", type: "named" },
-        ];
-        const result = generateImportCode(bindings, umdOpts);
-        expect(result).toBe("const x = globalThis.lib.x;");
-      });
-
       it("returns empty string for empty bindings", () => {
         const result = generateImportCode([], options);
-        expect(result).toBe("");
-      });
-    });
-
-    describe("AMD format", () => {
-      it("returns empty string (AMD uses define() deps array)", () => {
-        const options: RewriteOptions = { ...baseOptions, format: "amd" };
-        const bindings: ReadonlyArray<ImportBinding> = [
-          { source: "lib", imported: "x", local: "x", type: "named" },
-        ];
-        const result = generateImportCode(bindings, options);
-        expect(result).toBe("");
-      });
-    });
-
-    describe("SystemJS format", () => {
-      it("returns empty string (SystemJS uses setters)", () => {
-        const options: RewriteOptions = { ...baseOptions, format: "system" };
-        const bindings: ReadonlyArray<ImportBinding> = [
-          { source: "lib", imported: "x", local: "x", type: "named" },
-        ];
-        const result = generateImportCode(bindings, options);
         expect(result).toBe("");
       });
     });
@@ -301,85 +190,7 @@ describe("codegen/import-export", () => {
       });
     });
 
-    describe("CJS format with live bindings", () => {
-      const options: RewriteOptions = {
-        ...baseOptions,
-        format: "cjs",
-        externalLiveBindings: true,
-      };
-
-      it("generates Object.defineProperty for named exports", () => {
-        const bindings: ReadonlyArray<ExportBinding> = [
-          { local: "foo", exported: "foo", type: "named" },
-        ];
-        const result = generateExportCode(bindings, options);
-        expect(result).toBe(
-          "Object.defineProperty(exports, 'foo', { enumerable: true, get: function() { return foo; } });",
-        );
-      });
-
-      it("generates Object.defineProperty for default export", () => {
-        const bindings: ReadonlyArray<ExportBinding> = [
-          { local: "myDefault", exported: "default", type: "default" },
-        ];
-        const result = generateExportCode(bindings, options);
-        expect(result).toBe(
-          "Object.defineProperty(exports, 'default', { enumerable: true, get: function() { return myDefault; } });",
-        );
-      });
-
-      it("generates multiple defineProperty calls", () => {
-        const bindings: ReadonlyArray<ExportBinding> = [
-          { local: "a", exported: "a", type: "named" },
-          { local: "b", exported: "b", type: "named" },
-        ];
-        const result = generateExportCode(bindings, options);
-        const lines = result.split("\n");
-        expect(lines).toHaveLength(2);
-        expect(lines[0]).toContain("'a'");
-        expect(lines[1]).toContain("'b'");
-      });
-    });
-
-    describe("CJS format without live bindings", () => {
-      const options: RewriteOptions = {
-        ...baseOptions,
-        format: "cjs",
-        externalLiveBindings: false,
-      };
-
-      it("generates simple assignment for named exports", () => {
-        const bindings: ReadonlyArray<ExportBinding> = [
-          { local: "foo", exported: "foo", type: "named" },
-        ];
-        const result = generateExportCode(bindings, options);
-        expect(result).toBe("exports.foo = foo;");
-      });
-
-      it("generates simple assignment for default export", () => {
-        const bindings: ReadonlyArray<ExportBinding> = [
-          { local: "myDefault", exported: "default", type: "default" },
-        ];
-        const result = generateExportCode(bindings, options);
-        expect(result).toBe("exports.default = myDefault;");
-      });
-
-      it("generates multiple assignments", () => {
-        const bindings: ReadonlyArray<ExportBinding> = [
-          { local: "x", exported: "x", type: "named" },
-          { local: "y", exported: "y", type: "named" },
-        ];
-        const result = generateExportCode(bindings, options);
-        expect(result).toBe("exports.x = x;\nexports.y = y;");
-      });
-
-      it("returns empty string for empty bindings", () => {
-        const result = generateExportCode([], options);
-        expect(result).toBe("");
-      });
-    });
-
-    describe("IIFE/UMD format", () => {
+    describe("IIFE format", () => {
       it("generates live binding exports for IIFE", () => {
         const options: RewriteOptions = {
           ...baseOptions,
@@ -406,19 +217,6 @@ describe("codegen/import-export", () => {
         expect(result).toBe("exports.foo = foo;");
       });
 
-      it("UMD format uses same logic as IIFE", () => {
-        const options: RewriteOptions = {
-          ...baseOptions,
-          format: "umd",
-          externalLiveBindings: false,
-        };
-        const bindings: ReadonlyArray<ExportBinding> = [
-          { local: "bar", exported: "bar", type: "named" },
-        ];
-        const result = generateExportCode(bindings, options);
-        expect(result).toBe("exports.bar = bar;");
-      });
-
       it("generates export for default type in IIFE", () => {
         const options: RewriteOptions = {
           ...baseOptions,
@@ -437,105 +235,6 @@ describe("codegen/import-export", () => {
         const result = generateExportCode([], options);
         expect(result).toBe("");
       });
-    });
-
-    describe("AMD format", () => {
-      it("uses CJS-style exports (same as CJS format)", () => {
-        const options: RewriteOptions = {
-          ...baseOptions,
-          format: "amd",
-          externalLiveBindings: true,
-        };
-        const bindings: ReadonlyArray<ExportBinding> = [
-          { local: "foo", exported: "foo", type: "named" },
-        ];
-        const result = generateExportCode(bindings, options);
-        expect(result).toContain("Object.defineProperty(exports, 'foo'");
-      });
-
-      it("uses simple assignment without live bindings", () => {
-        const options: RewriteOptions = {
-          ...baseOptions,
-          format: "amd",
-          externalLiveBindings: false,
-        };
-        const bindings: ReadonlyArray<ExportBinding> = [
-          { local: "foo", exported: "foo", type: "named" },
-        ];
-        const result = generateExportCode(bindings, options);
-        expect(result).toBe("exports.foo = foo;");
-      });
-    });
-
-    describe("SystemJS format", () => {
-      const options: RewriteOptions = { ...baseOptions, format: "system" };
-
-      it("generates exports() calls for named exports", () => {
-        const bindings: ReadonlyArray<ExportBinding> = [
-          { local: "foo", exported: "foo", type: "named" },
-        ];
-        const result = generateExportCode(bindings, options);
-        expect(result).toBe("exports('foo', foo);");
-      });
-
-      it("generates exports() call for default export", () => {
-        const bindings: ReadonlyArray<ExportBinding> = [
-          { local: "myVal", exported: "default", type: "default" },
-        ];
-        const result = generateExportCode(bindings, options);
-        expect(result).toBe("exports('default', myVal);");
-      });
-
-      it("generates multiple exports() calls", () => {
-        const bindings: ReadonlyArray<ExportBinding> = [
-          { local: "a", exported: "a", type: "named" },
-          { local: "b", exported: "b", type: "named" },
-        ];
-        const result = generateExportCode(bindings, options);
-        expect(result).toBe("exports('a', a);\nexports('b', b);");
-      });
-
-      it("returns empty string for empty bindings", () => {
-        const result = generateExportCode([], options);
-        expect(result).toBe("");
-      });
-    });
-  });
-
-  describe("generateEsModuleMarker", () => {
-    it("generates marker when esModule is true", () => {
-      const options: RewriteOptions = { ...baseOptions, esModule: true };
-      const result = generateEsModuleMarker(options);
-      expect(result).toBe(
-        "Object.defineProperty(exports, '__esModule', { value: true });",
-      );
-    });
-
-    it("generates marker when esModule is 'if-default-prop'", () => {
-      const options: RewriteOptions = {
-        ...baseOptions,
-        esModule: "if-default-prop",
-      };
-      const result = generateEsModuleMarker(options);
-      expect(result).toBe(
-        "Object.defineProperty(exports, '__esModule', { value: true });",
-      );
-    });
-
-    it("returns empty string when esModule is false", () => {
-      const options: RewriteOptions = { ...baseOptions, esModule: false };
-      const result = generateEsModuleMarker(options);
-      expect(result).toBe("");
-    });
-
-    it("returns empty string when esModule is undefined", () => {
-      const options: RewriteOptions = {
-        format: "cjs",
-        interop: "auto",
-        constBindings: true,
-      };
-      const result = generateEsModuleMarker(options);
-      expect(result).toBe("");
     });
   });
 
@@ -596,7 +295,7 @@ describe("codegen/import-export", () => {
 
     it("generates frozen empty object when freeze undefined (defaults true)", () => {
       const options: RewriteOptions = {
-        format: "cjs",
+        format: "es",
         interop: "auto",
         constBindings: true,
       };

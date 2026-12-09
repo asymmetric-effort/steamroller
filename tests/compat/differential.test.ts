@@ -437,9 +437,9 @@ const TEST_CASES: ReadonlyArray<DifferentialTestCase> = [
     },
   },
 
-  // 9. CJS format output (evaluable via new Function)
+  // 9. ES format output is evaluable
   {
-    label: "CJS format output is evaluable",
+    label: "ES format output is evaluable",
     files: [
       {
         name: "index.js",
@@ -451,11 +451,10 @@ const TEST_CASES: ReadonlyArray<DifferentialTestCase> = [
       },
     ],
     entry: "index.js",
-    outputOptions: { format: "cjs" },
+    outputOptions: { format: "es" },
     validate: (output) => {
       const chunk = output[0];
-      // CJS output should use module.exports or exports
-      const exports = evaluateCjsModule(chunk.code);
+      const exports = evaluateEsModule(chunk.code);
       expect(exports.name).toBe("steamroller");
       expect(exports.version).toBe(1);
     },
@@ -619,29 +618,19 @@ describe("differential testing framework", () => {
 
       // a) Verify syntax validity by parsing in a VM context
       const format = tc.outputOptions?.format ?? "es";
-      if (format === "cjs") {
-        // CJS output can be validated directly with new Function
-        expect(() => {
-          new Function("module", "exports", "require", primaryChunk.code);
-        }).not.toThrow();
-      } else {
-        // ES module output contains import/export syntax which new Function
-        // cannot parse. Strip module keywords and verify the remaining JS
-        // is syntactically valid.
-        const strippedCode = stripModuleSyntax(primaryChunk.code);
-        expect(() => {
-          new Function(strippedCode);
-        }).not.toThrow();
-      }
+      // ES module output contains import/export syntax which new Function
+      // cannot parse. Strip module keywords and verify the remaining JS
+      // is syntactically valid.
+      const strippedCode = stripModuleSyntax(primaryChunk.code);
+      expect(() => {
+        new Function(strippedCode);
+      }).not.toThrow();
 
       // b) + c) Run custom validation or check expected exports
       if (tc.validate) {
         tc.validate(chunks);
       } else if (tc.expectedExports) {
-        const exports =
-          format === "cjs"
-            ? evaluateCjsModule(primaryChunk.code)
-            : evaluateEsModule(primaryChunk.code);
+        const exports = evaluateEsModule(primaryChunk.code);
 
         for (const [key, expectedValue] of Object.entries(tc.expectedExports)) {
           expect(exports[key]).toEqual(expectedValue);

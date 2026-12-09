@@ -258,7 +258,7 @@ describe("tree-shaking integration", () => {
     );
 
     const build = await rollup({ input: bPath });
-    const { output } = await build.generate({ format: "cjs" });
+    const { output } = await build.generate({ format: "es" });
     const chunk = output[0];
 
     if (chunk.type === "chunk") {
