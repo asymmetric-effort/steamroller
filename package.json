@@ -52,7 +52,7 @@
   },
   "devDependencies": {
     "@asymmetric-effort/nogginlessdom": "0.0.44",
-    "@types/node": "^26.1.0",
+    "bun-types": "^1.4.5",
     "prettier": "^3.9.6",
     "typescript": "^5.9.3"
   }
