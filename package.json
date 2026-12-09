@@ -1,0 +1,59 @@
+{
+  "name": "@asymmetric-effort/steamroller",
+  "version": "0.2.9",
+  "description": "A zero-dependency TypeScript-only optimizer and bundler for SpecifyJS",
+  "license": "MIT",
+  "author": "Asymmetric Effort <info@asymmetric-effort.com>",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/asymmetric-effort/steamroller.git"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./parseAst": {
+      "types": "./dist/parse-ast.d.ts",
+      "import": "./dist/parse-ast.js"
+    },
+    "./parse-ast": {
+      "types": "./dist/parse-ast.d.ts",
+      "import": "./dist/parse-ast.js"
+    },
+    "./sourcemap": {
+      "types": "./dist/sourcemap.d.ts",
+      "import": "./dist/sourcemap.js"
+    }
+  },
+  "bin": {
+    "steamroller": "./dist/cli/main.js"
+  },
+  "files": [
+    "dist",
+    "LICENSE",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "test": "bun test --isolate tests/unit tests/integration tests/e2e tests/compat",
+    "lint": "prettier --check .",
+    "typecheck": "tsc --noEmit",
+    "format": "prettier --write .",
+    "benchmark": "bun test benchmarks/",
+    "clean": "rm -rf dist coverage",
+    "prepublishOnly": "bun run clean && bun run lint && bun run typecheck && bun run build && bun run test"
+  },
+  "engines": {
+    "bun": ">=1.0.0"
+  },
+  "devDependencies": {
+    "@asymmetric-effort/nogginlessdom": "0.0.44",
+    "bun-types": "^1.4.5",
+    "prettier": "^3.9.6",
+    "typescript": "^5.9.3"
+  }
+}

@@ -1,0 +1,407 @@
+name: Full CI/CD Pipeline
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: cicd-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+jobs:
+  # ── Stage 1: Lint & Type Check ──────────────────────────────────────
+  # Runs prettier and tsc to catch formatting and type errors early.
+  lint:
+    name: Lint & Type Check
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - uses: asymmetric-effort/actions/actions/setup-bun@b9346f850c6159e6c7d5121f1b54bb378b8220c7 # main (broken-pipe fix)
+        with:
+          bun-version: latest
+      - run: bun install --frozen-lockfile
+      - name: Type check (tsc --noEmit)
+        run: bun run typecheck
+      - name: Lint (prettier --check)
+        run: bun run lint
+
+  # ── Stage 2: Build ──────────────────────────────────────────────────
+  # Compiles TypeScript to dist/ and uploads the artifact for downstream jobs.
+  build:
+    name: Build
+    needs: lint
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - uses: asymmetric-effort/actions/actions/setup-bun@b9346f850c6159e6c7d5121f1b54bb378b8220c7 # main (broken-pipe fix)
+        with:
+          bun-version: latest
+      - run: bun install --frozen-lockfile
+      - name: Build (tsc → dist/)
+        run: bun run build
+      - name: Upload build artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist/
+          retention-days: 7
+
+  # ── Stage 3: Test matrix (parallel, after build) ────────────────────
+  # Runs the full test suite on three platforms to catch OS-specific issues.
+  test:
+    name: Test (${{ matrix.os }})
+    needs: build
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-26.04, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - uses: asymmetric-effort/actions/actions/setup-bun@b9346f850c6159e6c7d5121f1b54bb378b8220c7 # main (broken-pipe fix)
+        with:
+          bun-version: latest
+      - run: bun install --frozen-lockfile
+      - name: Download build artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist/
+      - name: Run tests (unit, integration, e2e, compat)
+        run: bun run test
+      - name: Run test harnesses (golden-output, reproducibility, size-meter)
+        run: bun test --isolate tests/unit/harnesses/
+      # Placeholder: load-budget and throttled-browser tests will be added when E8 delivers them
+      # - name: Run load-budget tests
+      #   run: bun test --isolate tests/unit/harnesses/load-budget.test.ts
+
+  # ── Stage 3b: Benchmarks (parallel with test, non-blocking) ─────────
+  # Runs performance benchmarks. continue-on-error so a regression warns
+  # but does not block the release.
+  benchmark:
+    name: Benchmarks
+    needs: build
+    runs-on: ubuntu-26.04
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - uses: asymmetric-effort/actions/actions/setup-bun@b9346f850c6159e6c7d5121f1b54bb378b8220c7 # main (broken-pipe fix)
+        with:
+          bun-version: latest
+      - run: bun install --frozen-lockfile
+      - name: Download build artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist/
+      - name: Run benchmarks
+        run: bun test benchmarks/
+
+  # ── Stage 3c: Dist Validation ───────────────────────────────────────
+  # Verifies the built dist/ artifact is importable, the CLI works, and
+  # all entry points are present.
+  dist-validation:
+    name: Dist Validation
+    needs: build
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - uses: asymmetric-effort/actions/actions/setup-bun@b9346f850c6159e6c7d5121f1b54bb378b8220c7 # main (broken-pipe fix)
+        with:
+          bun-version: latest
+      - name: Download build artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist/
+      - name: Verify required exports from ci/thresholds.json
+        run: |
+          # Read required exports from versioned config
+          bun -e "
+            const config = require('./ci/thresholds.json');
+            const m = require('./dist/index.js');
+            const keys = Object.keys(m);
+            console.log('Exports:', keys.length, 'symbols');
+            for (const fn of config.distValidation.requiredExports) {
+              if (!keys.includes(fn)) { console.error('Missing export:', fn); process.exit(1); }
+            }
+            console.log('All', config.distValidation.requiredExports.length, 'required exports present');
+          "
+      - name: Verify required entry points from ci/thresholds.json
+        run: |
+          # Read required entry points from versioned config
+          bun -e "
+            const fs = require('fs');
+            const config = require('./ci/thresholds.json');
+            for (const ep of config.distValidation.requiredEntryPoints) {
+              if (!fs.existsSync(ep)) { console.error('Missing entry point:', ep); process.exit(1); }
+              console.log('OK:', ep);
+            }
+            console.log('All', config.distValidation.requiredEntryPoints.length, 'entry points present');
+          "
+      - name: Verify CLI is executable
+        run: bun run dist/cli/main.js --version
+
+  # ── Stage 3d: Bundle Size Budget ────────────────────────────────────
+  # Checks that the total dist size and gzipped index.js stay within the
+  # thresholds defined in ci/thresholds.json.
+  bundle-size:
+    name: Bundle Size Budget
+    needs: build
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - uses: asymmetric-effort/actions/actions/setup-bun@b9346f850c6159e6c7d5121f1b54bb378b8220c7 # main (broken-pipe fix)
+        with:
+          bun-version: latest
+      - name: Download build artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist/
+      - name: Check bundle size against ci/thresholds.json budget
+        run: |
+          # Read thresholds from versioned config
+          MAX_TOTAL=$(bun -e "console.log(require('./ci/thresholds.json').bundleSize.maxTotalBytes)")
+          MAX_GZIP=$(bun -e "console.log(require('./ci/thresholds.json').bundleSize.maxGzipIndexBytes)")
+          # Measure actual sizes
+          TOTAL=$(du -sb dist/ | cut -f1)
+          echo "Total dist size: $((TOTAL / 1024)) KB (budget: $((MAX_TOTAL / 1024)) KB)"
+          gzip -k dist/index.js
+          GZIP_SIZE=$(wc -c < dist/index.js.gz)
+          echo "index.js gzipped: $((GZIP_SIZE / 1024)) KB (budget: $((MAX_GZIP / 1024)) KB)"
+          rm dist/index.js.gz
+          # Check against thresholds
+          if [ "$TOTAL" -gt "$MAX_TOTAL" ]; then
+            echo "ERROR: Total dist size $((TOTAL / 1024)) KB exceeds budget of $((MAX_TOTAL / 1024)) KB (from ci/thresholds.json)"
+            exit 1
+          fi
+          if [ "$GZIP_SIZE" -gt "$MAX_GZIP" ]; then
+            echo "ERROR: index.js gzipped $((GZIP_SIZE / 1024)) KB exceeds budget of $((MAX_GZIP / 1024)) KB (from ci/thresholds.json)"
+            exit 1
+          fi
+          echo "Bundle size within budget"
+
+  # ── Stage 4: Publish to npm (tags only, after all stage 3 jobs) ─────
+  # Only runs on version tags (v*). Requires all validation jobs to pass.
+  # Uses Node 24 for npm publish (the only place Node is used).
+  publish:
+    name: Publish to npm
+    needs: [test, dist-validation, bundle-size, benchmark]
+    if: |
+      always() &&
+      startsWith(github.ref, 'refs/tags/v') &&
+      needs.test.result == 'success' &&
+      needs.dist-validation.result == 'success' &&
+      needs.bundle-size.result == 'success' &&
+      !contains(needs.benchmark.result, 'failure')
+    runs-on: ubuntu-26.04
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - uses: asymmetric-effort/actions/actions/setup-bun@b9346f850c6159e6c7d5121f1b54bb378b8220c7 # main (broken-pipe fix)
+        with:
+          bun-version: latest
+      # Node 24 is required only for npm publish (OIDC provenance)
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+          registry-url: "https://registry.npmjs.org"
+      - run: bun install --frozen-lockfile
+      - name: Build
+        run: bun run build
+      - name: Verify version matches tag
+        run: |
+          TAG="${GITHUB_REF#refs/tags/v}"
+          PKG=$(bun -e "console.log(require('./package.json').version)")
+          [ "$TAG" = "$PKG" ] || (echo "ERROR: Tag v$TAG != package.json $PKG" && exit 1)
+          SRC=$(bun -e "console.log(require('./dist/version.js').VERSION)")
+          [ "$TAG" = "$SRC" ] || (echo "ERROR: Tag v$TAG != src/version.ts $SRC" && exit 1)
+          echo "Version verified: $PKG"
+      - name: Publish to npm with OIDC provenance
+        run: npx npm@latest publish --provenance --access public
+      - name: Verify npm publish
+        run: |
+          TAG="${GITHUB_REF#refs/tags/v}"
+          echo "Waiting for npm registry to reflect v$TAG..."
+          for i in $(seq 1 12); do
+            LATEST=$(npm view @asymmetric-effort/steamroller version 2>/dev/null || echo "")
+            if [ "$LATEST" = "$TAG" ]; then
+              echo "Verified: @asymmetric-effort/steamroller@$TAG is live on npm"
+              exit 0
+            fi
+            echo "Attempt $i/12: latest=$LATEST, expected=$TAG"
+            sleep 10
+          done
+          echo "WARNING: npm may still be propagating"
+
+  # ── Stage 4b: Build Website (main push only, not PRs or tags) ───────
+  # Builds the SpecifyJS website and uploads the artifact.
+  build-site:
+    name: Build Website
+    needs: [test, dist-validation]
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - uses: asymmetric-effort/actions/actions/setup-bun@b9346f850c6159e6c7d5121f1b54bb378b8220c7 # main (broken-pipe fix)
+        with:
+          bun-version: latest
+      # Node needed for Vite (until E15.5 replaces it with Steamroller)
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+      - name: Install website dependencies
+        run: cd website && npm install
+      - name: Build website
+        run: cd website && npx vite build
+      - name: Upload site build
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: site-build
+          path: website/dist/
+          retention-days: 1
+
+  # ── Stage 5: Deploy to /staging/ ────────────────────────────────────
+  # Copies the site build to /staging/ on the gh-pages branch.
+  deploy:
+    name: Deploy to Staging
+    needs: build-site
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          ref: gh-pages
+          path: gh-pages
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site-build
+          path: new-build
+      - name: Deploy new build to /staging/
+        run: |
+          cd gh-pages
+          rm -rf staging
+          cp -r ../new-build staging
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet && echo "No changes" || git commit -m "Deploy staging from ${{ github.sha }}"
+          git push origin gh-pages
+
+  # ── Stage 6a: PDV against /staging/ ─────────────────────────────────
+  # Runs Playwright tests against the staging deployment.
+  pdv:
+    name: Post-Deployment Verification (Staging)
+    needs: deploy
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+      - name: Install Playwright
+        working-directory: website
+        run: |
+          npm install
+          npx playwright install chromium --with-deps
+      - name: Wait for staging deploy
+        run: |
+          echo "Waiting for staging to serve new content..."
+          for i in $(seq 1 30); do
+            STATUS=$(curl -sk -o /dev/null -w '%{http_code}' "https://steamroller.asymmetric-effort.com/staging/?cb=$(date +%s)" 2>/dev/null || echo "000")
+            if [ "$STATUS" = "200" ]; then
+              echo "Staging responding after ${i}0s"
+              exit 0
+            fi
+            echo "Attempt $i/30: status=$STATUS"
+            sleep 10
+          done
+          echo "WARNING: staging may still be propagating"
+      - name: Run PDV against staging
+        working-directory: website
+        env:
+          SITE_URL: https://steamroller.asymmetric-effort.com/staging/
+        run: npx playwright test
+      - name: Upload staging PDV report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pdv-staging-report
+          path: website/playwright-report/
+          retention-days: 7
+          if-no-files-found: ignore
+
+  # ── Stage 6b: Promote staging to production ─────────────────────────
+  # Copies /staging/ to the root of gh-pages, preserving CNAME and .nojekyll.
+  promote:
+    name: Promote to Production
+    needs: pdv
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          ref: gh-pages
+          path: gh-pages
+      - name: Copy staging to root
+        run: |
+          cd gh-pages
+          # Preserve CNAME and .nojekyll
+          cp CNAME /tmp/CNAME.bak 2>/dev/null || true
+          cp .nojekyll /tmp/.nojekyll.bak 2>/dev/null || true
+          # Remove old root content (except staging/, .git/, CNAME, .nojekyll)
+          find . -maxdepth 1 ! -name '.' ! -name '.git' ! -name 'staging' ! -name 'CNAME' ! -name '.nojekyll' -exec rm -rf {} +
+          # Copy staging content to root
+          cp -r staging/* .
+          # Restore CNAME and .nojekyll
+          cp /tmp/CNAME.bak CNAME 2>/dev/null || echo "steamroller.asymmetric-effort.com" > CNAME
+          cp /tmp/.nojekyll.bak .nojekyll 2>/dev/null || touch .nojekyll
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet && echo "No changes" || git commit -m "Promote staging to production from ${{ github.sha }}"
+          git push origin gh-pages
+      - name: Wait for production deploy
+        run: |
+          for i in $(seq 1 30); do
+            STATUS=$(curl -sk -o /dev/null -w '%{http_code}' "https://steamroller.asymmetric-effort.com/?cb=$(date +%s)" 2>/dev/null || echo "000")
+            if [ "$STATUS" = "200" ]; then
+              echo "Production responding after ${i}0s"
+              exit 0
+            fi
+            echo "Attempt $i/30: status=$STATUS"
+            sleep 10
+          done
+      - name: Install Playwright for production PDV
+        working-directory: website
+        run: |
+          npm install
+          npx playwright install chromium --with-deps
+      - name: Run PDV against production
+        working-directory: website
+        env:
+          SITE_URL: https://steamroller.asymmetric-effort.com
+        run: npx playwright test
+      - name: Upload production PDV report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pdv-production-report
+          path: website/playwright-report/
+          retention-days: 7
+          if-no-files-found: ignore

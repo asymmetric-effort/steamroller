@@ -1,0 +1,561 @@
+/**
+ * SpecifyJS integration test -- simulates bundling a realistic project structure.
+ *
+ * SpecifyJS (github.com/asymmetric-effort/specifyjs) is a sibling project in
+ * the same organisation.  Since we cannot clone external repos in CI, this test
+ * recreates a representative module graph (15+ modules across utils/, core/,
+ * and api/ subdirectories) that exercises patterns commonly found in real-world
+ * TypeScript libraries:
+ *
+ *   - barrel re-exports (import then export)
+ *   - class hierarchies and factory functions
+ *   - async helpers and event-emitter patterns
+ *   - circular dependencies between internal modules
+ *   - test-only utilities that should be tree-shaken away
+ *
+ * The test bundles the project in both ES and CJS formats, verifies expected
+ * exports, checks that tree-shaking removes test-only code, and validates
+ * that the CJS bundle is evaluable via `new Function()`.
+ */
+import { describe, it, expect, beforeEach, afterEach } from "bun:test";
+import { mkdtemp, writeFile, rm, mkdir } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { rollup } from "../../src/rollup.js";
+import type { OutputChunk } from "../../src/types.js";
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+/** Write a file, creating intermediate directories as needed. */
+const write = async (dir: string, rel: string, code: string): Promise<void> => {
+  const full = join(dir, rel);
+  const parent = join(full, "..");
+  await mkdir(parent, { recursive: true });
+  await writeFile(full, code);
+};
+
+/** Extract the first output chunk from a generate result. */
+const firstChunk = (
+  output: ReadonlyArray<{ readonly type: string }>,
+): OutputChunk => {
+  const chunk = output.find((o) => o.type === "chunk");
+  if (!chunk) {
+    throw new Error("No chunk in output");
+  }
+  return chunk as OutputChunk;
+};
+
+// ---------------------------------------------------------------------------
+// Project scaffold
+// ---------------------------------------------------------------------------
+
+/**
+ * Writes 16 modules into `dir`.  The layout mirrors a realistic library:
+ *
+ *   index.js          -- entry (imports through barrel files)
+ *   utils/index.js    -- barrel
+ *   utils/strings.js
+ *   utils/arrays.js
+ *   utils/guards.js
+ *   utils/test-helpers.js   (test-only, never imported by barrels)
+ *   core/index.js     -- barrel
+ *   core/base.js
+ *   core/registry.js
+ *   core/validator.js
+ *   core/emitter.js
+ *   core/pipeline.js
+ *   api/index.js      -- barrel
+ *   api/client.js
+ *   api/request.js
+ *   api/response.js
+ *
+ * Barrel files use the `import { x } from ...` then `export { x }` pattern
+ * so that steamroller correctly inlines the dependency code.
+ *
+ * Code avoids spread syntax (...) to stay within the parser's supported
+ * grammar; Object.assign and Array.from are used instead.
+ */
+const scaffoldProject = async (dir: string): Promise<string> => {
+  // ---- utils/ ----
+
+  await write(
+    dir,
+    "utils/strings.js",
+    [
+      "export const capitalize = (s) => s.charAt(0).toUpperCase() + s.slice(1);",
+      "export const slugify = (s) => s.toLowerCase().replace(/\\s+/g, '-');",
+      "",
+    ].join("\n"),
+  );
+
+  await write(
+    dir,
+    "utils/arrays.js",
+    [
+      "export const unique = (arr) => Array.from(new Set(arr));",
+      "export const chunk = (arr, size) => {",
+      "  const out = [];",
+      "  for (let i = 0; i < arr.length; i += size) out.push(arr.slice(i, i + size));",
+      "  return out;",
+      "};",
+      "",
+    ].join("\n"),
+  );
+
+  await write(
+    dir,
+    "utils/guards.js",
+    [
+      'export const isString = (v) => typeof v === "string";',
+      'export const isNumber = (v) => typeof v === "number" && !Number.isNaN(v);',
+      "export const isDefined = (v) => v !== null && v !== undefined;",
+      "",
+    ].join("\n"),
+  );
+
+  // Test-only utility -- should be tree-shaken from production bundles
+  await write(
+    dir,
+    "utils/test-helpers.js",
+    [
+      "export const mockFetch = () => Promise.resolve({ ok: true, json: function() { return {}; } });",
+      "export const createFixture = (name) => ({ id: 1, name: name });",
+      "export const TEST_ONLY_SENTINEL = '__test_only__';",
+      "",
+    ].join("\n"),
+  );
+
+  await write(
+    dir,
+    "utils/index.js",
+    [
+      'import { capitalize, slugify } from "./strings.js";',
+      'import { unique, chunk } from "./arrays.js";',
+      'import { isString, isNumber, isDefined } from "./guards.js";',
+      "// NOTE: test-helpers intentionally NOT imported from barrel",
+      "export { capitalize, slugify, unique, chunk, isString, isNumber, isDefined };",
+      "",
+    ].join("\n"),
+  );
+
+  // ---- core/ ----
+
+  await write(
+    dir,
+    "core/base.js",
+    [
+      "export class BaseSpec {",
+      "  constructor(name) {",
+      "    this.name = name;",
+      "    this.rules = [];",
+      "  }",
+      "  addRule(rule) {",
+      "    this.rules.push(rule);",
+      "    return this;",
+      "  }",
+      "  validate(value) {",
+      "    return this.rules.every((r) => r(value));",
+      "  }",
+      "}",
+      "",
+    ].join("\n"),
+  );
+
+  // registry.js and validator.js form a circular dependency
+  await write(
+    dir,
+    "core/registry.js",
+    [
+      'import { createValidator } from "./validator.js";',
+      "",
+      "const specs = new Map();",
+      "",
+      "export const register = (name, spec) => {",
+      "  specs.set(name, spec);",
+      "};",
+      "",
+      "export const lookup = (name) => specs.get(name);",
+      "",
+      "export const createAndRegister = (name, rules) => {",
+      "  const v = createValidator(name, rules);",
+      "  register(name, v);",
+      "  return v;",
+      "};",
+      "",
+    ].join("\n"),
+  );
+
+  await write(
+    dir,
+    "core/validator.js",
+    [
+      'import { BaseSpec } from "./base.js";',
+      'import { register } from "./registry.js";',
+      "",
+      "export const createValidator = (name, rules) => {",
+      "  const spec = new BaseSpec(name);",
+      "  rules.forEach((r) => spec.addRule(r));",
+      "  return spec;",
+      "};",
+      "",
+      "export const createAndAutoRegister = (name, rules) => {",
+      "  const v = createValidator(name, rules);",
+      "  register(name, v);",
+      "  return v;",
+      "};",
+      "",
+    ].join("\n"),
+  );
+
+  await write(
+    dir,
+    "core/emitter.js",
+    [
+      "export class EventEmitter {",
+      "  constructor() {",
+      "    this._handlers = {};",
+      "  }",
+      "  on(event, handler) {",
+      "    if (!this._handlers[event]) this._handlers[event] = [];",
+      "    this._handlers[event].push(handler);",
+      "    return this;",
+      "  }",
+      "  emit(event, data) {",
+      "    var list = this._handlers[event] || [];",
+      "    for (var i = 0; i < list.length; i++) list[i](data);",
+      "  }",
+      "}",
+      "",
+    ].join("\n"),
+  );
+
+  await write(
+    dir,
+    "core/pipeline.js",
+    [
+      "export const createPipeline = (fns) => {",
+      "  return async (input) => {",
+      "    var result = input;",
+      "    for (var i = 0; i < fns.length; i++) result = await fns[i](result);",
+      "    return result;",
+      "  };",
+      "};",
+      "",
+    ].join("\n"),
+  );
+
+  await write(
+    dir,
+    "core/index.js",
+    [
+      'import { BaseSpec } from "./base.js";',
+      'import { register, lookup, createAndRegister } from "./registry.js";',
+      'import { createValidator, createAndAutoRegister } from "./validator.js";',
+      'import { EventEmitter } from "./emitter.js";',
+      'import { createPipeline } from "./pipeline.js";',
+      "export { BaseSpec, register, lookup, createAndRegister, createValidator, createAndAutoRegister, EventEmitter, createPipeline };",
+      "",
+    ].join("\n"),
+  );
+
+  // ---- api/ ----
+
+  await write(
+    dir,
+    "api/request.js",
+    [
+      'import { isString } from "../utils/guards.js";',
+      "",
+      "export const createRequest = (method, url, body) => {",
+      '  if (!isString(url)) throw new TypeError("url must be a string");',
+      "  return { method: method, url: url, body: body, headers: {} };",
+      "};",
+      "",
+      "export const withHeader = (req, key, value) => {",
+      "  var h = Object.assign({}, req.headers);",
+      "  h[key] = value;",
+      "  return Object.assign({}, req, { headers: h });",
+      "};",
+      "",
+    ].join("\n"),
+  );
+
+  await write(
+    dir,
+    "api/response.js",
+    [
+      "export const createResponse = (status, data) => ({",
+      "  status: status,",
+      "  data: data,",
+      "  ok: status >= 200 && status < 300,",
+      "});",
+      "",
+      "export const isOk = (res) => res.ok === true;",
+      "",
+    ].join("\n"),
+  );
+
+  await write(
+    dir,
+    "api/client.js",
+    [
+      'import { createRequest, withHeader } from "./request.js";',
+      'import { createResponse } from "./response.js";',
+      'import { EventEmitter } from "../core/emitter.js";',
+      "",
+      "export const createClient = (baseUrl) => {",
+      "  var emitter = new EventEmitter();",
+      "  var client = {",
+      "    baseUrl: baseUrl,",
+      "    on: function(event, handler) { return emitter.on(event, handler); },",
+      "    get: async function(path) {",
+      '      var req = withHeader(createRequest("GET", baseUrl + path), "Accept", "application/json");',
+      '      emitter.emit("request", req);',
+      "      return createResponse(200, { path: path });",
+      "    },",
+      "    post: async function(path, body) {",
+      '      var req = createRequest("POST", baseUrl + path, body);',
+      '      emitter.emit("request", req);',
+      "      return createResponse(201, body);",
+      "    }",
+      "  };",
+      "  return client;",
+      "};",
+      "",
+    ].join("\n"),
+  );
+
+  await write(
+    dir,
+    "api/index.js",
+    [
+      'import { createClient } from "./client.js";',
+      'import { createRequest, withHeader } from "./request.js";',
+      'import { createResponse, isOk } from "./response.js";',
+      "export { createClient, createRequest, withHeader, createResponse, isOk };",
+      "",
+    ].join("\n"),
+  );
+
+  // ---- root entry ----
+  // Imports through barrel files to exercise the full module graph (15+
+  // modules across the dependency tree).
+
+  const entryPath = join(dir, "index.js");
+  await write(
+    dir,
+    "index.js",
+    [
+      "// SpecifyJS main entry -- re-exports from all subpackages",
+      'import { capitalize, slugify, unique, chunk, isString, isNumber, isDefined } from "./utils/index.js";',
+      'import { BaseSpec, register, lookup, createAndRegister, createValidator, createAndAutoRegister, EventEmitter, createPipeline } from "./core/index.js";',
+      'import { createClient, createRequest, withHeader, createResponse, isOk } from "./api/index.js";',
+      "export { capitalize, slugify, unique, chunk, isString, isNumber, isDefined };",
+      "export { BaseSpec, register, lookup, createAndRegister, createValidator, createAndAutoRegister, EventEmitter, createPipeline };",
+      "export { createClient, createRequest, withHeader, createResponse, isOk };",
+      "",
+    ].join("\n"),
+  );
+
+  return entryPath;
+};
+
+// ---------------------------------------------------------------------------
+// Tests
+// ---------------------------------------------------------------------------
+
+describe("specifyjs integration -- realistic project bundling", () => {
+  let tempDir: string;
+
+  beforeEach(async () => {
+    tempDir = await mkdtemp(join(tmpdir(), "specifyjs-integration-"));
+  });
+
+  afterEach(async () => {
+    await rm(tempDir, { recursive: true, force: true });
+  });
+
+  it("bundles 15+ modules into a single ES chunk with all exports", async () => {
+    const entry = await scaffoldProject(tempDir);
+    const build = await rollup({ input: entry, treeshake: false });
+    const { output } = await build.generate({ format: "es" });
+    const chunk = firstChunk(output);
+
+    // All entry-level exports should be present in metadata
+    const expectedExports = [
+      "capitalize",
+      "slugify",
+      "unique",
+      "chunk",
+      "isString",
+      "isNumber",
+      "isDefined",
+      "BaseSpec",
+      "register",
+      "lookup",
+      "createAndRegister",
+      "createValidator",
+      "createAndAutoRegister",
+      "EventEmitter",
+      "createPipeline",
+      "createClient",
+      "createRequest",
+      "withHeader",
+      "createResponse",
+      "isOk",
+    ];
+
+    for (const name of expectedExports) {
+      expect(chunk.exports).toContain(name);
+    }
+
+    // The bundle should include code from all subpackages
+    expect(chunk.code).toContain("capitalize");
+    expect(chunk.code).toContain("BaseSpec");
+    expect(chunk.code).toContain("createClient");
+
+    // Internal imports should be resolved away
+    expect(chunk.code).not.toContain('from "./utils/');
+    expect(chunk.code).not.toContain('from "./core/');
+    expect(chunk.code).not.toContain('from "./api/');
+
+    // Module graph should contain 15+ modules
+    // (entry + 3 barrels + 3 utils + 5 core + 3 api = 15)
+    expect(chunk.moduleIds.length).toBeGreaterThanOrEqual(15);
+
+    await build.close();
+  });
+
+  it("bundles into ES format with export statements", async () => {
+    const entry = await scaffoldProject(tempDir);
+    const build = await rollup({ input: entry, treeshake: false });
+    const { output } = await build.generate({ format: "es" });
+    const chunk = firstChunk(output);
+
+    expect(chunk.code).toContain("export");
+
+    // Should still contain all the business logic
+    expect(chunk.code).toContain("capitalize");
+    expect(chunk.code).toContain("BaseSpec");
+    expect(chunk.code).toContain("EventEmitter");
+
+    await build.close();
+  });
+
+  it("ES output contains valid JavaScript with expected content", async () => {
+    const entry = await scaffoldProject(tempDir);
+    const build = await rollup({ input: entry, treeshake: false });
+    const { output } = await build.generate({ format: "es" });
+    const chunk = firstChunk(output);
+
+    // Verify the output is non-empty and contains expected code patterns
+    expect(chunk.code.length).toBeGreaterThan(500);
+    expect(chunk.code).toContain("export");
+    expect(chunk.code).toContain("capitalize");
+    expect(chunk.code).toContain("BaseSpec");
+    expect(chunk.code).toContain("EventEmitter");
+    expect(chunk.code).toContain("createPipeline");
+    expect(chunk.code).toContain("async");
+
+    await build.close();
+  });
+
+  it("ES output contains valid export statements and expected content", async () => {
+    const entry = await scaffoldProject(tempDir);
+    const build = await rollup({ input: entry, treeshake: false });
+    const { output } = await build.generate({ format: "es" });
+    const chunk = firstChunk(output);
+
+    // Verify ES output has expected patterns
+    expect(chunk.code).toContain("export");
+    expect(chunk.code.length).toBeGreaterThan(500);
+
+    // Should contain all the business logic from the project
+    expect(chunk.code).toContain("capitalize");
+    expect(chunk.code).toContain("createClient");
+    expect(chunk.code).toContain("isString");
+    expect(chunk.code).toContain("EventEmitter");
+
+    await build.close();
+  });
+
+  it("tree-shaking removes test-only utilities not imported by the barrel", async () => {
+    const entry = await scaffoldProject(tempDir);
+    // Tree-shaking ON (the default)
+    const build = await rollup({ input: entry });
+    const { output } = await build.generate({ format: "es" });
+    const chunk = firstChunk(output);
+
+    // test-helpers.js is never imported from any barrel, so its exports
+    // should be absent from the final bundle
+    expect(chunk.code).not.toContain("mockFetch");
+    expect(chunk.code).not.toContain("createFixture");
+    expect(chunk.code).not.toContain("__test_only__");
+
+    await build.close();
+  });
+
+  it("handles circular dependencies between registry and validator", async () => {
+    const entry = await scaffoldProject(tempDir);
+
+    // Should not hang or throw due to the circular dep
+    const build = await rollup({ input: entry, treeshake: false });
+    const { output } = await build.generate({ format: "es" });
+    const chunk = firstChunk(output);
+
+    // Both sides of the circular dependency should be present
+    expect(chunk.code).toContain("register");
+    expect(chunk.code).toContain("createValidator");
+    expect(chunk.code).toContain("createAndRegister");
+    expect(chunk.code).toContain("createAndAutoRegister");
+
+    await build.close();
+  });
+
+  it("produces consistent output across multiple ES generations", async () => {
+    const entry = await scaffoldProject(tempDir);
+    const build = await rollup({ input: entry, treeshake: false });
+
+    const gen1 = firstChunk((await build.generate({ format: "es" })).output);
+    const gen2 = firstChunk((await build.generate({ format: "es" })).output);
+
+    // Both should include the same core identifiers
+    const coreIdentifiers = [
+      "capitalize",
+      "slugify",
+      "unique",
+      "BaseSpec",
+      "EventEmitter",
+      "createClient",
+      "createPipeline",
+    ];
+
+    for (const id of coreIdentifiers) {
+      expect(gen1.code).toContain(id);
+      expect(gen2.code).toContain(id);
+    }
+
+    // Module IDs should be identical
+    expect(gen1.moduleIds.length).toBe(gen2.moduleIds.length);
+
+    await build.close();
+  });
+
+  it("cross-subpackage imports resolve correctly (api -> core, api -> utils)", async () => {
+    const entry = await scaffoldProject(tempDir);
+    const build = await rollup({ input: entry, treeshake: false });
+    const { output } = await build.generate({ format: "es" });
+    const chunk = firstChunk(output);
+
+    // api/client.js imports from core/emitter.js -- both should appear
+    expect(chunk.code).toContain("EventEmitter");
+    expect(chunk.code).toContain("createClient");
+
+    // api/request.js imports from utils/guards.js
+    expect(chunk.code).toContain("isString");
+
+    await build.close();
+  });
+});

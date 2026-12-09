@@ -1,0 +1,182 @@
+#!/usr/bin/env node
+/**
+ * CLI entry point for steamroller.
+ * Handles argument parsing, config loading, watch mode, and build execution.
+ *
+ * @module cli/main
+ */
+
+import { parseCli } from "./parse-cli.js";
+import { resolveConfigPath, loadConfigFile } from "./config-loader.js";
+import { rollup } from "../rollup.js";
+import { watch } from "../watch-entry.js";
+import { createDevServer } from "../server/dev-server.js";
+import { VERSION } from "../version.js";
+import type { RollupOptions } from "../types.js";
+
+/**
+ * Print usage help to stdout.
+ */
+export const printHelp = (): void => {
+  const helpText = `steamroller v${VERSION}
+
+Usage: steamroller [options]
+
+Options:
+  -i, --input <file>      Input file
+  -o, --output.file <f>   Output file
+  -d, --output.dir <dir>  Output directory
+  -f, --format <fmt>      Output format (es, iife)
+  -c, --config [file]     Config file (default: rollup.config.js)
+  -w, --watch             Watch mode
+  -m, --sourcemap         Generate source maps
+  --name <name>           Name for IIFE/UMD
+  --globals <pairs>       Global variable names (e.g., jquery:jQuery)
+  --external <ids>        External module IDs
+  --analyze [format]      Analyze bundle (text, json, html)
+  --import-map            Generate importmap.json alongside output
+  --silent                Suppress output
+  --version               Show version
+  --help                  Show help
+
+Commands:
+  serve                   Start dev server with HMR
+    --port <port>         Dev server port (default: 3000)
+    --host <host>         Dev server host (default: localhost)
+`;
+  process.stdout.write(helpText);
+};
+
+/**
+ * Print version string to stdout.
+ */
+export const printVersion = (): void => {
+  process.stdout.write(`steamroller v${VERSION}\n`);
+};
+
+/**
+ * Main CLI execution logic.
+ * Parses arguments, loads config if specified, and runs build or watch mode.
+ */
+export const run = async (): Promise<void> => {
+  const args = process.argv.slice(2);
+
+  if (args.includes("--help") || args.includes("-h")) {
+    printHelp();
+    process.exit(0);
+  }
+
+  if (args.includes("--version") || args.includes("-v")) {
+    printVersion();
+    process.exit(0);
+  }
+
+  // Handle serve command
+  if (args[0] === "serve") {
+    await runServe(args.slice(1));
+    return;
+  }
+
+  const parsed = parseCli(args);
+
+  let configs: ReadonlyArray<RollupOptions> = [
+    { ...parsed.inputOptions, output: parsed.outputOptions },
+  ];
+
+  if (parsed.command.configFile !== false) {
+    const configPath = await resolveConfigPath(parsed.command, process.cwd());
+    if (configPath) {
+      const loaded = await loadConfigFile(configPath, {
+        watch: parsed.command.watch,
+        silent: parsed.command.silent,
+        perf: parsed.command.perf,
+        environment: parsed.command.environment,
+      });
+      configs = loaded;
+    }
+  }
+
+  if (parsed.command.watch) {
+    const watcher = watch(configs);
+    watcher.on("event", (event) => {
+      if (event.code === "BUNDLE_END") {
+        const output = event.output ? event.output.join(", ") : "bundle";
+        const duration = event.duration ?? 0;
+        process.stdout.write(`created ${output} in ${duration}ms\n`);
+      }
+      if (event.code === "ERROR") {
+        const errorMsg = event.error?.message ?? "Unknown error";
+        process.stderr.write(`${errorMsg}\n`);
+      }
+    });
+    return;
+  }
+
+  for (let i = 0; i < configs.length; i++) {
+    const config = configs[i];
+    const start = Date.now();
+    const build = await rollup(config);
+    const rawOutput = config.output;
+    const baseOpts = Array.isArray(rawOutput) ? rawOutput[0] : rawOutput;
+    let outputOpts = baseOpts;
+    if (parsed.command.analyze !== false) {
+      outputOpts = { ...outputOpts, analyze: parsed.command.analyze };
+    }
+    if (parsed.command.importMap) {
+      outputOpts = { ...outputOpts, importMap: true };
+    }
+    const output = await build.write(outputOpts ?? {});
+    const duration = Date.now() - start;
+    const fileName = output.output[0]?.fileName ?? "bundle";
+    process.stdout.write(`created ${fileName} in ${duration}ms\n`);
+    await build.close();
+  }
+};
+
+/**
+ * Run the dev server with HMR.
+ *
+ * @param args - Arguments after the "serve" command
+ */
+const runServe = async (args: ReadonlyArray<string>): Promise<void> => {
+  let port = 3000;
+  let host = "localhost";
+
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === "--port" && i + 1 < args.length) {
+      port = parseInt(args[i + 1], 10);
+      i++;
+    } else if (args[i] === "--host" && i + 1 < args.length) {
+      host = args[i + 1];
+      i++;
+    }
+  }
+
+  const server = createDevServer({ port, host });
+
+  server.on("listening", () => {
+    process.stdout.write(
+      `steamroller dev server running at http://${host}:${port}\n`,
+    );
+  });
+
+  server.on("error", (err: unknown) => {
+    const msg = err instanceof Error ? (err as Error).message : String(err);
+    process.stderr.write(`Server error: ${msg}\n`);
+  });
+
+  await server.listen();
+};
+
+/**
+ * Handle fatal errors from the CLI run, writing message to stderr and exiting.
+ *
+ * @param error - The caught error value
+ */
+export const handleError = (error: unknown): void => {
+  const msg = error instanceof Error ? error.message : String(error);
+  process.stderr.write(`${msg}\n`);
+  process.exit(1);
+};
+
+run().catch(handleError);
