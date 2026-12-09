@@ -10,6 +10,44 @@ import type { Semaphore } from "../utils/semaphore.js";
 import type { FsModule } from "../fs/types.js";
 import { parse } from "../parser/parser.js";
 import { normalizePath } from "../utils/path.js";
+import { extname } from "node:path";
+
+/** JavaScript file extensions that are rejected for app source code. */
+const REJECTED_JS_EXTENSIONS = new Set([".js", ".mjs", ".cjs", ".jsx"]);
+
+/** Extension suggestion mapping for error messages. */
+const EXTENSION_SUGGESTION: Readonly<Record<string, string>> = {
+  ".js": ".ts",
+  ".mjs": ".ts",
+  ".cjs": ".ts",
+  ".jsx": ".tsx",
+};
+
+/**
+ * Check if a file path is inside node_modules (third-party dependency).
+ * Third-party JS files are allowed for CommonJS conversion (E10.6).
+ */
+const isNodeModules = (id: string): boolean =>
+  id.includes("/node_modules/") || id.includes("\\node_modules\\");
+
+/**
+ * Reject JavaScript source files that are not third-party dependencies.
+ * Steamroller accepts TypeScript only. JS files in node_modules are
+ * allowed for CommonJS conversion.
+ *
+ * @throws {Error} If the file is a JavaScript source file from app code.
+ */
+export const rejectJavaScriptFile = (id: string): void => {
+  const ext = extname(id).toLowerCase();
+  if (REJECTED_JS_EXTENSIONS.has(ext) && !isNodeModules(id)) {
+    const suggestion = EXTENSION_SUGGESTION[ext] ?? ".ts";
+    throw new Error(
+      `JavaScript source file not supported: ${id}\n` +
+        `Steamroller accepts TypeScript only. ` +
+        `Rename the file from "${ext}" to "${suggestion}" to continue.`,
+    );
+  }
+};
 
 /**
  * Hook that provides custom loading for a module by its id.
@@ -74,6 +112,8 @@ export interface LoaderOptions {
   readonly loadHooks: ReadonlyArray<LoadHook>;
   readonly transformHooks: ReadonlyArray<TransformHook>;
   readonly moduleParsedHooks: ReadonlyArray<ModuleParsedHook>;
+  /** When true, reject JavaScript source files from app code. */
+  readonly typescriptOnly?: boolean;
 }
 
 /**
@@ -93,6 +133,7 @@ export class ModuleLoader {
   private readonly semaphore: Semaphore;
   private readonly loadHooks: ReadonlyArray<LoadHook>;
   private readonly transformHooks: ReadonlyArray<TransformHook>;
+  private readonly typescriptOnly: boolean;
   private readonly moduleParsedHooks: ReadonlyArray<ModuleParsedHook>;
 
   constructor(options: LoaderOptions) {
@@ -101,6 +142,7 @@ export class ModuleLoader {
     this.loadHooks = options.loadHooks;
     this.transformHooks = options.transformHooks;
     this.moduleParsedHooks = options.moduleParsedHooks;
+    this.typescriptOnly = options.typescriptOnly ?? false;
   }
 
   /**
@@ -127,6 +169,11 @@ export class ModuleLoader {
    */
   private async executeLoadPipeline(id: string): Promise<LoadedModule> {
     const normalizedId = normalizePath(id);
+
+    // Stage 0: Reject JavaScript source files (before any parsing)
+    if (this.typescriptOnly) {
+      rejectJavaScriptFile(normalizedId);
+    }
 
     // Stage 1: Try load hooks (first non-null wins)
     const loadResult = await this.runLoadHooks(normalizedId);
