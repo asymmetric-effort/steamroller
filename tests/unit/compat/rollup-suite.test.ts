@@ -52,12 +52,12 @@ describe("rollup suite runner", () => {
       writeFileSync(join(fixtureDir, "input.js"), "export default 1;\n");
       writeFileSync(
         join(fixtureDir, "config.json"),
-        JSON.stringify({ format: "cjs" }),
+        JSON.stringify({ format: "es" }),
       );
 
       const fixtures = loadFixtures(tempDir);
       expect(fixtures).toHaveLength(1);
-      expect(fixtures[0].options).toEqual({ format: "cjs" });
+      expect(fixtures[0].options).toEqual({ format: "es" });
 
       rmSync(tempDir, { recursive: true });
     });

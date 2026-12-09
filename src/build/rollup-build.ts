@@ -47,7 +47,6 @@ import {
 import type { SplittableModule } from "../splitting/index.js";
 import type { FileEmitter } from "../plugins/plugin-context-emit.js";
 import { ALREADY_CLOSED } from "../utils/error-codes.js";
-import { downlevelCode } from "../transforms/downlevel.js";
 import { validateBundle } from "../validation/bundle-validator.js";
 import { verifyBuild } from "../validation/verify-imports.js";
 import { minify } from "../minify/minifier.js";
@@ -257,9 +256,6 @@ const renderSingleModule = (
         .value as string;
       if (isInternalImport(source, mod)) {
         ms.remove(node.start, node.end);
-      } else if (format === "cjs") {
-        // External imports are handled by the format wrapper, remove them
-        ms.remove(node.start, node.end);
       }
       // For ES format, external imports are kept as-is
     } else if (node.type === "ExportNamedDeclaration") {
@@ -280,12 +276,12 @@ const renderSingleModule = (
       } else if (exportNode.declaration !== null) {
         // export const x = ... -> const x = ...
         // Remove the 'export ' keyword prefix
-        if (!isEntry || format === "cjs") {
+        if (!isEntry) {
           ms.overwrite(node.start, exportNode.declaration.start, "");
         }
       } else if (exportNode.specifiers.length > 0) {
-        // export { x, y } — remove if not entry or if CJS
-        if (!isEntry || format === "cjs") {
+        // export { x, y } — remove if not entry
+        if (!isEntry) {
           ms.remove(node.start, node.end);
         }
       }
@@ -295,8 +291,8 @@ const renderSingleModule = (
         end: number;
         declaration: { start: number; end: number; type: string };
       };
-      if (!isEntry || format === "cjs") {
-        // Remove 'export default ' for non-entry or CJS
+      if (!isEntry) {
+        // Remove 'export default ' for non-entry modules
         if (
           exportDefault.declaration.type === "FunctionDeclaration" ||
           exportDefault.declaration.type === "ClassDeclaration"
@@ -720,11 +716,6 @@ const generateSplitOutput = async (
       chunkCode = renderChunkResult.code;
     }
 
-    // Apply downlevel transforms if a target is specified
-    if (options.target !== undefined) {
-      chunkCode = downlevelCode(chunkCode, options.target);
-    }
-
     const chunk: OutputChunk = {
       ...renderedChunkInfo,
       code: chunkCode,
@@ -1123,11 +1114,6 @@ const generatePreserveModulesOutput = async (
       chunkCode = renderChunkResult.code;
     }
 
-    // Apply downlevel transforms if a target is specified
-    if (options.target !== undefined) {
-      chunkCode = downlevelCode(chunkCode, options.target);
-    }
-
     const chunk: OutputChunk = {
       ...renderedChunkInfo,
       code: chunkCode,
@@ -1440,11 +1426,6 @@ const generateOutput = async (
         normalizedOutput,
       );
       chunkCode = renderChunkResult.code;
-    }
-
-    // Apply downlevel transforms if a target is specified
-    if (options.target !== undefined) {
-      chunkCode = downlevelCode(chunkCode, options.target);
     }
 
     const chunk: OutputChunk = {

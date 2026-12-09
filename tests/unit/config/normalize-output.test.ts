@@ -126,11 +126,9 @@ describe("normalizeOutputOptions", () => {
     expect(result.sourcemap).toBe(false);
     expect(result.exports).toBe("auto");
     expect(result.esModule).toBe("if-default-prop");
-    expect(result.dynamicImportInCjs).toBe(true);
     expect(result.externalImportAttributes).toBe(true);
     expect(result.externalLiveBindings).toBe(true);
     expect(result.hoistTransitiveImports).toBe(true);
-    expect(result.systemNullSetters).toBe(true);
     expect(result.validate).toBe(false);
     expect(result.noConflict).toBe(false);
     expect(result.extend).toBe(false);
@@ -255,28 +253,6 @@ describe("normalizeOutputOptions", () => {
     expect(result.generatedCode.objectShorthand).toBe(false);
   });
 
-  it("normalizes AMD options", () => {
-    const result = normalizeOutputOptions(
-      { amd: { autoId: true, define: "require" } },
-      getDefaultInputOptions(),
-    );
-    expect(result.amd.autoId).toBe(true);
-    expect(result.amd.define).toBe("require");
-    expect(result.amd.basePath).toBe("");
-  });
-
-  it("normalizes AMD options with defaults for missing fields", () => {
-    const result = normalizeOutputOptions(
-      { amd: {} },
-      getDefaultInputOptions(),
-    );
-    expect(result.amd.autoId).toBe(false);
-    expect(result.amd.basePath).toBe("");
-    expect(result.amd.define).toBe("define");
-    expect(result.amd.forceJsExtensionForImports).toBe(false);
-    expect(result.amd.id).toBeUndefined();
-  });
-
   it("normalizes generatedCode with partial object fields", () => {
     const result = normalizeOutputOptions(
       { generatedCode: { arrowFunctions: true } },
@@ -295,11 +271,11 @@ describe("normalizeOutputOptions", () => {
     );
     expect(es.minifyInternalExports).toBe(true);
 
-    const cjs = normalizeOutputOptions(
-      { format: "cjs" },
+    const iife = normalizeOutputOptions(
+      { format: "iife" },
       getDefaultInputOptions(),
     );
-    expect(cjs.minifyInternalExports).toBe(false);
+    expect(iife.minifyInternalExports).toBe(false);
   });
 
   it("normalizes sanitizeFileName to function", () => {
@@ -333,7 +309,7 @@ describe("normalizeOutputOptions", () => {
   });
 
   it("accepts all valid formats", () => {
-    const formats = ["amd", "cjs", "es", "iife", "system", "umd"] as const;
+    const formats = ["es", "iife"] as const;
     for (let i = 0; i < formats.length; i++) {
       const result = normalizeOutputOptions(
         { format: formats[i] },

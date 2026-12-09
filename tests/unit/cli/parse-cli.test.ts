@@ -62,8 +62,8 @@ describe("parseCli", () => {
   });
 
   it("should parse -f short alias for format", () => {
-    const result = parseCli(["-f", "cjs"]);
-    expect(result.outputOptions.format).toBe("cjs");
+    const result = parseCli(["-f", "es"]);
+    expect(result.outputOptions.format).toBe("es");
   });
 
   it("should parse --config flag as true when bare", () => {

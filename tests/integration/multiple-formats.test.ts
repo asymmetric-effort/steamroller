@@ -21,7 +21,7 @@ describe("multiple output formats from same build", () => {
     await rm(tempDir, { recursive: true, force: true });
   });
 
-  it("generates ES and CJS from the same build", async () => {
+  it("generates ES and IIFE from the same build", async () => {
     const indexPath = join(tempDir, "index.js");
     await writeFile(
       indexPath,
@@ -31,29 +31,29 @@ describe("multiple output formats from same build", () => {
     const build = await rollup({ input: indexPath });
 
     const esOutput = await build.generate({ format: "es" });
-    const cjsOutput = await build.generate({ format: "cjs" });
+    const iifeOutput = await build.generate({ format: "iife", name: "MyLib" });
 
     const esChunk = esOutput.output[0];
-    const cjsChunk = cjsOutput.output[0];
+    const iifeChunk = iifeOutput.output[0];
 
-    if (esChunk.type === "chunk" && cjsChunk.type === "chunk") {
+    if (esChunk.type === "chunk" && iifeChunk.type === "chunk") {
       // ES format should have export statements
       expect(esChunk.code).toContain("export");
       expect(esChunk.code).toContain("42");
 
-      // CJS format should have 'use strict' and module.exports/exports
-      expect(cjsChunk.code).toContain("'use strict'");
-      expect(cjsChunk.code).toContain("42");
+      // IIFE format should have 'use strict' and self-executing function
+      expect(iifeChunk.code).toContain("'use strict'");
+      expect(iifeChunk.code).toContain("42");
 
       // Both should contain the same values
       expect(esChunk.code).toContain("multi");
-      expect(cjsChunk.code).toContain("multi");
+      expect(iifeChunk.code).toContain("multi");
 
       // Exports metadata should match
       expect(esChunk.exports).toContain("value");
       expect(esChunk.exports).toContain("name");
-      expect(cjsChunk.exports).toContain("value");
-      expect(cjsChunk.exports).toContain("name");
+      expect(iifeChunk.exports).toContain("value");
+      expect(iifeChunk.exports).toContain("name");
     }
     await build.close();
   });
@@ -68,19 +68,20 @@ describe("multiple output formats from same build", () => {
       format: "es",
       banner: "/* ES Module */",
     });
-    const cjsOutput = await build.generate({
-      format: "cjs",
-      banner: "/* CommonJS */",
+    const iifeOutput = await build.generate({
+      format: "iife",
+      name: "MyLib",
+      banner: "/* IIFE */",
     });
 
     const esChunk = esOutput.output[0];
-    const cjsChunk = cjsOutput.output[0];
+    const iifeChunk = iifeOutput.output[0];
 
-    if (esChunk.type === "chunk" && cjsChunk.type === "chunk") {
+    if (esChunk.type === "chunk" && iifeChunk.type === "chunk") {
       expect(esChunk.code).toContain("/* ES Module */");
-      expect(esChunk.code).not.toContain("/* CommonJS */");
-      expect(cjsChunk.code).toContain("/* CommonJS */");
-      expect(cjsChunk.code).not.toContain("/* ES Module */");
+      expect(esChunk.code).not.toContain("/* IIFE */");
+      expect(iifeChunk.code).toContain("/* IIFE */");
+      expect(iifeChunk.code).not.toContain("/* ES Module */");
     }
     await build.close();
   });
@@ -98,42 +99,46 @@ describe("multiple output formats from same build", () => {
     const build = await rollup({ input: indexPath });
 
     const esOutput = await build.generate({ format: "es" });
-    const cjsOutput = await build.generate({ format: "cjs" });
+    const iifeOutput = await build.generate({ format: "iife", name: "MyLib" });
 
     const esChunk = esOutput.output[0];
-    const cjsChunk = cjsOutput.output[0];
+    const iifeChunk = iifeOutput.output[0];
 
-    if (esChunk.type === "chunk" && cjsChunk.type === "chunk") {
+    if (esChunk.type === "chunk" && iifeChunk.type === "chunk") {
       // Module IDs should be the same regardless of format
-      expect(esChunk.moduleIds).toEqual(cjsChunk.moduleIds);
+      expect(esChunk.moduleIds).toEqual(iifeChunk.moduleIds);
     }
     await build.close();
   });
 
-  it("writes ES and CJS to different directories", async () => {
+  it("writes ES and IIFE to different directories", async () => {
     const indexPath = join(tempDir, "index.js");
     await writeFile(indexPath, "export const val = 'dual-output';\n");
 
     const build = await rollup({ input: indexPath });
 
     const esDir = join(tempDir, "dist-es");
-    const cjsDir = join(tempDir, "dist-cjs");
+    const iifeDir = join(tempDir, "dist-iife");
 
     const esResult = await build.write({ format: "es", dir: esDir });
-    const cjsResult = await build.write({ format: "cjs", dir: cjsDir });
+    const iifeResult = await build.write({
+      format: "iife",
+      dir: iifeDir,
+      name: "MyLib",
+    });
 
     const { readFile: rf } = await import("node:fs/promises");
 
     const esChunk = esResult.output[0];
-    const cjsChunk = cjsResult.output[0];
+    const iifeChunk = iifeResult.output[0];
 
-    if (esChunk.type === "chunk" && cjsChunk.type === "chunk") {
+    if (esChunk.type === "chunk" && iifeChunk.type === "chunk") {
       const esContent = await rf(join(esDir, esChunk.fileName), "utf-8");
-      const cjsContent = await rf(join(cjsDir, cjsChunk.fileName), "utf-8");
+      const iifeContent = await rf(join(iifeDir, iifeChunk.fileName), "utf-8");
 
       expect(esContent).toContain("dual-output");
-      expect(cjsContent).toContain("dual-output");
-      expect(cjsContent).toContain("'use strict'");
+      expect(iifeContent).toContain("dual-output");
+      expect(iifeContent).toContain("'use strict'");
     }
     await build.close();
   });
@@ -151,19 +156,18 @@ describe("multiple output formats from same build", () => {
     });
 
     const esOutput = await build.generate({ format: "es" });
-    const cjsOutput = await build.generate({ format: "cjs" });
+    const iifeOutput = await build.generate({ format: "iife", name: "MyApp" });
 
     const esChunk = esOutput.output[0];
-    const cjsChunk = cjsOutput.output[0];
+    const iifeChunk = iifeOutput.output[0];
 
-    if (esChunk.type === "chunk" && cjsChunk.type === "chunk") {
+    if (esChunk.type === "chunk" && iifeChunk.type === "chunk") {
       // ES should use import statement
       expect(esChunk.code).toContain("import");
       expect(esChunk.code).toContain("node:fs/promises");
 
-      // CJS should use require()
-      expect(cjsChunk.code).toContain("require");
-      expect(cjsChunk.code).toContain("node:fs/promises");
+      // IIFE should wrap in a function (not use ES import syntax at top level)
+      expect(iifeChunk.code).toContain("(function");
     }
     await build.close();
   });

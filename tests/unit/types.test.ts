@@ -299,15 +299,8 @@ describe("types", () => {
   // ==========================================================
   describe("module types", () => {
     it("ModuleFormat accepts all valid formats", () => {
-      const formats: ReadonlyArray<ModuleFormat> = [
-        "amd",
-        "cjs",
-        "es",
-        "iife",
-        "system",
-        "umd",
-      ];
-      expect(formats).toHaveLength(6);
+      const formats: ReadonlyArray<ModuleFormat> = ["es", "iife"];
+      expect(formats).toHaveLength(2);
     });
 
     it("InteropType accepts string and boolean values", () => {
@@ -1027,7 +1020,7 @@ describe("types", () => {
         input: "src/main.ts",
         output: [
           { format: "es", dir: "dist/esm" },
-          { format: "cjs", dir: "dist/cjs" },
+          { format: "iife", dir: "dist/iife" },
         ],
       };
       assertType<RollupOptions>(opts);

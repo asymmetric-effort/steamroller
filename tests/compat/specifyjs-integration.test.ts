@@ -428,14 +428,13 @@ describe("specifyjs integration -- realistic project bundling", () => {
     await build.close();
   });
 
-  it("bundles into CJS format with require/exports", async () => {
+  it("bundles into ES format with export statements", async () => {
     const entry = await scaffoldProject(tempDir);
     const build = await rollup({ input: entry, treeshake: false });
-    const { output } = await build.generate({ format: "cjs" });
+    const { output } = await build.generate({ format: "es" });
     const chunk = firstChunk(output);
 
-    expect(chunk.code).toContain("'use strict'");
-    expect(chunk.code).toContain("exports");
+    expect(chunk.code).toContain("export");
 
     // Should still contain all the business logic
     expect(chunk.code).toContain("capitalize");
@@ -463,15 +462,14 @@ describe("specifyjs integration -- realistic project bundling", () => {
     await build.close();
   });
 
-  it("CJS output contains valid CommonJS patterns and export assignments", async () => {
+  it("ES output contains valid export statements and expected content", async () => {
     const entry = await scaffoldProject(tempDir);
     const build = await rollup({ input: entry, treeshake: false });
-    const { output } = await build.generate({ format: "cjs" });
+    const { output } = await build.generate({ format: "es" });
     const chunk = firstChunk(output);
 
-    // Verify CJS output has expected CommonJS patterns
-    expect(chunk.code).toContain("'use strict'");
-    expect(chunk.code).toContain("exports");
+    // Verify ES output has expected patterns
+    expect(chunk.code).toContain("export");
     expect(chunk.code.length).toBeGreaterThan(500);
 
     // Should contain all the business logic from the project
@@ -479,10 +477,6 @@ describe("specifyjs integration -- realistic project bundling", () => {
     expect(chunk.code).toContain("createClient");
     expect(chunk.code).toContain("isString");
     expect(chunk.code).toContain("EventEmitter");
-
-    // The CJS output should have export assignments at the bottom
-    expect(chunk.code).toContain("exports.capitalize");
-    expect(chunk.code).toContain("exports.createClient");
 
     await build.close();
   });
@@ -520,12 +514,12 @@ describe("specifyjs integration -- realistic project bundling", () => {
     await build.close();
   });
 
-  it("produces consistent output across ES and CJS formats", async () => {
+  it("produces consistent output across multiple ES generations", async () => {
     const entry = await scaffoldProject(tempDir);
     const build = await rollup({ input: entry, treeshake: false });
 
-    const es = firstChunk((await build.generate({ format: "es" })).output);
-    const cjs = firstChunk((await build.generate({ format: "cjs" })).output);
+    const gen1 = firstChunk((await build.generate({ format: "es" })).output);
+    const gen2 = firstChunk((await build.generate({ format: "es" })).output);
 
     // Both should include the same core identifiers
     const coreIdentifiers = [
@@ -539,12 +533,12 @@ describe("specifyjs integration -- realistic project bundling", () => {
     ];
 
     for (const id of coreIdentifiers) {
-      expect(es.code).toContain(id);
-      expect(cjs.code).toContain(id);
+      expect(gen1.code).toContain(id);
+      expect(gen2.code).toContain(id);
     }
 
     // Module IDs should be identical
-    expect(es.moduleIds.length).toBe(cjs.moduleIds.length);
+    expect(gen1.moduleIds.length).toBe(gen2.moduleIds.length);
 
     await build.close();
   });

@@ -13,7 +13,7 @@ import type * as AST from "../ast/types.js";
  */
 export interface ModuleRenderOptions {
   readonly compact?: boolean;
-  readonly format: "es" | "cjs" | "iife" | "umd" | "amd" | "system";
+  readonly format: "es" | "iife";
   readonly exportMode: "named" | "default" | "none" | "auto";
   readonly interop: string;
 }
@@ -472,23 +472,6 @@ export const generateEsImportRewrite = (
  * @param bindings - The binding descriptors (local/imported names)
  * @returns An ImportRewrite converting the import to require()
  */
-export const generateCjsImportRewrite = (
-  importDecl: AST.ImportDeclaration,
-  resolvedPath: string,
-  bindings: ReadonlyArray<BindingDescriptor>,
-): ImportRewrite => {
-  const destructured = bindings
-    .map((b) =>
-      b.imported === b.local ? b.local : `${b.imported}: ${b.local}`,
-    )
-    .join(", ");
-  const requireCall = `const { ${destructured} } = require('${resolvedPath}');`;
-  return {
-    start: importDecl.start,
-    end: importDecl.end,
-    replacement: requireCall,
-  };
-};
 
 /**
  * Generate an export rewrite for ES format (named exports).
@@ -514,70 +497,6 @@ export const generateEsExportRewrite = (
     start: exportDecl.start,
     end: exportDecl.end,
     replacement: `export { ${specifiers} };`,
-  };
-};
-
-/**
- * Generate an export rewrite for CJS format.
- * Converts ES export to module.exports/exports assignment.
- *
- * @param exportDecl - The export declaration AST node
- * @param exportedNames - Array of names to export
- * @returns An ExportRewrite converting the export to CJS assignment
- */
-export const generateCjsExportRewrite = (
-  exportDecl: AST.ExportNamedDeclaration,
-  exportedNames: ReadonlyArray<{
-    readonly local: string;
-    readonly exported: string;
-  }>,
-): ExportRewrite => {
-  const assignments = exportedNames
-    .map((n) => `exports.${n.exported} = ${n.local};`)
-    .join("\n");
-  return {
-    start: exportDecl.start,
-    end: exportDecl.end,
-    replacement: assignments,
-  };
-};
-
-/**
- * Generate a default export rewrite for CJS format.
- *
- * @param exportDecl - The export default declaration AST node
- * @param localName - The local variable name for the default export
- * @returns An ExportRewrite converting to module.exports assignment
- */
-export const generateCjsDefaultExportRewrite = (
-  exportDecl: AST.ExportDefaultDeclaration,
-  localName: string,
-): ExportRewrite => {
-  return {
-    start: exportDecl.start,
-    end: exportDecl.end,
-    replacement: `module.exports = ${localName};`,
-  };
-};
-
-/**
- * Generate a namespace import rewrite for CJS format.
- * Converts `import * as ns from '...'` to `const ns = require('...')`.
- *
- * @param importDecl - The import declaration AST node
- * @param resolvedPath - The resolved import path
- * @param localName - The local namespace binding name
- * @returns An ImportRewrite for the namespace import
- */
-export const generateCjsNamespaceImportRewrite = (
-  importDecl: AST.ImportDeclaration,
-  resolvedPath: string,
-  localName: string,
-): ImportRewrite => {
-  return {
-    start: importDecl.start,
-    end: importDecl.end,
-    replacement: `const ${localName} = require('${resolvedPath}');`,
   };
 };
 

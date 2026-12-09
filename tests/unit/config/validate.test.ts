@@ -205,7 +205,7 @@ describe("validateOutputOptions", () => {
 
   it("returns empty for comprehensive valid output options", () => {
     const warnings = validateOutputOptions({
-      format: "cjs",
+      format: "es",
       dir: "dist",
       banner: "/* banner */",
       footer: "/* footer */",

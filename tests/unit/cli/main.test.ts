@@ -282,7 +282,7 @@ describe("cli/main", () => {
         {
           input: "src/index.ts",
           output: [
-            { file: "dist/bundle.cjs", format: "cjs" },
+            { file: "dist/bundle.mjs", format: "es" },
             { file: "dist/bundle.mjs", format: "es" },
           ],
         },
@@ -295,7 +295,7 @@ describe("cli/main", () => {
         watchFiles: [],
         generate: vi.fn(),
         write: vi.fn().mockResolvedValue({
-          output: [{ fileName: "bundle.cjs", type: "chunk" as const }],
+          output: [{ fileName: "bundle.mjs", type: "chunk" as const }],
         }),
         close: vi.fn().mockResolvedValue(undefined),
       };
@@ -305,8 +305,8 @@ describe("cli/main", () => {
       await run();
 
       expect(mockBuild.write).toHaveBeenCalledWith({
-        file: "dist/bundle.cjs",
-        format: "cjs",
+        file: "dist/bundle.mjs",
+        format: "es",
       });
     });
 

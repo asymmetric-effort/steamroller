@@ -568,21 +568,21 @@ describe("createRollupBuild", () => {
       expect(output.output[0].code).toContain("foo");
     });
 
-    it("strips export keyword in cjs format", async () => {
+    it("strips export keyword in es format for non-entry", async () => {
       const code = "export const x = 1;\n";
       const mod = createModuleWithCode("entry.js", code, true);
       const state = createMinimalState({ modules: [mod] });
       const build = createRollupBuild(state);
-      const output = await build.generate({ format: "cjs" });
+      const output = await build.generate({ format: "es" });
       expect(output.output[0].code).toContain("x");
     });
 
-    it("strips export default in cjs format", async () => {
+    it("strips export default in es format for non-entry", async () => {
       const code = "export default function foo() {}\n";
       const mod = createModuleWithCode("entry.js", code, true);
       const state = createMinimalState({ modules: [mod] });
       const build = createRollupBuild(state);
-      const output = await build.generate({ format: "cjs" });
+      const output = await build.generate({ format: "es" });
       expect(output.output[0].code).toContain("foo");
     });
 
@@ -595,12 +595,12 @@ describe("createRollupBuild", () => {
       expect(output.output[0].code).toBeDefined();
     });
 
-    it("removes export specifier list in cjs format", async () => {
+    it("removes export specifier list in es format for non-entry", async () => {
       const code = "const a = 1;\nconst b = 2;\nexport { a, b };\n";
       const mod = createModuleWithCode("entry.js", code, true);
       const state = createMinimalState({ modules: [mod] });
       const build = createRollupBuild(state);
-      const output = await build.generate({ format: "cjs" });
+      const output = await build.generate({ format: "es" });
       expect(output.output[0].code).toContain("const a");
     });
 
@@ -633,7 +633,7 @@ describe("createRollupBuild", () => {
       expect(output.output[0].code).toContain("import");
     });
 
-    it("removes external imports in cjs format", async () => {
+    it("removes external imports in es format", async () => {
       const code = 'import { foo } from "external";\nexport const bar = foo;\n';
       const mod = createModuleWithCode("entry.js", code, true);
       const extMod = new ExternalModule("external");
@@ -641,7 +641,7 @@ describe("createRollupBuild", () => {
 
       const state = createMinimalState({ modules: [mod] });
       const build = createRollupBuild(state);
-      const output = await build.generate({ format: "cjs" });
+      const output = await build.generate({ format: "es" });
       expect(output.output[0].code).toBeDefined();
     });
 
@@ -720,7 +720,7 @@ describe("createRollupBuild", () => {
       const mod = createModuleWithCode("entry.js", code, true);
       const state = createMinimalState({ modules: [mod] });
       const build = createRollupBuild(state);
-      const output = await build.generate({ format: "cjs" });
+      const output = await build.generate({ format: "es" });
       expect(output.output[0].code).toContain("Foo");
     });
 
@@ -880,7 +880,7 @@ describe("createRollupBuild", () => {
       }
     });
 
-    it("handles export default class in non-entry cjs module", async () => {
+    it("handles export default class in non-entry es module", async () => {
       const helperCode = "export default class Helper {}\n";
       const helperMod = createModuleWithCode("helper.js", helperCode, false);
       helperMod.isIncluded = true;
@@ -890,7 +890,7 @@ describe("createRollupBuild", () => {
 
       const state = createMinimalState({ modules: [helperMod, entryMod] });
       const build = createRollupBuild(state);
-      const output = await build.generate({ format: "cjs" });
+      const output = await build.generate({ format: "es" });
       expect(output.output[0].code).toBeDefined();
     });
 
@@ -1130,7 +1130,7 @@ describe("createRollupBuild", () => {
       expect(output.output[0].code).toContain("/* split banner */");
     });
 
-    it("handles split output with cjs format", async () => {
+    it("handles split output with es format", async () => {
       const helperCode = "export const helper = 42;\n";
       const helperMod = createModuleWithCode("helper.js", helperCode, false);
 
@@ -1142,7 +1142,7 @@ describe("createRollupBuild", () => {
 
       const state = createMinimalState({ modules: [helperMod, entryMod] });
       const build = createRollupBuild(state);
-      const output = await build.generate({ format: "cjs" });
+      const output = await build.generate({ format: "es" });
       expect(output.output.length).toBeGreaterThanOrEqual(1);
     });
 
@@ -1355,7 +1355,7 @@ describe("createRollupBuild", () => {
       expect(output.output.length).toBeGreaterThanOrEqual(1);
     });
 
-    it("handles split output with cjs format wrapper", async () => {
+    it("handles split output with es format wrapper", async () => {
       const helperCode = "export const helper = 42;\n";
       const helperMod = createModuleWithCode("helper.js", helperCode, false);
 
@@ -1367,7 +1367,7 @@ describe("createRollupBuild", () => {
 
       const state = createMinimalState({ modules: [helperMod, entryMod] });
       const build = createRollupBuild(state);
-      const output = await build.generate({ format: "cjs" });
+      const output = await build.generate({ format: "es" });
       expect(output.output.length).toBeGreaterThanOrEqual(1);
     });
 
@@ -1421,7 +1421,7 @@ describe("createRollupBuild", () => {
       expect(output.output[0].code).toBeDefined();
     });
 
-    it("handles single module output with CJS format wrapper", async () => {
+    it("handles single module output with ES format wrapper", async () => {
       const code =
         'import { foo } from "ext";\nexport const bar = foo;\nexport default function main() {}\n';
       const mod = createModuleWithCode("entry.js", code, true);
@@ -1430,7 +1430,7 @@ describe("createRollupBuild", () => {
 
       const state = createMinimalState({ modules: [mod] });
       const build = createRollupBuild(state);
-      const output = await build.generate({ format: "cjs" });
+      const output = await build.generate({ format: "es" });
       expect(output.output[0].code).toBeDefined();
       const chunk = output.output[0];
       if (chunk.type === "chunk") {

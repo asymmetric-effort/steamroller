@@ -18,8 +18,6 @@ import { mangleNames } from "./mangle.js";
 import { compressCode } from "./compress.js";
 import { emitMinified } from "./emit.js";
 import type { MangleOptions } from "./mangle.js";
-import { shouldUseNative } from "../native/index.js";
-import { minifyWithNative } from "../native/minifier-bridge.js";
 import { MagicString } from "../sourcemap/magic-string.js";
 import type { SourceMapData } from "../sourcemap/magic-string.js";
 import type { Program, Expression, Statement } from "../ast/types.js";
@@ -208,22 +206,6 @@ export function minify(
       };
     }
     return "";
-  }
-
-  // When native bindings are available, delegate to the native minifier
-  if (shouldUseNative()) {
-    const result = minifyWithNative(code, {
-      mangle: options?.mangle,
-      compress: options?.compress,
-      sourceMap: options?.sourceMap,
-    });
-    if (options?.sourceMap && result.map) {
-      return {
-        code: result.code,
-        map: JSON.parse(result.map) as SourceMapData,
-      };
-    }
-    return result.code;
   }
 
   const opts = { ...DEFAULT_OPTIONS, ...options };

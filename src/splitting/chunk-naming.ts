@@ -38,12 +38,7 @@ const getFormatExtension = (format: ModuleFormat): string => {
   switch (format) {
     case "es":
       return ".mjs";
-    case "cjs":
-      return ".cjs";
-    case "amd":
     case "iife":
-    case "umd":
-    case "system":
       return ".js";
   }
 };

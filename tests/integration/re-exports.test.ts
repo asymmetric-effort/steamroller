@@ -184,9 +184,9 @@ describe("re-export patterns", () => {
     await build.close();
   });
 
-  it("re-export in CJS format produces valid output", async () => {
+  it("re-export in ES format produces valid output", async () => {
     const srcPath = join(tempDir, "src.js");
-    await writeFile(srcPath, "export const val = 'cjs-reexport';\n");
+    await writeFile(srcPath, "export const val = 'es-reexport';\n");
 
     const indexPath = join(tempDir, "index.js");
     await writeFile(
@@ -195,12 +195,11 @@ describe("re-export patterns", () => {
     );
 
     const build = await rollup({ input: indexPath, treeshake: false });
-    const { output } = await build.generate({ format: "cjs" });
+    const { output } = await build.generate({ format: "es" });
 
     const chunk = output[0];
     if (chunk.type === "chunk") {
-      expect(chunk.code).toContain("'use strict'");
-      expect(chunk.code).toContain("cjs-reexport");
+      expect(chunk.code).toContain("es-reexport");
     }
     await build.close();
   });
