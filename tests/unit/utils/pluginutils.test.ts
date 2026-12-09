@@ -5,7 +5,6 @@ import {
   addExtension,
   makeLegalIdentifier,
   extractAssignedNames,
-  attachScopes,
 } from "../../../src/utils/pluginutils.js";
 import type {
   DataToEsmOptions,
@@ -599,17 +598,6 @@ describe("extractAssignedNames", () => {
       ],
     };
     expect(extractAssignedNames(node)).toEqual(["x"]);
-  });
-});
-
-// ---------------------------------------------------------------------------
-// attachScopes (stub)
-// ---------------------------------------------------------------------------
-
-describe("attachScopes", () => {
-  it("exists as a stub and returns void", () => {
-    const result = attachScopes();
-    expect(result).toBeUndefined();
   });
 });
 

@@ -514,16 +514,3 @@ export const extractAssignedNames = (param: AstNode): ReadonlyArray<string> => {
 
   return names;
 };
-
-// ---------------------------------------------------------------------------
-// attachScopes (stub)
-// ---------------------------------------------------------------------------
-
-/**
- * Attach scope information to an AST.
- *
- * @todo Implement scope attachment for full pluginutils compatibility.
- */
-export const attachScopes = (): void => {
-  // TODO: implement attachScopes
-};
