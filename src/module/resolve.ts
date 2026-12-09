@@ -4,9 +4,21 @@
  * external detection, and plugin hook integration for the resolveId pipeline.
  */
 
-import { resolve, dirname, isAbsolute } from "node:path";
+import { resolve, dirname, isAbsolute, extname, join } from "node:path";
+import { existsSync } from "node:fs";
 import { normalizePath } from "../utils/path.js";
 import type { ExternalOption, NullValue, ResolvedId } from "../types.js";
+
+/** TypeScript extensions to try when resolving extensionless imports. */
+const TS_EXTENSIONS = [".ts", ".tsx", ".d.ts"] as const;
+
+/** Index file names to try for directory imports. */
+const INDEX_FILES = [
+  "index.ts",
+  "index.tsx",
+  "index.d.ts",
+  "index.js",
+] as const;
 
 /**
  * Options controlling module resolution behavior.
@@ -48,17 +60,64 @@ export const defaultResolve = (
   importer: string | undefined,
 ): string | null => {
   if (isAbsolute(source)) {
-    return normalizePath(source);
+    return tryResolveWithExtensions(source);
   }
   if (source.startsWith("./") || source.startsWith("../")) {
     if (!importer) {
       return null;
     }
     const dir = dirname(importer);
-    return normalizePath(resolve(dir, source));
+    const resolved = resolve(dir, source);
+    return tryResolveWithExtensions(resolved);
   }
   // Bare specifier — cannot resolve without plugin
   return null;
+};
+
+/**
+ * Try to resolve a path by appending TypeScript extensions if the
+ * path has no extension, or by looking for index files if the path
+ * is a directory.
+ *
+ * Resolution order for extensionless `./foo`:
+ * 1. `./foo.ts`
+ * 2. `./foo.tsx`
+ * 3. `./foo.d.ts`
+ * 4. `./foo/index.ts`
+ * 5. `./foo/index.tsx`
+ * 6. `./foo/index.d.ts`
+ * 7. `./foo/index.js` (for node_modules compat)
+ * 8. `./foo` as-is (the file may exist without extension)
+ *
+ * If the path already has an extension, returns it normalized.
+ */
+export const tryResolveWithExtensions = (resolved: string): string | null => {
+  const ext = extname(resolved);
+
+  // If the path already has an extension, return it as-is
+  if (ext !== "") {
+    return normalizePath(resolved);
+  }
+
+  // Try appending TypeScript extensions
+  for (const tsExt of TS_EXTENSIONS) {
+    const candidate = resolved + tsExt;
+    if (existsSync(candidate)) {
+      return normalizePath(candidate);
+    }
+  }
+
+  // Try index files (directory import)
+  for (const indexFile of INDEX_FILES) {
+    const candidate = join(resolved, indexFile);
+    if (existsSync(candidate)) {
+      return normalizePath(candidate);
+    }
+  }
+
+  // Fall back to the original path (may exist without extension,
+  // or the caller will handle the missing file error)
+  return normalizePath(resolved);
 };
 
 /**
