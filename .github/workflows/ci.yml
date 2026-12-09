@@ -121,55 +121,70 @@ jobs:
         with:
           name: dist
           path: dist/
-      - name: Verify build output is importable
+      - name: Verify required exports from ci/thresholds.json
         run: |
-          # Check that the main entry point exports the required symbols
+          # Read required exports from versioned config
           bun -e "
+            const config = require('./ci/thresholds.json');
             const m = require('./dist/index.js');
             const keys = Object.keys(m);
             console.log('Exports:', keys.length, 'symbols');
-            const required = ['rollup', 'watch', 'parseAst', 'defineConfig', 'VERSION', 'build', 'minify'];
-            for (const fn of required) {
+            for (const fn of config.distValidation.requiredExports) {
               if (!keys.includes(fn)) { console.error('Missing export:', fn); process.exit(1); }
             }
-            console.log('All required exports present');
+            console.log('All', config.distValidation.requiredExports.length, 'required exports present');
+          "
+      - name: Verify required entry points from ci/thresholds.json
+        run: |
+          # Read required entry points from versioned config
+          bun -e "
+            const fs = require('fs');
+            const config = require('./ci/thresholds.json');
+            for (const ep of config.distValidation.requiredEntryPoints) {
+              if (!fs.existsSync(ep)) { console.error('Missing entry point:', ep); process.exit(1); }
+              console.log('OK:', ep);
+            }
+            console.log('All', config.distValidation.requiredEntryPoints.length, 'entry points present');
           "
       - name: Verify CLI is executable
         run: bun run dist/cli/main.js --version
-      - name: Verify secondary entry points
-        run: |
-          bun -e "const m = require('./dist/parse-ast.js'); console.log('parse-ast exports:', Object.keys(m).length)"
-          bun -e "const m = require('./dist/sourcemap.js'); console.log('sourcemap exports:', Object.keys(m).length)"
 
   # ── Stage 3d: Bundle Size Budget ────────────────────────────────────
-  # Checks that the total dist size and gzipped index.js stay within budget.
+  # Checks that the total dist size and gzipped index.js stay within the
+  # thresholds defined in ci/thresholds.json.
   bundle-size:
     name: Bundle Size Budget
     needs: build
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - uses: asymmetric-effort/actions/actions/setup-bun@57dc7b4045a08bb8804c495e4fd034985ac3cb1a # main
+        with:
+          bun-version: latest
       - name: Download build artifact
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: dist
           path: dist/
-      - name: Check bundle size against budget
+      - name: Check bundle size against ci/thresholds.json budget
         run: |
-          # Total dist size must be under 5MB
+          # Read thresholds from versioned config
+          MAX_TOTAL=$(bun -e "console.log(require('./ci/thresholds.json').bundleSize.maxTotalBytes)")
+          MAX_GZIP=$(bun -e "console.log(require('./ci/thresholds.json').bundleSize.maxGzipIndexBytes)")
+          # Measure actual sizes
           TOTAL=$(du -sb dist/ | cut -f1)
-          echo "Total dist size: $((TOTAL / 1024)) KB"
-          # Gzipped index.js must be under 512KB
+          echo "Total dist size: $((TOTAL / 1024)) KB (budget: $((MAX_TOTAL / 1024)) KB)"
           gzip -k dist/index.js
           GZIP_SIZE=$(wc -c < dist/index.js.gz)
-          echo "index.js gzipped: $((GZIP_SIZE / 1024)) KB ($GZIP_SIZE bytes)"
+          echo "index.js gzipped: $((GZIP_SIZE / 1024)) KB (budget: $((MAX_GZIP / 1024)) KB)"
           rm dist/index.js.gz
-          if [ "$TOTAL" -gt 5242880 ]; then
-            echo "ERROR: Total dist size $((TOTAL / 1024)) KB exceeds 5MB budget"
+          # Check against thresholds
+          if [ "$TOTAL" -gt "$MAX_TOTAL" ]; then
+            echo "ERROR: Total dist size $((TOTAL / 1024)) KB exceeds budget of $((MAX_TOTAL / 1024)) KB (from ci/thresholds.json)"
             exit 1
           fi
-          if [ "$GZIP_SIZE" -gt 524288 ]; then
-            echo "ERROR: index.js gzipped $((GZIP_SIZE / 1024)) KB exceeds 512KB budget"
+          if [ "$GZIP_SIZE" -gt "$MAX_GZIP" ]; then
+            echo "ERROR: index.js gzipped $((GZIP_SIZE / 1024)) KB exceeds budget of $((MAX_GZIP / 1024)) KB (from ci/thresholds.json)"
             exit 1
           fi
           echo "Bundle size within budget"

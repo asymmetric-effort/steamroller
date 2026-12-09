@@ -1,0 +1,29 @@
+{
+  "bundleSize": {
+    "maxTotalBytes": 5242880,
+    "maxGzipIndexBytes": 524288,
+    "description": "Total dist/ must be under 5MB; index.js gzipped must be under 512KB"
+  },
+  "distValidation": {
+    "requiredExports": [
+      "rollup",
+      "watch",
+      "parseAst",
+      "defineConfig",
+      "VERSION",
+      "build",
+      "minify"
+    ],
+    "requiredEntryPoints": [
+      "dist/index.js",
+      "dist/index.d.ts",
+      "dist/cli/main.js",
+      "dist/parse-ast.js",
+      "dist/sourcemap.js"
+    ],
+    "description": "The built dist/ must export all required symbols and entry points"
+  },
+  "benchmarks": {
+    "description": "Performance benchmarks run with continue-on-error. No regression threshold enforced yet — will be added when baseline is established."
+  }
+}
