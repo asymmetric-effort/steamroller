@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Steamroller — Zero-Dependency JavaScript Module Bundler</title>
+    <meta
+      name="description"
+      content="A zero-dependency TypeScript reimplementation of rollup with 100% feature parity and 100% API compatibility."
+    />
+    <meta
+      name="keywords"
+      content="steamroller, rollup, bundler, javascript, typescript, module, tree-shaking, code-splitting, zero-dependency"
+    />
+    <meta name="author" content="Asymmetric Effort, LLC" />
+    <meta name="robots" content="index,follow" />
+    <meta property="og:type" content="website" />
+    <meta
+      property="og:title"
+      content="Steamroller — Zero-Dependency JavaScript Module Bundler"
+    />
+    <meta
+      property="og:description"
+      content="A zero-dependency TypeScript reimplementation of rollup with 100% feature parity and 100% API compatibility."
+    />
+    <meta
+      property="og:url"
+      content="https://steamroller.asymmetric-effort.com"
+    />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="Steamroller" />
+    <meta
+      name="twitter:description"
+      content="A zero-dependency TypeScript reimplementation of rollup with 100% feature parity."
+    />
+    <link rel="canonical" href="https://steamroller.asymmetric-effort.com" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" type="image/png" href="/logo.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/logo.png" />
+    <meta
+      property="og:image"
+      content="https://steamroller.asymmetric-effort.com/logo.png"
+    />
+    <meta
+      name="twitter:image"
+      content="https://steamroller.asymmetric-effort.com/logo.png"
+    />
+    <script type="module" crossorigin src="/assets/index-BfaMuSBF.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-C1cxbogk.css">
+      <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareSourceCode","name":"Steamroller","description":"A zero-dependency TypeScript reimplementation of rollup with 100% feature parity.","url":"https://steamroller.asymmetric-effort.com","codeRepository":"https://github.com/asymmetric-effort/steamroller","programmingLanguage":"TypeScript","license":"https://opensource.org/licenses/MIT","author":{"@type":"Organization","name":"Asymmetric Effort, LLC"}}</script>
+  </head>
+  <body>
+    <div id="root"></div>
+  
+    <noscript>
+      <style>
+        .ns-container {
+          max-width: 900px;
+          margin: 0 auto;
+          padding: 20px;
+          font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+          line-height: 1.6;
+          color: #1f2937;
+        }
+        .ns-title {
+          font-size: 2rem;
+          margin-bottom: 0.5rem;
+          color: #0f172a;
+        }
+        .ns-desc {
+          font-size: 1.1rem;
+          color: #64748b;
+          margin-bottom: 1.5rem;
+        }
+        .ns-nav {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 8px;
+          padding: 12px 0;
+          border-bottom: 1px solid #e2e8f0;
+          margin-bottom: 2rem;
+          position: sticky;
+          top: 0;
+          background: white;
+          z-index: 10;
+        }
+        .ns-nav-link {
+          padding: 6px 14px;
+          border-radius: 6px;
+          background: #f1f5f9;
+          color: #3b82f6;
+          text-decoration: none;
+          font-size: 14px;
+          font-weight: 500;
+        }
+        .ns-nav-link:hover {
+          background: #3b82f6;
+          color: white;
+        }
+        .ns-section {
+          margin-bottom: 3rem;
+          padding-bottom: 2rem;
+          border-bottom: 1px solid #f1f5f9;
+        }
+        .ns-section-title {
+          font-size: 1.5rem;
+          color: #1e293b;
+          margin-bottom: 1rem;
+          padding-top: 1rem;
+        }
+        .ns-section-content h3 {
+          font-size: 1.2rem;
+          margin-top: 1.5rem;
+          color: #334155;
+        }
+        .ns-section-content p {
+          margin: 0.5rem 0;
+        }
+        .ns-section-content pre {
+          background: #1e293b;
+          color: #e2e8f0;
+          padding: 12px 16px;
+          border-radius: 6px;
+          overflow-x: auto;
+          font-size: 13px;
+          line-height: 1.5;
+        }
+        .ns-section-content code {
+          background: #f1f5f9;
+          padding: 2px 6px;
+          border-radius: 3px;
+          font-size: 0.9em;
+        }
+        .ns-section-content pre code {
+          background: none;
+          padding: 0;
+        }
+        .ns-section-content table {
+          width: 100%;
+          border-collapse: collapse;
+          margin: 1rem 0;
+        }
+        .ns-section-content th,
+        .ns-section-content td {
+          padding: 8px 12px;
+          border: 1px solid #e2e8f0;
+          text-align: left;
+        }
+        .ns-section-content th {
+          background: #f8fafc;
+          font-weight: 600;
+        }
+        .ns-section-content img {
+          max-width: 100%;
+          height: auto;
+        }
+        .ns-back-to-top {
+          font-size: 13px;
+          margin-top: 1.5rem;
+        }
+        .ns-back-to-top a {
+          color: #3b82f6;
+          text-decoration: none;
+        }
+        .ns-footer {
+          margin-top: 3rem;
+          padding-top: 1rem;
+          border-top: 1px solid #e2e8f0;
+          color: #94a3b8;
+          font-size: 13px;
+          text-align: center;
+        }
+        .ns-js-notice {
+          background: #fef3c7;
+          border: 1px solid #f59e0b;
+          border-radius: 6px;
+          padding: 12px 16px;
+          margin-bottom: 1.5rem;
+          font-size: 14px;
+          color: #92400e;
+        }
+      </style>
+      <div id="ns-top" class="ns-container">
+        <h1 class="ns-title">Steamroller</h1>
+        <p class="ns-desc">A zero-dependency TypeScript reimplementation of rollup with 100% feature parity.</p>
+        <div class="ns-js-notice">
+          This page works best with JavaScript enabled. You are viewing a
+          static version of the content.
+        </div>
+        <nav class="ns-nav" aria-label="Section navigation">
+          <a href="#home" class="ns-nav-link">Home</a>
+          <a href="#features" class="ns-nav-link">Features</a>
+          <a href="#cli" class="ns-nav-link">CLI</a>
+          <a href="#api" class="ns-nav-link">API</a>
+        </nav>
+        
+      <section id="home" class="ns-section">
+        <h2 class="ns-section-title">Home</h2>
+        <div class="ns-section-content">
+          <h1>Steamroller</h1><p>A zero-dependency TypeScript reimplementation of rollup with 100% feature parity and 100% API compatibility.</p><h2>Installation</h2><pre><code>npm install steamroller</code></pre>
+        </div>
+        <p class="ns-back-to-top"><a href="#ns-top">Back to top</a></p>
+      </section>
+
+      <section id="features" class="ns-section">
+        <h2 class="ns-section-title">Features</h2>
+        <div class="ns-section-content">
+          <h2>Features</h2><ul><li>Zero runtime dependencies</li><li>Pure TypeScript — no native code</li><li>Drop-in rollup replacement</li><li>6 output formats (ES, CJS, UMD, AMD, IIFE, SystemJS)</li><li>Statement-level tree-shaking</li><li>27-hook plugin system</li><li>Full source map support</li><li>Watch mode with incremental rebuilds</li></ul>
+        </div>
+        <p class="ns-back-to-top"><a href="#ns-top">Back to top</a></p>
+      </section>
+
+      <section id="cli" class="ns-section">
+        <h2 class="ns-section-title">CLI</h2>
+        <div class="ns-section-content">
+          <h2>CLI Usage</h2><pre><code>npx steamroller src/main.js --file dist/bundle.js --format es</code></pre>
+        </div>
+        <p class="ns-back-to-top"><a href="#ns-top">Back to top</a></p>
+      </section>
+
+      <section id="api" class="ns-section">
+        <h2 class="ns-section-title">API</h2>
+        <div class="ns-section-content">
+          <h2>JavaScript API</h2><pre><code>import { rollup } from "steamroller";</code></pre>
+        </div>
+        <p class="ns-back-to-top"><a href="#ns-top">Back to top</a></p>
+      </section>
+        <footer class="ns-footer"><p>MIT License (c) 2026 Asymmetric Effort, LLC</p></footer>
+      </div>
+    </noscript>
+</body>
+</html>
