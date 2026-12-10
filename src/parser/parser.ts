@@ -55,6 +55,8 @@ import {
   ErrorCollector,
 } from "./diagnostics.js";
 import type { ParseError } from "./diagnostics.js";
+import { positionToLineColumn } from "./diagnostics.js";
+import { generateCodeFrame } from "../utils/errors.js";
 import {
   parseInterfaceDeclaration,
   parseTypeAliasDeclaration,
@@ -588,7 +590,32 @@ export class Parser implements DeclarationsContext, StatementsContext {
  */
 export const parse = (source: string, options?: ParseOptions): AST.Program => {
   const parser = new Parser(source, options);
-  return parser.parseProgram();
+  try {
+    return parser.parseProgram();
+  } catch (e) {
+    if (e instanceof SyntaxError && !(e as any).loc) {
+      // Augment plain SyntaxErrors with structured loc/pos/frame
+      const posMatch = e.message.match(/position (\d+)/);
+      if (posMatch) {
+        const pos = parseInt(posMatch[1], 10);
+        const loc = positionToLineColumn(source, pos);
+        const frame = generateCodeFrame(source, loc.line, loc.column);
+        Object.defineProperty(e, "pos", {
+          value: pos,
+          enumerable: true,
+        });
+        Object.defineProperty(e, "loc", {
+          value: loc,
+          enumerable: true,
+        });
+        Object.defineProperty(e, "frame", {
+          value: frame,
+          enumerable: true,
+        });
+      }
+    }
+    throw e;
+  }
 };
 
 /**
