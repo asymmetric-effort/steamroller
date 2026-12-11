@@ -188,7 +188,7 @@ export const analyzeBuild = (
   // Total output size
   const totalSize = chunkAnalyses.reduce((sum, c) => sum + c.totalSize, 0);
 
-  return {
+  const result: AnalysisResult = {
     chunks: chunkAnalyses,
     assets: assetAnalyses,
     duplicates,
