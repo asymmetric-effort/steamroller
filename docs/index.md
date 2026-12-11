@@ -1,10 +1,8 @@
 # Steamroller Documentation
 
-Steamroller is a Rollup-compatible JavaScript module bundler. This documentation covers the
-JavaScript API, configuration options, plugin development, CLI usage, and migration from Rollup.
-
-> **Note:** Steamroller is pre-implementation. These pages outline the planned structure and will be
-> expanded as features are implemented.
+Steamroller is a TypeScript-only optimizer and bundler for SpecifyJS. This documentation covers
+the JavaScript API, configuration options, plugin development, CLI usage, diagnostics, safety guards,
+and migration from esbuild, Rollup, and Vite.
 
 ## Pages
 

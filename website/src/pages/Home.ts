@@ -2,14 +2,14 @@ import { createElement, useHead } from "@asymmetric-effort/specifyjs";
 
 export function Home(): ReturnType<typeof createElement> {
   useHead({
-    title: "Steamroller \u2014 Zero-Dependency JavaScript Module Bundler",
+    title: "Steamroller \u2014 TypeScript Optimizer for SpecifyJS",
     description:
-      "A zero-dependency TypeScript reimplementation of rollup with 100% feature parity and 100% API compatibility.",
+      "A TypeScript-only optimizer and bundler for SpecifyJS with esbuild/Rollup/Vite parity, single-stream zstd delivery, safety guards, and strict mode.",
     keywords:
-      "steamroller, rollup, bundler, javascript, typescript, zero-dependency",
+      "steamroller, specifyjs, bundler, optimizer, typescript, zstd, safety-guards",
     canonical: "https://steamroller.asymmetric-effort.com",
     og: {
-      title: "Steamroller \u2014 Zero-Dependency JavaScript Module Bundler",
+      title: "Steamroller \u2014 TypeScript Optimizer for SpecifyJS",
       type: "website",
       url: "https://steamroller.asymmetric-effort.com",
     },
@@ -32,29 +32,29 @@ export function Home(): ReturnType<typeof createElement> {
       createElement(
         "p",
         { className: "hero-subtitle" },
-        "A zero-dependency TypeScript reimplementation of ",
+        "A TypeScript-only optimizer for ",
         createElement(
           "a",
           {
-            href: "https://rollupjs.org",
+            href: "https://specifyjs.com",
             target: "_blank",
             rel: "noopener noreferrer",
           },
-          "rollup",
+          "SpecifyJS",
         ),
-        " with 100% feature parity.",
+        " with esbuild/Rollup/Vite parity, single-stream zstd delivery, and safety guards.",
       ),
       createElement(
         "div",
         { className: "hero-badges" },
-        createElement("span", { className: "badge" }, "TypeScript"),
+        createElement("span", { className: "badge" }, "TypeScript-Only Input"),
         createElement(
           "span",
           { className: "badge badge-primary" },
-          "Zero Dependencies",
+          "Zstd Streaming",
         ),
-        createElement("span", { className: "badge" }, "MIT License"),
-        createElement("span", { className: "badge" }, "Node \u2265 18"),
+        createElement("span", { className: "badge" }, "Safety Guards"),
+        createElement("span", { className: "badge" }, "Strict Mode"),
       ),
     ),
 
@@ -65,7 +65,7 @@ export function Home(): ReturnType<typeof createElement> {
       createElement(
         "pre",
         null,
-        createElement("code", null, "npm install steamroller"),
+        createElement("code", null, "bun add @asymmetric-effort/steamroller"),
       ),
     ),
 
@@ -79,9 +79,9 @@ export function Home(): ReturnType<typeof createElement> {
         createElement(
           "code",
           null,
-          "import { rollup } from 'steamroller';\n\n" +
+          "import { rollup } from '@asymmetric-effort/steamroller';\n\n" +
             "const bundle = await rollup({\n" +
-            "  input: 'src/main.js',\n" +
+            "  input: 'src/main.ts',\n" +
             "});\n\n" +
             "await bundle.write({\n" +
             "  file: 'dist/bundle.js',\n" +
@@ -100,20 +100,20 @@ export function Home(): ReturnType<typeof createElement> {
         "div",
         { className: "feature-grid" },
         featureCard(
-          "Zero Dependencies",
-          "No node_modules at runtime. Reduced supply chain risk and smaller install footprint.",
+          "TypeScript-Only Input",
+          "Source files are TypeScript. Type annotations are stripped, enums and namespaces are compiled.",
         ),
         featureCard(
-          "Pure TypeScript",
-          "No native code, no WASM, no build-time code generation. Runs anywhere Node.js runs.",
+          "Zstd Single-Stream Delivery",
+          "Production output is zstd-compressed and delivered as a single stream at 64 kbps.",
         ),
         featureCard(
-          "Drop-in Compatible",
-          "Same API, same types, same plugin system. Migrate from rollup with a one-line change.",
+          "Safety Guards & Strict Mode",
+          "Number guards, array bounds checks, and error handling diagnostics catch bugs at build time.",
         ),
         featureCard(
-          "MIT Licensed",
-          "All code is original. No license conflicts, no legal concerns.",
+          "Load Planner & Diagnostics",
+          "Prioritized chunk loading with budget enforcement and structured diagnostic output.",
         ),
       ),
     ),

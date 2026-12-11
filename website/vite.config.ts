@@ -10,9 +10,9 @@ export default defineConfig({
       siteUrl: "https://steamroller.asymmetric-effort.com",
       title: "Steamroller",
       description:
-        "A zero-dependency TypeScript reimplementation of rollup with 100% feature parity and API compatibility.",
+        "A TypeScript-only optimizer and bundler for SpecifyJS with esbuild/Rollup/Vite parity, single-stream zstd delivery, safety guards, and strict mode.",
       routes: ["/", "/features", "/cli", "/api"],
-      npmPackage: "steamroller",
+      npmPackage: "@asymmetric-effort/steamroller",
       author: "Asymmetric Effort, LLC",
       license: "MIT",
       repository: "https://github.com/asymmetric-effort/steamroller",
@@ -22,7 +22,7 @@ export default defineConfig({
         "@type": "SoftwareSourceCode",
         name: "Steamroller",
         description:
-          "A zero-dependency TypeScript reimplementation of rollup with 100% feature parity.",
+          "A TypeScript-only optimizer and bundler for SpecifyJS with esbuild/Rollup/Vite parity, single-stream zstd delivery, safety guards, and strict mode.",
         url: "https://steamroller.asymmetric-effort.com",
         codeRepository: "https://github.com/asymmetric-effort/steamroller",
         programmingLanguage: "TypeScript",
@@ -36,27 +36,27 @@ export default defineConfig({
     specifyJsNoscriptPlugin({
       title: "Steamroller",
       description:
-        "A zero-dependency TypeScript reimplementation of rollup with 100% feature parity.",
+        "A TypeScript-only optimizer and bundler for SpecifyJS with esbuild/Rollup/Vite parity, single-stream zstd delivery, safety guards, and strict mode.",
       sections: [
         {
           id: "home",
           title: "Home",
-          html: "<h1>Steamroller</h1><p>A zero-dependency TypeScript reimplementation of rollup with 100% feature parity and 100% API compatibility.</p><h2>Installation</h2><pre><code>npm install steamroller</code></pre>",
+          html: "<h1>Steamroller</h1><p>A TypeScript-only optimizer and bundler for SpecifyJS with esbuild/Rollup/Vite parity, single-stream zstd delivery, safety guards, and strict mode.</p><h2>Installation</h2><pre><code>bun add @asymmetric-effort/steamroller</code></pre>",
         },
         {
           id: "features",
           title: "Features",
-          html: "<h2>Features</h2><ul><li>Zero runtime dependencies</li><li>Pure TypeScript — no native code</li><li>Drop-in rollup replacement</li><li>6 output formats (ES, CJS, UMD, AMD, IIFE, SystemJS)</li><li>Statement-level tree-shaking</li><li>27-hook plugin system</li><li>Full source map support</li><li>Watch mode with incremental rebuilds</li></ul>",
+          html: "<h2>Features</h2><ul><li>TypeScript-only input</li><li>Zstd single-stream delivery at 64 kbps</li><li>Safety guards (number, bounds, error handling)</li><li>Strict mode</li><li>Statement-level tree-shaking</li><li>Load planner with priority hints</li><li>Structured diagnostics</li><li>Watch mode with incremental rebuilds</li></ul>",
         },
         {
           id: "cli",
           title: "CLI",
-          html: "<h2>CLI Usage</h2><pre><code>npx steamroller src/main.js --file dist/bundle.js --format es</code></pre>",
+          html: "<h2>CLI Usage</h2><pre><code>steamroller src/main.ts --file dist/bundle.js --format es</code></pre>",
         },
         {
           id: "api",
           title: "API",
-          html: '<h2>JavaScript API</h2><pre><code>import { rollup } from "steamroller";</code></pre>',
+          html: '<h2>JavaScript API</h2><pre><code>import { rollup } from "@asymmetric-effort/steamroller";</code></pre>',
         },
       ],
       copyright: "MIT License (c) 2026 Asymmetric Effort, LLC",
