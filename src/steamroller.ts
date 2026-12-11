@@ -55,6 +55,9 @@ import { createConstantFoldPass } from "./minify/constant-fold.js";
 import { createDevirtualizePass } from "./optimize/devirtualize.js";
 import { createInlinePass } from "./optimize/inline.js";
 import { createByteReorderPass } from "./optimize/byte-reorder.js";
+import { detectBuildTimeNumberErrors } from "./transforms/number-guards.js";
+import { detectBuildTimeBoundsErrors } from "./transforms/array-bounds.js";
+import { detectErrorHandlingIssues } from "./validation/error-handling-diagnostics.js";
 import { maybeCreateTypescriptPlugin } from "./plugins/typescript-plugin.js";
 import { maybeCreateCSSPlugin } from "./plugins/css-plugin.js";
 import { createBuiltinLoaders } from "./loaders/index.js";
@@ -388,6 +391,68 @@ export const rollup = async (
       }
       if (diag.severity === "warning") {
         warnings.push({ code: diag.code, message: diag.message });
+      }
+    }
+  }
+
+  // Step 6c: Safety diagnostics (number guards, array bounds, error handling)
+  // Runs after parsing, before codegen. Uses original source for detection.
+  {
+    const isStrict = finalOptions.strict === true;
+    const modules = graph.modules.filter(
+      (m): m is Module => m instanceof Module,
+    );
+
+    for (const mod of modules) {
+      const code = mod.originalCode ?? mod.code;
+      const file = mod.id;
+
+      // Number guard diagnostics (NaN/Infinity detection)
+      const numDiags = detectBuildTimeNumberErrors(
+        mod.ast as AST.Program,
+        file,
+      );
+      for (const diag of numDiags) {
+        if (isStrict) {
+          throw new Error(
+            `Number guard error in ${diag.file}:${diag.line}:${diag.column}: ${diag.message} [${diag.kind}]`,
+          );
+        }
+        warnings.push({
+          code: `GUARD_${diag.kind}`,
+          message: `${diag.file}:${diag.line}:${diag.column}: ${diag.message}`,
+        });
+      }
+
+      // Array bounds diagnostics (literal OOB detection)
+      const boundsDiags = detectBuildTimeBoundsErrors(
+        mod.ast as AST.Program,
+        file,
+      );
+      for (const diag of boundsDiags) {
+        if (isStrict) {
+          throw new Error(
+            `Bounds error in ${diag.file}:${diag.line}:${diag.column}: ${diag.message}`,
+          );
+        }
+        warnings.push({
+          code: "GUARD_BOUNDS",
+          message: `${diag.file}:${diag.line}:${diag.column}: ${diag.message}`,
+        });
+      }
+
+      // Error-handling diagnostics (empty catch, non-Error throw, return/throw in finally)
+      const errDiags = detectErrorHandlingIssues(mod.ast as AST.Program, file);
+      for (const diag of errDiags) {
+        if (isStrict) {
+          throw new Error(
+            `Error-handling issue in ${diag.file}:${diag.line}:${diag.column}: ${diag.message} [${diag.pattern}]`,
+          );
+        }
+        warnings.push({
+          code: `GUARD_${diag.pattern.toUpperCase().replace(/-/g, "_")}`,
+          message: `${diag.file}:${diag.line}:${diag.column}: ${diag.message}`,
+        });
       }
     }
   }

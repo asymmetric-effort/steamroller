@@ -355,6 +355,40 @@ describe("Guard framework", () => {
     });
   });
 
+  describe("automatic proof generation", () => {
+    it("for-loop bounded by arr.length → no bounds check", () => {
+      const code =
+        "const arr = [1, 2, 3];\nfor (let i = 0; i < arr.length; i++) { arr[i]; }";
+      const ast = parseProgram(code);
+
+      const { stats } = insertGuards(ast);
+
+      // The arr[i] inside the for loop should be proven in range
+      // by the loop bound analysis
+      expect(stats.proven).toBeGreaterThan(0);
+    });
+
+    it("Array.prototype.map callback with index → no bounds check", () => {
+      const code = "const arr = [1, 2, 3];\narr.map((v, i) => arr[i]);";
+      const ast = parseProgram(code);
+
+      const { stats } = insertGuards(ast);
+
+      // arr[i] inside map callback should be proven
+      expect(stats.proven).toBeGreaterThan(0);
+    });
+
+    it("unproven dynamic index still gets guard", () => {
+      const code = "function f(arr, i) { return arr[i]; }";
+      const ast = parseProgram(code);
+
+      const { stats } = insertGuards(ast);
+
+      // arr[i] with unknown bounds → guarded
+      expect(stats.guarded).toBeGreaterThan(0);
+    });
+  });
+
   describe("guard metadata", () => {
     it("guard call nodes carry _guardMeta with siteId and kind", () => {
       const code = "const x = a / b;";
