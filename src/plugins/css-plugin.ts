@@ -16,6 +16,8 @@ import {
   detectPreprocessor,
   compileSass,
   compileLess,
+  detectPostCSSConfig,
+  applyPostCSS,
 } from "../css/preprocessors.js";
 
 /** Options for the CSS plugin. */
@@ -63,8 +65,29 @@ export const isCSSModuleFile = (id: string): boolean => {
 /**
  * Process CSS source into a transform result.
  * Shared by both sync (CSS/SCSS) and async (Less) paths.
+ * If postcssPlugins is provided, returns a Promise (PostCSS is async).
  */
 const processCSS = (
+  cssSource: string,
+  id: string,
+  enableModules: boolean,
+  minify: boolean,
+  collectedCSS: Map<string, string>,
+  postcssPlugins?: unknown[],
+): TransformResult | Promise<TransformResult> => {
+  // Apply PostCSS if plugins are configured
+  if (postcssPlugins && postcssPlugins.length > 0) {
+    return applyPostCSS(cssSource, postcssPlugins, id).then((processed) =>
+      processCSSSync(processed, id, enableModules, minify, collectedCSS),
+    );
+  }
+  return processCSSSync(cssSource, id, enableModules, minify, collectedCSS);
+};
+
+/**
+ * Synchronous CSS processing (after any async preprocessing is done).
+ */
+const processCSSSync = (
   cssSource: string,
   id: string,
   enableModules: boolean,
@@ -137,6 +160,10 @@ export const cssPlugin = (options?: CSSPluginOptions): Plugin => {
   /** Cache of CSS Module mappings by file path, for cross-file composes resolution. */
   const moduleMappings = new Map<string, CSSModuleMapping>();
 
+  // Auto-detect PostCSS config from project root
+  const postcssConfig = detectPostCSSConfig(process.cwd());
+  const postcssPlugins = postcssConfig?.plugins ?? [];
+
   return {
     name: "steamroller:css",
 
@@ -169,7 +196,14 @@ export const cssPlugin = (options?: CSSPluginOptions): Plugin => {
       if (preprocessorType === "less") {
         // Less compilation is async — return a promise
         return compileLess(code, id).then((lessResult) =>
-          processCSS(lessResult.css, id, enableModules, minify, collectedCSS),
+          processCSS(
+            lessResult.css,
+            id,
+            enableModules,
+            minify,
+            collectedCSS,
+            postcssPlugins,
+          ),
         );
       }
 
@@ -179,7 +213,14 @@ export const cssPlugin = (options?: CSSPluginOptions): Plugin => {
         cssSource = result.css;
       }
 
-      return processCSS(cssSource, id, enableModules, minify, collectedCSS);
+      return processCSS(
+        cssSource,
+        id,
+        enableModules,
+        minify,
+        collectedCSS,
+        postcssPlugins,
+      );
     },
 
     generateBundle() {

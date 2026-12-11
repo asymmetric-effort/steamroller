@@ -513,9 +513,9 @@ describe("jsx-transform", () => {
   });
 
   describe("getJsxImportSource", () => {
-    it("returns default import source", () => {
+    it("returns default import source (SpecifyJS runtime)", () => {
       const result = getJsxImportSource({ mode: "react-jsx" });
-      expect(result).toBe("react/jsx-runtime");
+      expect(result).toBe("specifyjs/jsx-runtime");
     });
 
     it("returns custom import source", () => {

@@ -63,6 +63,7 @@ import { maybeCreateTypescriptPlugin } from "./plugins/typescript-plugin.js";
 import { maybeCreateCSSPlugin } from "./plugins/css-plugin.js";
 import { createBuiltinLoaders } from "./loaders/index.js";
 import { applyDefines } from "./config/env-define.js";
+import { cjsPlugin } from "./plugins/cjs-plugin.js";
 
 /**
  * Collect all references from a scope tree using iterative traversal.
@@ -176,7 +177,11 @@ export const rollup = async (
     ? [cssPlugin, ...pluginsWithTs]
     : pluginsWithTs;
 
-  // Step 1d: Auto-register built-in loaders (JSON, asset, text, WASM)
+  // Step 1d: Auto-register CJS conversion plugin for node_modules
+  const cjs = cjsPlugin();
+  const pluginsWithCjs: ReadonlyArray<Plugin> = [cjs, ...pluginsWithCss];
+
+  // Step 1e: Auto-register built-in loaders (JSON, asset, text, WASM, YAML, CSV, XML)
   // Built-in loaders are appended after user plugins so user plugins take priority
   const builtinLoaderNames = [
     "steamroller:json",
@@ -185,9 +190,10 @@ export const rollup = async (
     "steamroller:wasm",
     "steamroller:yaml",
     "steamroller:csv",
+    "steamroller:xml",
   ];
   const hasUserOverride = (name: string): boolean =>
-    pluginsWithCss.some(
+    pluginsWithCjs.some(
       (p) =>
         p.name === name || p.name.toLowerCase().includes(name.split(":")[1]),
     );
@@ -196,7 +202,7 @@ export const rollup = async (
     (loader) => !hasUserOverride(loader.name),
   );
   const allPlugins: ReadonlyArray<Plugin> = [
-    ...pluginsWithCss,
+    ...pluginsWithCjs,
     ...filteredLoaders,
   ];
 

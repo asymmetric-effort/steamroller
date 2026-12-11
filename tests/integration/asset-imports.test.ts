@@ -68,18 +68,17 @@ describe("Asset import end-to-end", () => {
     vi.resetAllMocks();
   });
 
-  it("imports a PNG and returns hashed asset path", () => {
+  it("imports a PNG and returns inline data URL", () => {
     const pngData = Buffer.from("fake-png-data");
     vi.mocked(fs.readFileSync).mockReturnValue(pngData as unknown as string);
 
     const plugin = assetLoader();
     const result = (plugin.load as (id: string) => unknown)(
       "/src/images/logo.png",
-    ) as { code: string; meta: Record<string, unknown> };
+    ) as { code: string };
 
-    const hash = computeAssetHash(pngData);
-    expect(result.code).toContain(`assets/logo-${hash}.png`);
-    expect(result.meta.asset).toBeDefined();
+    expect(result.code).toContain("data:image/png;base64,");
+    expect(result.code).toContain("export default");
   });
 
   it("imports an SVG with ?inline and returns data URL", () => {
@@ -115,7 +114,7 @@ describe("Asset import end-to-end", () => {
 describe("createBuiltinLoaders", () => {
   it("creates all loaders by default", () => {
     const loaders = createBuiltinLoaders();
-    expect(loaders).toHaveLength(6);
+    expect(loaders).toHaveLength(7);
     const names = loaders.map((l) => l.name);
     expect(names).toContain("steamroller:json");
     expect(names).toContain("steamroller:asset");
@@ -123,6 +122,7 @@ describe("createBuiltinLoaders", () => {
     expect(names).toContain("steamroller:wasm");
     expect(names).toContain("steamroller:yaml");
     expect(names).toContain("steamroller:csv");
+    expect(names).toContain("steamroller:xml");
   });
 
   it("can disable individual loaders", () => {
@@ -130,12 +130,13 @@ describe("createBuiltinLoaders", () => {
       json: false,
       wasm: false,
     });
-    expect(loaders).toHaveLength(4);
+    expect(loaders).toHaveLength(5);
     const names = loaders.map((l) => l.name);
     expect(names).toContain("steamroller:asset");
     expect(names).toContain("steamroller:text");
     expect(names).toContain("steamroller:yaml");
     expect(names).toContain("steamroller:csv");
+    expect(names).toContain("steamroller:xml");
   });
 
   it("can pass options to individual loaders", () => {
@@ -145,12 +146,12 @@ describe("createBuiltinLoaders", () => {
     const assetPlugin = loaders.find((l) => l.name === "steamroller:asset")!;
     expect(assetPlugin).toBeDefined();
 
-    // Verify options are passed by testing behavior
+    // Verify options are passed by testing behavior with a non-inlined extension
     const content = Buffer.from("test");
     vi.mocked(fs.readFileSync).mockReturnValue(content as unknown as string);
     const result = (assetPlugin.load as (id: string) => unknown)(
-      "/path/img.png",
+      "/path/font.woff",
     ) as { code: string };
-    expect(result.code).toContain("static/img-");
+    expect(result.code).toContain("static/font-");
   });
 });

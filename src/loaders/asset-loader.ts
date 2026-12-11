@@ -32,6 +32,17 @@ export const DEFAULT_ASSET_EXTENSIONS: ReadonlyArray<string> = [
   ".wasm",
 ];
 
+/** Extensions that are inlined by default (no separate HTTP request). */
+const DEFAULT_INLINE_EXTENSIONS = new Set([
+  ".png",
+  ".jpg",
+  ".jpeg",
+  ".gif",
+  ".svg",
+  ".webp",
+  ".ico",
+]);
+
 /** Options for the asset loader plugin. */
 export interface AssetLoaderOptions {
   /** File extensions to handle. Default: DEFAULT_ASSET_EXTENSIONS */
@@ -148,6 +159,9 @@ export const assetLoader = (options?: AssetLoaderOptions): Plugin => {
     { fileName: string; source: Buffer; outputPath: string }
   >();
 
+  /** SVG/image deduplication: content hash -> generated module code. */
+  const inlineCache = new Map<string, string>();
+
   return {
     name: "steamroller:asset",
 
@@ -212,7 +226,39 @@ export const assetLoader = (options?: AssetLoaderOptions): Plugin => {
         };
       }
 
-      // Default: emit as asset with hashed filename
+      // Default for images/SVGs: inline as data URL (no separate request)
+      const ext = path.extname(filePath);
+      if (DEFAULT_INLINE_EXTENSIONS.has(ext)) {
+        // Deduplicate: if identical content was already inlined, reuse it
+        const contentHash = computeAssetHash(content);
+        const cached = inlineCache.get(contentHash);
+        if (cached !== undefined) {
+          return { code: cached, map: { mappings: "" } };
+        }
+
+        let code: string;
+        // SVGs: optimize and inline as raw string for smaller size
+        if (ext === ".svg") {
+          const text = content.toString("utf-8");
+          const optimized = optimizeSvg(text);
+          const encoded = encodeURIComponent(optimized)
+            .replace(/'/g, "%27")
+            .replace(/"/g, "%22");
+          const dataUrl = `data:image/svg+xml,${encoded}`;
+          code = `export default "${dataUrl}";\n`;
+        } else {
+          // Other images: inline as base64 data URL
+          const mimeType = getMimeType(ext);
+          const base64 = content.toString("base64");
+          const dataUrl = `data:${mimeType};base64,${base64}`;
+          code = `export default "${dataUrl}";\n`;
+        }
+
+        inlineCache.set(contentHash, code);
+        return { code, map: { mappings: "" } };
+      }
+
+      // Non-image assets (fonts, wasm): emit as file with hashed filename
       const hash = computeAssetHash(content);
       const assetFileName = buildAssetFileName(filePath, hash);
       const assetPath = `${outputDir}/${assetFileName}`;
