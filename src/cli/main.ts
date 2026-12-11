@@ -11,6 +11,12 @@ import { resolveConfigPath, loadConfigFile } from "./config-loader.js";
 import { rollup } from "../steamroller.js";
 import { watch } from "../watch-entry.js";
 import { createDevServer } from "../server/dev-server.js";
+import {
+  getCollectedDiagnostics,
+  filterByLogLevel,
+  formatDiagnostic,
+  type LogLevel,
+} from "../diagnostics/formatter.js";
 import { VERSION } from "../version.js";
 import type { RollupOptions } from "../types.js";
 
@@ -143,6 +149,17 @@ export const run = async (): Promise<void> => {
     const fileName = output.output[0]?.fileName ?? "bundle";
     process.stdout.write(`created ${fileName} in ${duration}ms\n`);
     await build.close();
+  }
+
+  // Output diagnostics filtered by log level
+  const logLevel: LogLevel = parsed.command.quiet
+    ? "quiet"
+    : parsed.command.verbose
+      ? "verbose"
+      : "normal";
+  const diagnostics = filterByLogLevel(getCollectedDiagnostics(), logLevel);
+  for (const diag of diagnostics) {
+    process.stderr.write(formatDiagnostic(diag) + "\n");
   }
 };
 

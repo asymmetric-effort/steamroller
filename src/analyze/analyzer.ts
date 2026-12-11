@@ -17,6 +17,17 @@ import type {
 import { getCollectedDiagnostics } from "../diagnostics/formatter.js";
 
 /**
+ * Last analysis result, available to the optimizer for subsequent builds.
+ * Set by analyzeBuild() and readable by optimization passes.
+ */
+let lastResult: AnalysisResult | null = null;
+
+/**
+ * Get the last analysis result (for optimizer feedback in incremental/watch builds).
+ */
+export const getLastAnalysis = (): AnalysisResult | null => lastResult;
+
+/**
  * Analyze build output to produce a detailed bundle analysis.
  *
  * @param output - Array of output chunks and assets from generate() or write()
@@ -177,7 +188,7 @@ export const analyzeBuild = (
   // Total output size
   const totalSize = chunkAnalyses.reduce((sum, c) => sum + c.totalSize, 0);
 
-  return {
+  const result: AnalysisResult = {
     chunks: chunkAnalyses,
     assets: assetAnalyses,
     duplicates,
@@ -188,4 +199,9 @@ export const analyzeBuild = (
     totalModules: uniqueModuleMap.size,
     totalAssets: assetAnalyses.length,
   };
+
+  // Store for optimizer feedback in incremental builds
+  lastResult = result;
+
+  return result;
 };
