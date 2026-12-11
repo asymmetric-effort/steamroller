@@ -12,6 +12,11 @@ import { parseCSS } from "../css/css-parser.js";
 import { printCSS } from "../css/css-printer.js";
 import { processCSSModule, generateJSMapping } from "../css/css-modules.js";
 import { minifyCSS } from "../css/css-minifier.js";
+import {
+  detectPreprocessor,
+  compileSass,
+  compileLess,
+} from "../css/preprocessors.js";
 
 /** Options for the CSS plugin. */
 export interface CSSPluginOptions {
@@ -28,7 +33,7 @@ export interface CSSPluginOptions {
  * @returns True if the file has a .css extension.
  */
 export const isCSSFile = (id: string): boolean => {
-  return /\.css$/.test(id);
+  return /\.(css|scss|sass|less)$/.test(id);
 };
 
 /**
@@ -73,12 +78,23 @@ export const cssPlugin = (options?: CSSPluginOptions): Plugin => {
       return null;
     },
 
-    transform(code: string, id: string): TransformResult {
+    async transform(code: string, id: string): Promise<TransformResult> {
       if (!isCSSFile(id)) {
         return null;
       }
 
-      const ast = parseCSS(code);
+      // Preprocess SCSS/Less to plain CSS before parsing
+      let cssSource = code;
+      const preprocessorType = detectPreprocessor(id);
+      if (preprocessorType === "scss") {
+        const result = compileSass(code, id);
+        cssSource = result.css;
+      } else if (preprocessorType === "less") {
+        const result = await compileLess(code, id);
+        cssSource = result.css;
+      }
+
+      const ast = parseCSS(cssSource);
 
       // CSS Modules: .module.css files
       if (enableModules && isCSSModuleFile(id)) {

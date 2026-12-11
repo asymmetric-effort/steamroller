@@ -62,6 +62,7 @@ import { checkLoadBudget } from "./build/load-budget.js";
 import { maybeCreateTypescriptPlugin } from "./plugins/typescript-plugin.js";
 import { maybeCreateCSSPlugin } from "./plugins/css-plugin.js";
 import { createBuiltinLoaders } from "./loaders/index.js";
+import { applyDefines } from "./config/env-define.js";
 
 /**
  * Collect all references from a scope tree using iterative traversal.
@@ -148,6 +149,16 @@ export const rollup = async (
   const inputWarnings = validateInputOptions(rawOptions);
   const normalized = normalizeInputOptions(rawOptions);
 
+  // Step 1a: Apply build-time defines (import.meta.env, process.env, custom)
+  applyDefines({
+    mode: (rawOptions as Record<string, unknown>).mode as
+      "production" | "development" | undefined,
+    define: (rawOptions as Record<string, unknown>).define as
+      Record<string, string | number | boolean> | undefined,
+    envPrefix: (rawOptions as Record<string, unknown>).envPrefix as
+      string | undefined,
+  });
+
   // Step 1b: Auto-register TypeScript plugin if needed
   const inputFiles = Array.isArray(normalized.input)
     ? [...normalized.input]
@@ -172,6 +183,8 @@ export const rollup = async (
     "steamroller:asset",
     "steamroller:text",
     "steamroller:wasm",
+    "steamroller:yaml",
+    "steamroller:csv",
   ];
   const hasUserOverride = (name: string): boolean =>
     pluginsWithCss.some(
