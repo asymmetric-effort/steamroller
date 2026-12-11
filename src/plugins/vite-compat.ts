@@ -98,7 +98,7 @@ export interface ViteHmrContext {
  * Check if a plugin is a Vite plugin (has Vite-specific fields).
  */
 export const isVitePlugin = (plugin: Plugin): plugin is VitePlugin => {
-  const p = plugin as Record<string, unknown>;
+  const p = plugin as unknown as Record<string, unknown>;
   return (
     p.enforce !== undefined ||
     p.apply !== undefined ||
