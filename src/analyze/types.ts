@@ -63,18 +63,34 @@ export interface TreeShakeStats {
   readonly removedExports: number;
 }
 
+/** Analysis of a single asset (CSS, image, font, etc.). */
+export interface AssetAnalysis {
+  /** The asset file name. */
+  readonly fileName: string;
+  /** Size in bytes. */
+  readonly size: number;
+  /** Asset type (e.g., "css", "image", "font"). */
+  readonly type: string;
+}
+
 /** Complete result of a bundle analysis. */
 export interface AnalysisResult {
   /** Per-chunk analysis. */
   readonly chunks: ReadonlyArray<ChunkAnalysis>;
+  /** Asset analysis (CSS, images, fonts, etc.). */
+  readonly assets: ReadonlyArray<AssetAnalysis>;
   /** Modules duplicated across multiple chunks. */
   readonly duplicates: ReadonlyArray<DuplicateModule>;
   /** Largest modules ranked by rendered size. */
   readonly largestModules: ReadonlyArray<ModuleAnalysis>;
   /** Tree-shaking effectiveness statistics. */
   readonly treeShakeStats: TreeShakeStats;
+  /** Build warnings keyed by module path. */
+  readonly warnings: Readonly<Record<string, ReadonlyArray<string>>>;
   /** Total output size in bytes (all chunks). */
   readonly totalSize: number;
   /** Total number of unique modules. */
   readonly totalModules: number;
+  /** Total number of assets. */
+  readonly totalAssets: number;
 }
