@@ -90,6 +90,7 @@ const KNOWN_OUTPUT_OPTIONS: ReadonlyArray<string> = [
   "base",
   "assetsDir",
   "chunkSizeWarningLimit",
+  "hashLength",
 ];
 
 /** Deprecated input option mappings: key -> migration message. */

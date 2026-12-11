@@ -740,6 +740,19 @@ const generateSplitOutput = async (
     outputChunks.push(chunk);
   }
 
+  // Check chunk sizes against chunkSizeWarningLimit
+  const chunkSizeLimit =
+    ((options as Record<string, unknown>).chunkSizeWarningLimit as
+      number | undefined) ?? 500;
+  for (const oc of outputChunks) {
+    const sizeKB = oc.code.length / 1024;
+    if (sizeKB > chunkSizeLimit) {
+      process.stderr.write(
+        `(!) "${oc.fileName}" is ${sizeKB.toFixed(1)} kB, which exceeds the ${chunkSizeLimit} kB chunkSizeWarningLimit.\n`,
+      );
+    }
+  }
+
   // Fire generateBundle hook
   if (hookExecutor !== undefined && normalizedOutput !== undefined) {
     const bundle: OutputBundle = {};
@@ -1136,6 +1149,19 @@ const generatePreserveModulesOutput = async (
     };
 
     outputChunks.push(chunk);
+  }
+
+  // Check chunk sizes against chunkSizeWarningLimit
+  const chunkSizeLimit =
+    ((options as Record<string, unknown>).chunkSizeWarningLimit as
+      number | undefined) ?? 500;
+  for (const oc of outputChunks) {
+    const sizeKB = oc.code.length / 1024;
+    if (sizeKB > chunkSizeLimit) {
+      process.stderr.write(
+        `(!) "${oc.fileName}" is ${sizeKB.toFixed(1)} kB, which exceeds the ${chunkSizeLimit} kB chunkSizeWarningLimit.\n`,
+      );
+    }
   }
 
   // Fire generateBundle hook
