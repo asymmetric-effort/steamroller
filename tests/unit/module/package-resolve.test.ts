@@ -551,7 +551,10 @@ describe("resolvePackage coverage — edge cases", () => {
     );
     writeFileSync(join(distDir, "utils.js"), "export const x = 1;");
 
-    const result = resolvePackage("cond-sub-pkg/utils", join(tempDir, "index.ts"));
+    const result = resolvePackage(
+      "cond-sub-pkg/utils",
+      join(tempDir, "index.ts"),
+    );
     expect(result).not.toBeNull();
     expect(result).toContain("dist/utils.js");
   });
@@ -584,7 +587,9 @@ describe("resolvePackage coverage — edge cases", () => {
       join(pkgDir, "package.json"),
       JSON.stringify({
         name: "dot-cond-pkg",
-        exports: { ".": { import: "./dist/index.js", default: "./dist/index.cjs" } },
+        exports: {
+          ".": { import: "./dist/index.js", default: "./dist/index.cjs" },
+        },
       }),
     );
     writeFileSync(join(distDir, "index.js"), "export default 1;");
@@ -619,7 +624,10 @@ describe("resolvePackage coverage — edge cases", () => {
     );
     writeFileSync(join(pkgDir, "utils.ts"), "export const util = 1;");
 
-    const result = resolvePackage("no-exports-pkg/utils", join(tempDir, "index.ts"));
+    const result = resolvePackage(
+      "no-exports-pkg/utils",
+      join(tempDir, "index.ts"),
+    );
     expect(result).not.toBeNull();
     expect(result).toContain("utils.ts");
   });
@@ -653,7 +661,10 @@ describe("resolveTsconfigPaths coverage — additional branches", () => {
   it("resolves wildcard path alias to existing file", () => {
     // Line 316: paths wildcard match
     mkdirSync(join(tempDir, "src", "components"), { recursive: true });
-    writeFileSync(join(tempDir, "src", "components", "Button.ts"), "export class Button {}");
+    writeFileSync(
+      join(tempDir, "src", "components", "Button.ts"),
+      "export class Button {}",
+    );
     writeFileSync(
       join(tempDir, "tsconfig.json"),
       JSON.stringify({

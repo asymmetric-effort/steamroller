@@ -743,10 +743,9 @@ describe("Expression Parser", () => {
     it("should parse super.method(arg) triggering parseExpr callback", () => {
       // Line 423: parseMemberCallExpression is called after parseSuperExpression
       // The parseExpr callback (line 424) is invoked when parsing call arguments
-      const program = parse(
-        "class A extends B { foo() { super.bar(42); } }",
-        { sourceType: "module" },
-      );
+      const program = parse("class A extends B { foo() { super.bar(42); } }", {
+        sourceType: "module",
+      });
       const cls = program.body[0] as AST.ClassDeclaration;
       const method = cls.body.body[0] as AST.MethodDefinition;
       const body = (method.value as AST.FunctionExpression).body;

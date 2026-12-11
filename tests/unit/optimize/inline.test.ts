@@ -4,7 +4,8 @@ import { parse } from "../../../src/parser/parser.js";
 import { emitMinified } from "../../../src/minify/emit.js";
 import type { Program } from "../../../src/ast/types.js";
 
-const parseProgram = (code: string): Program => parse(code, { sourceType: "module" });
+const parseProgram = (code: string): Program =>
+  parse(code, { sourceType: "module" });
 
 describe("inlineFunctions", () => {
   it("inlines a small single-expression function", () => {
@@ -27,7 +28,8 @@ describe("inlineFunctions", () => {
   });
 
   it("does not inline recursive functions", () => {
-    const code = "function fib(n) { if (n <= 1) return n; return fib(n-1) + fib(n-2); }\nfib(10);";
+    const code =
+      "function fib(n) { if (n <= 1) return n; return fib(n-1) + fib(n-2); }\nfib(10);";
     const ast = parseProgram(code);
     const inlined = inlineFunctions(ast);
 
@@ -36,7 +38,8 @@ describe("inlineFunctions", () => {
   });
 
   it("does not inline non-single-expression functions", () => {
-    const code = "function complex() { const x = 1; const y = 2; return x + y; }\ncomplex();";
+    const code =
+      "function complex() { const x = 1; const y = 2; return x + y; }\ncomplex();";
     const ast = parseProgram(code);
     const inlined = inlineFunctions(ast);
 
@@ -66,7 +69,8 @@ describe("inlineFunctions", () => {
   });
 
   it("does not inline method calls (preserves this binding)", () => {
-    const code = "function helper() { return 42; }\nconst obj = { fn: helper };\nobj.fn();";
+    const code =
+      "function helper() { return 42; }\nconst obj = { fn: helper };\nobj.fn();";
     const ast = parseProgram(code);
     const inlined = inlineFunctions(ast);
 
@@ -113,7 +117,8 @@ describe("inlineFunctions", () => {
 
   it("inlines function with binary expression argument (side-effect-free)", () => {
     // isSideEffectFree should return true for BinaryExpression
-    const code = "function double(x) { return x * 2; }\nconst r = double(1 + 1);";
+    const code =
+      "function double(x) { return x * 2; }\nconst r = double(1 + 1);";
     const ast = parseProgram(code);
     const inlined = inlineFunctions(ast);
     const output = emitMinified(inlined);
@@ -133,7 +138,8 @@ describe("inlineFunctions", () => {
 
   it("substitutes parameters into array literal in function body", () => {
     // substituteIdentifiers handles array paths
-    const code = "function wrap(a, b) { return [a, b]; }\nconst r = wrap(1, 2);";
+    const code =
+      "function wrap(a, b) { return [a, b]; }\nconst r = wrap(1, 2);";
     const ast = parseProgram(code);
     const inlined = inlineFunctions(ast);
     // wrap has 2 statements (body is [return [a,b]]) — single-expression return

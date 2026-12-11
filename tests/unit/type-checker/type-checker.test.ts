@@ -264,10 +264,7 @@ describe("getTypeErrors / getTypeWarnings", () => {
 
 describe("cross-module type resolution", () => {
   it("detects import of unsound export across modules", () => {
-    const modA = makeModule(
-      "export const x: any = 1;",
-      "src/a.ts",
-    );
+    const modA = makeModule("export const x: any = 1;", "src/a.ts");
     const modB: ModuleAST = {
       file: "src/b.ts",
       ast: parse('import { x } from "./a.ts";\nexport const y = x;', {
@@ -284,10 +281,7 @@ describe("cross-module type resolution", () => {
   });
 
   it("does not flag import of sound export", () => {
-    const modA = makeModule(
-      "export const x: number = 1;",
-      "src/a.ts",
-    );
+    const modA = makeModule("export const x: number = 1;", "src/a.ts");
     const modB: ModuleAST = {
       file: "src/b.ts",
       ast: parse('import { x } from "./a.ts";\nexport const y = x;', {
@@ -301,10 +295,7 @@ describe("cross-module type resolution", () => {
   });
 
   it("reports STRICT_UNCHECKED as error in strict mode", () => {
-    const modA = makeModule(
-      "export const x: any = 1;",
-      "src/a.ts",
-    );
+    const modA = makeModule("export const x: any = 1;", "src/a.ts");
     const modB: ModuleAST = {
       file: "src/b.ts",
       ast: parse('import { x } from "./a.ts";\n', {

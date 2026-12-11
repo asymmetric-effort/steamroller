@@ -944,11 +944,23 @@ describe("tree-shaking engine", () => {
       const soundnessMap = new Map([
         [
           "a.ts:1:0",
-          { file: "a.ts", line: 1, column: 0, reason: "STRICT_ANY", direct: true },
+          {
+            file: "a.ts",
+            line: 1,
+            column: 0,
+            reason: "STRICT_ANY",
+            direct: true,
+          },
         ],
         [
           "b.ts:1:4",
-          { file: "b.ts", line: 1, column: 4, reason: "STRICT_ANY", direct: true },
+          {
+            file: "b.ts",
+            line: 1,
+            column: 4,
+            reason: "STRICT_ANY",
+            direct: true,
+          },
         ],
       ]);
 

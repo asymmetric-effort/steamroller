@@ -27,7 +27,9 @@ describe("foldClasses", () => {
 
       // A and B should be removed, C should be merged
       // Result: merged class C + new C()
-      const classDecls = folded.body.filter((s) => s.type === "ClassDeclaration");
+      const classDecls = folded.body.filter(
+        (s) => s.type === "ClassDeclaration",
+      );
       expect(classDecls.length).toBe(1);
 
       // Merged class should have all methods
@@ -50,7 +52,9 @@ describe("foldClasses", () => {
       const ast = parseProgram(code);
       const folded = foldClasses(ast);
 
-      const classDecls = folded.body.filter((s) => s.type === "ClassDeclaration");
+      const classDecls = folded.body.filter(
+        (s) => s.type === "ClassDeclaration",
+      );
       expect(classDecls.length).toBe(1);
 
       const merged = classDecls[0] as any;
@@ -73,7 +77,9 @@ describe("foldClasses", () => {
       const ast = parseProgram(code);
       const folded = foldClasses(ast);
 
-      const classDecls = folded.body.filter((s) => s.type === "ClassDeclaration");
+      const classDecls = folded.body.filter(
+        (s) => s.type === "ClassDeclaration",
+      );
       expect(classDecls.length).toBe(1);
 
       const merged = classDecls[0] as any;
@@ -142,7 +148,9 @@ describe("foldClasses", () => {
       const folded = foldClasses(ast);
 
       // Should merge without issues
-      const classDecls = folded.body.filter((s) => s.type === "ClassDeclaration");
+      const classDecls = folded.body.filter(
+        (s) => s.type === "ClassDeclaration",
+      );
       expect(classDecls.length).toBe(1);
     });
   });
@@ -160,7 +168,9 @@ describe("foldClasses", () => {
       const folded = foldClasses(ast);
 
       // Both classes should still exist
-      const classDecls = folded.body.filter((s) => s.type === "ClassDeclaration");
+      const classDecls = folded.body.filter(
+        (s) => s.type === "ClassDeclaration",
+      );
       expect(classDecls.length).toBe(2);
     });
 
@@ -175,7 +185,9 @@ describe("foldClasses", () => {
       const ast = parseProgram(code);
       const folded = foldClasses(ast);
 
-      const classDecls = folded.body.filter((s) => s.type === "ClassDeclaration");
+      const classDecls = folded.body.filter(
+        (s) => s.type === "ClassDeclaration",
+      );
       expect(classDecls.length).toBe(2);
     });
 
@@ -208,7 +220,9 @@ describe("foldClasses", () => {
       const folded = foldClasses(ast);
 
       // Fork — Parent has two children, cannot merge
-      const classDecls = folded.body.filter((s) => s.type === "ClassDeclaration");
+      const classDecls = folded.body.filter(
+        (s) => s.type === "ClassDeclaration",
+      );
       expect(classDecls.length).toBe(3);
     });
 
@@ -233,7 +247,9 @@ describe("foldClasses", () => {
       const folded = foldClasses(ast);
 
       // Utils is constructed — should not be converted
-      const classDecls = folded.body.filter((s) => s.type === "ClassDeclaration");
+      const classDecls = folded.body.filter(
+        (s) => s.type === "ClassDeclaration",
+      );
       expect(classDecls.length).toBe(1);
     });
   });

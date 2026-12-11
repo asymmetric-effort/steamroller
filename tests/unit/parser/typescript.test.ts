@@ -2706,7 +2706,9 @@ describe("TypeScript type annotation preservation", () => {
     });
 
     it("preserves parameter type annotations", () => {
-      const ast = parseTS("function add(a: number, b: number): number { return a + b; }");
+      const ast = parseTS(
+        "function add(a: number, b: number): number { return a + b; }",
+      );
       const fn = ast.body[0] as AST.FunctionDeclaration;
       expect(fn.returnType).toBeDefined();
       const paramA = fn.params[0] as AST.Identifier;
@@ -2729,7 +2731,9 @@ describe("TypeScript type annotation preservation", () => {
     });
 
     it("preserves async function return type", () => {
-      const ast = parseTS("async function fetch(): Promise<string> { return ''; }");
+      const ast = parseTS(
+        "async function fetch(): Promise<string> { return ''; }",
+      );
       const fn = ast.body[0] as AST.FunctionDeclaration;
       expect(fn.async).toBe(true);
       expect(fn.returnType).toBeDefined();
@@ -2756,7 +2760,9 @@ describe("TypeScript type annotation preservation", () => {
 
   describe("arrow functions", () => {
     it("preserves return type on arrow function with block body", () => {
-      const ast = parseTS("const fn = (x: number): string => { return String(x); };");
+      const ast = parseTS(
+        "const fn = (x: number): string => { return String(x); };",
+      );
       const decl = ast.body[0] as AST.VariableDeclaration;
       const init = decl.declarations[0].init as AST.ArrowFunctionExpression;
       expect(init.returnType).toBeDefined();
@@ -2918,9 +2924,7 @@ describe("TypeScript type annotation preservation", () => {
     });
 
     it("parses class with computed property key and type annotation", () => {
-      const ast = parseTS(
-        'class Foo { ["method"](): void {} }',
-      );
+      const ast = parseTS('class Foo { ["method"](): void {} }');
       expect(ast.body[0].type).toBe("ClassDeclaration");
     });
   });

@@ -1,13 +1,19 @@
 import { describe, it, expect } from "bun:test";
-import { devirtualize, collectDevirtualizeDiagnostics, createDevirtualizePass } from "../../../src/optimize/devirtualize.js";
+import {
+  devirtualize,
+  collectDevirtualizeDiagnostics,
+  createDevirtualizePass,
+} from "../../../src/optimize/devirtualize.js";
 import { parse } from "../../../src/parser/parser.js";
 import type { Program } from "../../../src/ast/types.js";
 
-const parseProgram = (code: string): Program => parse(code, { sourceType: "module" });
+const parseProgram = (code: string): Program =>
+  parse(code, { sourceType: "module" });
 
 describe("devirtualize", () => {
   it("removes methods with zero call sites", () => {
-    const code = "class Foo { used() { return 1; } unused() { return 2; } }\nconst f = new Foo(); f.used();";
+    const code =
+      "class Foo { used() { return 1; } unused() { return 2; } }\nconst f = new Foo(); f.used();";
     const ast = parseProgram(code);
     const result = devirtualize(ast);
 
@@ -18,7 +24,8 @@ describe("devirtualize", () => {
   });
 
   it("retains constructor even with zero explicit calls", () => {
-    const code = "class Foo { constructor() {} method() {} }\nconst f = new Foo();";
+    const code =
+      "class Foo { constructor() {} method() {} }\nconst f = new Foo();";
     const ast = parseProgram(code);
     const result = devirtualize(ast);
 
@@ -28,7 +35,8 @@ describe("devirtualize", () => {
   });
 
   it("retains methods that are called", () => {
-    const code = "class Foo { bar() { return 1; } }\nconst f = new Foo(); f.bar();";
+    const code =
+      "class Foo { bar() { return 1; } }\nconst f = new Foo(); f.bar();";
     const ast = parseProgram(code);
     const result = devirtualize(ast);
 
@@ -42,7 +50,8 @@ describe("devirtualize", () => {
   });
 
   it("retains all methods when all are called", () => {
-    const code = "class Foo { a() {} b() {} }\nconst f = new Foo(); f.a(); f.b();";
+    const code =
+      "class Foo { a() {} b() {} }\nconst f = new Foo(); f.a(); f.b();";
     const ast = parseProgram(code);
     const result = devirtualize(ast);
     const cls = result.body.find((s) => s.type === "ClassDeclaration") as any;
@@ -52,7 +61,8 @@ describe("devirtualize", () => {
   });
 
   it("identifies single-implementation methods", () => {
-    const code = "class Foo { bar() { return 1; } }\nconst f = new Foo(); f.bar();";
+    const code =
+      "class Foo { bar() { return 1; } }\nconst f = new Foo(); f.bar();";
     const ast = parseProgram(code);
     const diags = collectDevirtualizeDiagnostics(ast);
     const singleImpl = diags.filter((d) => d.action === "single-impl");
@@ -61,7 +71,8 @@ describe("devirtualize", () => {
   });
 
   it("reports diagnostic for removed dead methods", () => {
-    const code = "class Foo { used() {} unused() {} }\nconst f = new Foo(); f.used();";
+    const code =
+      "class Foo { used() {} unused() {} }\nconst f = new Foo(); f.used();";
     const ast = parseProgram(code);
     const diags = collectDevirtualizeDiagnostics(ast);
     const removed = diags.filter((d) => d.action === "removed");
@@ -77,7 +88,9 @@ describe("devirtualize", () => {
     ].join("\n");
     const ast = parseProgram(code);
     const diags = collectDevirtualizeDiagnostics(ast);
-    const singleImpl = diags.filter((d) => d.action === "single-impl" && d.methodName === "greet");
+    const singleImpl = diags.filter(
+      (d) => d.action === "single-impl" && d.methodName === "greet",
+    );
     expect(singleImpl.length).toBe(0); // greet has 2 implementations
   });
 

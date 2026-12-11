@@ -1,9 +1,14 @@
 import { describe, it, expect } from "bun:test";
-import { aggressiveShake, collectRetainedWarnings, createAggressiveShakePass } from "../../../src/optimize/aggressive-shake.js";
+import {
+  aggressiveShake,
+  collectRetainedWarnings,
+  createAggressiveShakePass,
+} from "../../../src/optimize/aggressive-shake.js";
 import { parse } from "../../../src/parser/parser.js";
 import type { Program } from "../../../src/ast/types.js";
 
-const parseProgram = (code: string): Program => parse(code, { sourceType: "module" });
+const parseProgram = (code: string): Program =>
+  parse(code, { sourceType: "module" });
 
 describe("aggressiveShake", () => {
   it("removes unused function", () => {
@@ -13,7 +18,9 @@ describe("aggressiveShake", () => {
   });
 
   it("retains used function", () => {
-    const ast = parseProgram("function used() { return 1; }\nconst x = used();");
+    const ast = parseProgram(
+      "function used() { return 1; }\nconst x = used();",
+    );
     const shaken = aggressiveShake(ast);
     expect(shaken.body.length).toBe(2);
   });
@@ -31,7 +38,9 @@ describe("aggressiveShake", () => {
   });
 
   it("retains class with constructor side effects", () => {
-    const ast = parseProgram("class HasEffect { constructor() { console.log('hi'); } }\nconst x = 1;\nx;");
+    const ast = parseProgram(
+      "class HasEffect { constructor() { console.log('hi'); } }\nconst x = 1;\nx;",
+    );
     const shaken = aggressiveShake(ast);
     expect(shaken.body.length).toBe(3); // class (side effects) + x decl + x expr
   });
@@ -111,7 +120,9 @@ describe("aggressiveShake", () => {
   // Gap 4: direct coverage of hasConstructorSideEffects paths
   it("hasConstructorSideEffects: class with no constructor is side-effect-free", () => {
     // A class with only regular methods but no constructor => isSideEffectFree = true => removable
-    const ast = parseProgram("class Foo { greet() { return 1; } }\nconst x = 1;\nx;");
+    const ast = parseProgram(
+      "class Foo { greet() { return 1; } }\nconst x = 1;\nx;",
+    );
     const shaken = aggressiveShake(ast);
     // Foo is unused and side-effect-free (no constructor) => should be removed
     expect(shaken.body.length).toBe(2);
@@ -119,14 +130,18 @@ describe("aggressiveShake", () => {
 
   it("hasConstructorSideEffects: class with constructor is not side-effect-free", () => {
     // A class with a constructor => isSideEffectFree = false => retained
-    const ast = parseProgram("class Bar { constructor() {} }\nconst x = 1;\nx;");
+    const ast = parseProgram(
+      "class Bar { constructor() {} }\nconst x = 1;\nx;",
+    );
     const shaken = aggressiveShake(ast);
     // Bar has constructor => side effects => retained
     expect(shaken.body.length).toBe(3);
   });
 
   it("hasConstructorSideEffects: class with static method only is side-effect-free", () => {
-    const ast = parseProgram("class Baz { static run() { return 2; } }\nconst y = 1;\ny;");
+    const ast = parseProgram(
+      "class Baz { static run() { return 2; } }\nconst y = 1;\ny;",
+    );
     const shaken = aggressiveShake(ast);
     // Baz has no constructor => removable
     expect(shaken.body.length).toBe(2);
@@ -176,7 +191,9 @@ describe("aggressiveShake", () => {
   });
 
   it("hasExpressionSideEffects: function expression is side-effect-free", () => {
-    const ast = parseProgram("const a = function() { return 1; };\nconst b = 1;\nb;");
+    const ast = parseProgram(
+      "const a = function() { return 1; };\nconst b = 1;\nb;",
+    );
     const shaken = aggressiveShake(ast);
     // a is unused with function expression init => removable
     expect(shaken.body.length).toBe(2);
@@ -200,7 +217,7 @@ describe("aggressiveShake", () => {
   it("collectReferences: skips consequent of if(false)", () => {
     // onlyInDeadBranch is referenced inside if(false), so should NOT prevent removal
     const ast = parseProgram(
-      "function onlyInDeadBranch() { return 1; }\nif (false) { onlyInDeadBranch(); }\nconst x = 1;\nx;"
+      "function onlyInDeadBranch() { return 1; }\nif (false) { onlyInDeadBranch(); }\nconst x = 1;\nx;",
     );
     const shaken = aggressiveShake(ast);
     // onlyInDeadBranch should be removed (reference is in dead branch)
@@ -211,7 +228,7 @@ describe("aggressiveShake", () => {
   it("collectReferences: skips alternate of if(true)", () => {
     // onlyInDeadAlt is referenced inside the else of if(true) => dead branch
     const ast = parseProgram(
-      "function onlyInDeadAlt() { return 2; }\nif (true) { 1; } else { onlyInDeadAlt(); }\nconst x = 1;\nx;"
+      "function onlyInDeadAlt() { return 2; }\nif (true) { 1; } else { onlyInDeadAlt(); }\nconst x = 1;\nx;",
     );
     const shaken = aggressiveShake(ast);
     // onlyInDeadAlt should be removed
@@ -221,7 +238,7 @@ describe("aggressiveShake", () => {
 
   it("collectReferences: retains function used in live if(true) branch", () => {
     const ast = parseProgram(
-      "function liveFunc() { return 3; }\nif (true) { liveFunc(); } else { 1; }\nconst x = 1;\nx;"
+      "function liveFunc() { return 3; }\nif (true) { liveFunc(); } else { 1; }\nconst x = 1;\nx;",
     );
     const shaken = aggressiveShake(ast);
     // liveFunc is in live branch => retained
@@ -232,7 +249,7 @@ describe("aggressiveShake", () => {
   it("collectReferences: retains function used in normal (non-constant) if branch", () => {
     // Normal if with non-constant condition: both branches are live
     const ast = parseProgram(
-      "function branchFunc() { return 4; }\nconst cond = Math.random() > 0.5;\nif (cond) { branchFunc(); } else { 1; }\nconst x = 1;\nx;"
+      "function branchFunc() { return 4; }\nconst cond = Math.random() > 0.5;\nif (cond) { branchFunc(); } else { 1; }\nconst x = 1;\nx;",
     );
     const shaken = aggressiveShake(ast);
     // branchFunc is used in a live branch => retained
@@ -263,13 +280,15 @@ describe("aggressiveShake", () => {
     const xDecl = {
       type: "VariableDeclaration",
       kind: "const",
-      declarations: [{
-        type: "VariableDeclarator",
-        id: { type: "Identifier", name: "x", start: 60, end: 61 },
-        init: { type: "Literal", value: 1, raw: "1", start: 64, end: 65 },
-        start: 60,
-        end: 65,
-      }],
+      declarations: [
+        {
+          type: "VariableDeclarator",
+          id: { type: "Identifier", name: "x", start: 60, end: 61 },
+          init: { type: "Literal", value: 1, raw: "1", start: 64, end: 65 },
+          start: 60,
+          end: 65,
+        },
+      ],
       start: 56,
       end: 66,
     };
@@ -288,8 +307,8 @@ describe("aggressiveShake", () => {
     };
     const shaken = aggressiveShake(program);
     // pureExport has #__PURE__ and is not referenced internally => should be removed
-    const hasExport = shaken.body.some((s: any) =>
-      s.type === "ExportNamedDeclaration"
+    const hasExport = shaken.body.some(
+      (s: any) => s.type === "ExportNamedDeclaration",
     );
     expect(hasExport).toBe(false);
   });

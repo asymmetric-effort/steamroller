@@ -137,13 +137,15 @@ const findAnyAnnotationsAST = (
   walkAST(ast, (node: ASTNode) => {
     if (node.type === "TSKeywordType" && node.keyword === "any") {
       const loc = offsetToLoc(code, node.start, file);
-      diagnostics.push(makeDiagnostic(
-        "STRICT_ANY",
-        "Explicit `any` type annotation makes the value's type unreliable for optimization.",
-        loc,
-        getConditionSeverity("STRICT_ANY", strict),
-        code,
-      ));
+      diagnostics.push(
+        makeDiagnostic(
+          "STRICT_ANY",
+          "Explicit `any` type annotation makes the value's type unreliable for optimization.",
+          loc,
+          getConditionSeverity("STRICT_ANY", strict),
+          code,
+        ),
+      );
     }
   });
 
@@ -169,13 +171,15 @@ const findTsIgnoreComments = (
 
   while ((match = pattern.exec(code)) !== null) {
     const loc = offsetToLoc(code, match.index, file);
-    diagnostics.push(makeDiagnostic(
-      "STRICT_TS_IGNORE",
-      `${match[0]} suppresses a diagnostic that may indicate a real problem.`,
-      loc,
-      getConditionSeverity("STRICT_TS_IGNORE", strict),
-      code,
-    ));
+    diagnostics.push(
+      makeDiagnostic(
+        "STRICT_TS_IGNORE",
+        `${match[0]} suppresses a diagnostic that may indicate a real problem.`,
+        loc,
+        getConditionSeverity("STRICT_TS_IGNORE", strict),
+        code,
+      ),
+    );
   }
 
   return diagnostics;
@@ -198,13 +202,15 @@ const findAsAnyCasts = (
   while ((match = pattern.exec(code)) !== null) {
     if (isInsideStringOrComment(code, match.index)) continue;
     const loc = offsetToLoc(code, match.index, file);
-    diagnostics.push(makeDiagnostic(
-      "STRICT_ANY",
-      "Explicit `any` type annotation makes the value's type unreliable for optimization.",
-      loc,
-      getConditionSeverity("STRICT_ANY", strict),
-      code,
-    ));
+    diagnostics.push(
+      makeDiagnostic(
+        "STRICT_ANY",
+        "Explicit `any` type annotation makes the value's type unreliable for optimization.",
+        loc,
+        getConditionSeverity("STRICT_ANY", strict),
+        code,
+      ),
+    );
   }
 
   return diagnostics;
@@ -228,13 +234,15 @@ const findTypeAssertions = (
   while ((match = pattern.exec(code)) !== null) {
     if (isInsideStringOrComment(code, match.index)) continue;
     const loc = offsetToLoc(code, match.index, file);
-    diagnostics.push(makeDiagnostic(
-      "STRICT_CAST",
-      "Type assertion (`as T`) bypasses the type system and may be unsound.",
-      loc,
-      getConditionSeverity("STRICT_CAST", strict),
-      code,
-    ));
+    diagnostics.push(
+      makeDiagnostic(
+        "STRICT_CAST",
+        "Type assertion (`as T`) bypasses the type system and may be unsound.",
+        loc,
+        getConditionSeverity("STRICT_CAST", strict),
+        code,
+      ),
+    );
   }
 
   return diagnostics;
@@ -258,13 +266,15 @@ const findNonNullAssertions = (
   while ((match = pattern.exec(code)) !== null) {
     if (isInsideStringOrComment(code, match.index)) continue;
     const loc = offsetToLoc(code, match.index + 1, file); // +1 to point at the !
-    diagnostics.push(makeDiagnostic(
-      "STRICT_NON_NULL_ASSERTION",
-      "Non-null assertion (`!`) bypasses null/undefined checks without proof.",
-      loc,
-      getConditionSeverity("STRICT_NON_NULL_ASSERTION", strict),
-      code,
-    ));
+    diagnostics.push(
+      makeDiagnostic(
+        "STRICT_NON_NULL_ASSERTION",
+        "Non-null assertion (`!`) bypasses null/undefined checks without proof.",
+        loc,
+        getConditionSeverity("STRICT_NON_NULL_ASSERTION", strict),
+        code,
+      ),
+    );
   }
 
   return diagnostics;
@@ -510,13 +520,15 @@ const checkCrossModuleTypes = (
         if (imported && unsoundNames.has(imported)) {
           const local = spec.local as ASTNode | null;
           const loc = offsetToLoc(mod.code, spec.start, mod.file);
-          diagnostics.push(makeDiagnostic(
-            "STRICT_UNCHECKED",
-            `Import '${imported}' from '${source}' has an unsound type in the source module.`,
-            loc,
-            getConditionSeverity("STRICT_UNCHECKED", strict),
-            mod.code,
-          ));
+          diagnostics.push(
+            makeDiagnostic(
+              "STRICT_UNCHECKED",
+              `Import '${imported}' from '${source}' has an unsound type in the source module.`,
+              loc,
+              getConditionSeverity("STRICT_UNCHECKED", strict),
+              mod.code,
+            ),
+          );
         }
       }
     });
@@ -545,7 +557,9 @@ export const typeCheck = (
       diagnostics.push(...findAsAnyCasts(mod.code, mod.file, strict));
     } else {
       // Fallback: source-text analysis for `any` when AST lacks type nodes
-      diagnostics.push(...findAnyAnnotationsSourceText(mod.code, mod.file, strict));
+      diagnostics.push(
+        ...findAnyAnnotationsSourceText(mod.code, mod.file, strict),
+      );
     }
 
     // Source-text: type assertions (parser doesn't produce TSAsExpression)
@@ -580,13 +594,15 @@ const findAnyAnnotationsSourceText = (
   while ((match = pattern.exec(code)) !== null) {
     if (isInsideStringOrComment(code, match.index)) continue;
     const loc = offsetToLoc(code, match.index, file);
-    diagnostics.push(makeDiagnostic(
-      "STRICT_ANY",
-      "Explicit `any` type annotation makes the value's type unreliable for optimization.",
-      loc,
-      getConditionSeverity("STRICT_ANY", strict),
-      code,
-    ));
+    diagnostics.push(
+      makeDiagnostic(
+        "STRICT_ANY",
+        "Explicit `any` type annotation makes the value's type unreliable for optimization.",
+        loc,
+        getConditionSeverity("STRICT_ANY", strict),
+        code,
+      ),
+    );
   }
 
   return diagnostics;

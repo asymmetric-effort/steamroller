@@ -15,7 +15,8 @@ const parseProgram = (code: string): Program =>
 describe("convertRecursion", () => {
   describe("tail-recursive → while loop", () => {
     it("converts tail-recursive factorial to while loop", () => {
-      const code = "function factorial(n, acc) { if (n <= 1) return acc; return factorial(n - 1, acc * n); }";
+      const code =
+        "function factorial(n, acc) { if (n <= 1) return acc; return factorial(n - 1, acc * n); }";
       const ast = parseProgram(code);
       const converted = convertRecursion(ast);
       const output = emitMinified(converted);
@@ -29,7 +30,8 @@ describe("convertRecursion", () => {
     });
 
     it("produces a function with no recursive calls", () => {
-      const code = "function sum(n, acc) { if (n === 0) return acc; return sum(n - 1, acc + n); }";
+      const code =
+        "function sum(n, acc) { if (n === 0) return acc; return sum(n - 1, acc + n); }";
       const ast = parseProgram(code);
       const converted = convertRecursion(ast);
 
@@ -44,7 +46,8 @@ describe("convertRecursion", () => {
 
   describe("non-tail-recursive → trampoline", () => {
     it("wraps non-tail-recursive function with trampoline", () => {
-      const code = "function fib(n) { if (n <= 1) return n; return fib(n - 1) + fib(n - 2); }";
+      const code =
+        "function fib(n) { if (n <= 1) return n; return fib(n - 1) + fib(n - 2); }";
       const ast = parseProgram(code);
       const converted = convertRecursion(ast);
 
@@ -69,7 +72,8 @@ describe("convertRecursion", () => {
     });
 
     it("the original function name becomes a wrapper (no direct recursion)", () => {
-      const code = "function fib(n) { if (n <= 1) return n; return fib(n - 1) + fib(n - 2); }";
+      const code =
+        "function fib(n) { if (n <= 1) return n; return fib(n - 1) + fib(n - 2); }";
       const ast = parseProgram(code);
       const converted = convertRecursion(ast);
       const output = emitMinified(converted);
@@ -119,7 +123,8 @@ describe("convertRecursion", () => {
 
   describe("sad path — skipped conversions", () => {
     it("skips generator functions", () => {
-      const code = "function* gen(n) { if (n <= 0) return; yield n; yield* gen(n - 1); }";
+      const code =
+        "function* gen(n) { if (n <= 0) return; yield n; yield* gen(n - 1); }";
       const ast = parseProgram(code);
       const converted = convertRecursion(ast);
 
@@ -128,14 +133,16 @@ describe("convertRecursion", () => {
     });
 
     it("skips async functions", () => {
-      const code = "async function fetchAll(urls) { if (urls.length === 0) return []; const r = await fetch(urls[0]); return [r, ...await fetchAll(urls.slice(1))]; }";
+      const code =
+        "async function fetchAll(urls) { if (urls.length === 0) return []; const r = await fetch(urls[0]); return [r, ...await fetchAll(urls.slice(1))]; }";
       const ast = parseProgram(code);
       const converted = convertRecursion(ast);
       expect(converted).toBe(ast);
     });
 
     it("skips functions using arguments object", () => {
-      const code = "function rec(n) { if (n <= 0) return arguments.length; return rec(n - 1); }";
+      const code =
+        "function rec(n) { if (n <= 0) return arguments.length; return rec(n - 1); }";
       const ast = parseProgram(code);
       const converted = convertRecursion(ast);
       expect(converted).toBe(ast);
@@ -162,12 +169,15 @@ describe("convertRecursion", () => {
   describe("differential tests — correctness", () => {
     it("tail-recursive factorial produces identical results to original", () => {
       // Original recursive version
-      const originalFn = new Function("n", "acc",
+      const originalFn = new Function(
+        "n",
+        "acc",
         "if (n <= 1) return acc; return arguments.callee(n - 1, acc * n);",
       );
       // We can't run the converted AST directly, but we can verify the
       // while-loop structure is correct by checking the output shape
-      const code = "function factorial(n, acc) { if (n <= 1) return acc; return factorial(n - 1, acc * n); }";
+      const code =
+        "function factorial(n, acc) { if (n <= 1) return acc; return factorial(n - 1, acc * n); }";
       const ast = parseProgram(code);
       const converted = convertRecursion(ast);
       const output = emitMinified(converted);
@@ -185,7 +195,8 @@ describe("convertRecursion", () => {
     });
 
     it("tail-recursive sum produces correct structure", () => {
-      const code = "function sum(n, acc) { if (n === 0) return acc; return sum(n - 1, acc + n); }";
+      const code =
+        "function sum(n, acc) { if (n === 0) return acc; return sum(n - 1, acc + n); }";
       const ast = parseProgram(code);
       const converted = convertRecursion(ast);
       const output = emitMinified(converted);
@@ -200,7 +211,8 @@ describe("convertRecursion", () => {
   describe("minifier integration", () => {
     it("recursion conversion runs in the minifier pipeline", () => {
       const { minify } = require("../../../src/minify/minifier.ts");
-      const code = "function factorial(n, acc) { if (n <= 1) return acc; return factorial(n - 1, acc * n); }\nfactorial(10, 1);";
+      const code =
+        "function factorial(n, acc) { if (n <= 1) return acc; return factorial(n - 1, acc * n); }\nfactorial(10, 1);";
       const result = minify(code, { recursionConvert: true });
       expect(typeof result).toBe("string");
       expect(result.length).toBeGreaterThan(0);

@@ -78,11 +78,20 @@ const fingerprintNode = (
   }
 
   for (const key of Object.keys(n)) {
-    if (key === "start" || key === "end" || key === "loc" || key === "raw" || key === "type" || key === "operator") continue;
+    if (
+      key === "start" ||
+      key === "end" ||
+      key === "loc" ||
+      key === "raw" ||
+      key === "type" ||
+      key === "operator"
+    )
+      continue;
     const value = n[key];
     if (Array.isArray(value)) {
       for (const item of value) {
-        if (item && typeof item === "object") fingerprintNode(item, parts, depth + 1);
+        if (item && typeof item === "object")
+          fingerprintNode(item, parts, depth + 1);
       }
     } else if (value && typeof value === "object") {
       fingerprintNode(value, parts, depth + 1);
@@ -103,8 +112,15 @@ export const reorderStatements = (program: Program): Program => {
   if (body.length <= 1) return program;
 
   // Separate hoisted (reorderable) and anchored (fixed-position) statements
-  const hoisted: Array<{ stmt: Statement | ModuleDeclaration; fingerprint: string; originalIndex: number }> = [];
-  const anchored: Array<{ stmt: Statement | ModuleDeclaration; originalIndex: number }> = [];
+  const hoisted: Array<{
+    stmt: Statement | ModuleDeclaration;
+    fingerprint: string;
+    originalIndex: number;
+  }> = [];
+  const anchored: Array<{
+    stmt: Statement | ModuleDeclaration;
+    originalIndex: number;
+  }> = [];
 
   for (let i = 0; i < body.length; i++) {
     const stmt = body[i];

@@ -584,13 +584,15 @@ describe("foldConstants", () => {
   it("replaces process.env.NODE_ENV with defined value", () => {
     const { setDefineMap } = require("../../../src/minify/constant-fold.ts");
     setDefineMap(new Map([["process.env.NODE_ENV", "production"]]));
-    const result = transform('var x = process.env.NODE_ENV;');
+    const result = transform("var x = process.env.NODE_ENV;");
     expect(result).toContain("production");
     setDefineMap(new Map()); // reset
   });
 
   it("creates an OptimizationPass for the fixed-point loop", () => {
-    const { createConstantFoldPass } = require("../../../src/minify/constant-fold.ts");
+    const {
+      createConstantFoldPass,
+    } = require("../../../src/minify/constant-fold.ts");
     const pass = createConstantFoldPass();
     expect(pass.name).toBe("constant-fold");
     expect(typeof pass.transform).toBe("function");

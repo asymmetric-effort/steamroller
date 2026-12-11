@@ -23,9 +23,10 @@ const removeLastPass: OptimizationPass = {
     return Object.freeze({
       ...program,
       body: Object.freeze(program.body.slice(0, -1)),
-      end: program.body.length > 1
-        ? program.body[program.body.length - 2].end
-        : program.start,
+      end:
+        program.body.length > 1
+          ? program.body[program.body.length - 2].end
+          : program.start,
     });
   },
 };
@@ -121,8 +122,12 @@ describe("runFixedPointLoop", () => {
     it("produces identical output for the same seed", () => {
       const program = parseProgram("const a = 1;\nconst b = 2;\nconst c = 3;");
 
-      const result1 = runFixedPointLoop(program, [removeLastPass], { seeds: 1 });
-      const result2 = runFixedPointLoop(program, [removeLastPass], { seeds: 1 });
+      const result1 = runFixedPointLoop(program, [removeLastPass], {
+        seeds: 1,
+      });
+      const result2 = runFixedPointLoop(program, [removeLastPass], {
+        seeds: 1,
+      });
 
       expect(result1.winningSeed).toBe(result2.winningSeed);
       expect(result1.finalSize).toBe(result2.finalSize);
@@ -133,24 +138,38 @@ describe("runFixedPointLoop", () => {
       let callOrder1: string[] = [];
       let callOrder2: string[] = [];
 
-      const trackingPass = (name: string, order: string[]): OptimizationPass => ({
+      const trackingPass = (
+        name: string,
+        order: string[],
+      ): OptimizationPass => ({
         name,
-        transform: (p) => { order.push(name); return p; },
+        transform: (p) => {
+          order.push(name);
+          return p;
+        },
       });
 
       const program = parseProgram("const x = 1;");
 
-      runFixedPointLoop(program, [
-        trackingPass("A", callOrder1),
-        trackingPass("B", callOrder1),
-        trackingPass("C", callOrder1),
-      ], { seeds: 1, maxIterations: 1 });
+      runFixedPointLoop(
+        program,
+        [
+          trackingPass("A", callOrder1),
+          trackingPass("B", callOrder1),
+          trackingPass("C", callOrder1),
+        ],
+        { seeds: 1, maxIterations: 1 },
+      );
 
-      runFixedPointLoop(program, [
-        trackingPass("A", callOrder2),
-        trackingPass("B", callOrder2),
-        trackingPass("C", callOrder2),
-      ], { seeds: 1, maxIterations: 1 });
+      runFixedPointLoop(
+        program,
+        [
+          trackingPass("A", callOrder2),
+          trackingPass("B", callOrder2),
+          trackingPass("C", callOrder2),
+        ],
+        { seeds: 1, maxIterations: 1 },
+      );
 
       expect(callOrder1).toEqual(callOrder2);
     });
@@ -165,7 +184,9 @@ describe("runFixedPointLoop", () => {
       };
 
       const program = parseProgram("const x = 1;");
-      runFixedPointLoop(program, [noopPass], { sizeEstimator: customEstimator });
+      runFixedPointLoop(program, [noopPass], {
+        sizeEstimator: customEstimator,
+      });
 
       expect(estimatorCalled).toBe(true);
     });

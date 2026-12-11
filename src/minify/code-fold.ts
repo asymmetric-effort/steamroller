@@ -51,7 +51,8 @@ const fingerprint = (node: unknown): string => {
 
   const parts: string[] = [n.type as string];
   for (const key of Object.keys(n)) {
-    if (key === "start" || key === "end" || key === "loc" || key === "raw") continue;
+    if (key === "start" || key === "end" || key === "loc" || key === "raw")
+      continue;
     if (key === "type") continue;
     const value = n[key];
     if (Array.isArray(value)) {
@@ -102,7 +103,14 @@ const collectLiteralsFromNode = (
   }
 
   for (const key of Object.keys(n)) {
-    if (key === "start" || key === "end" || key === "loc" || key === "raw" || key === "type") continue;
+    if (
+      key === "start" ||
+      key === "end" ||
+      key === "loc" ||
+      key === "raw" ||
+      key === "type"
+    )
+      continue;
     const value = n[key];
     if (Array.isArray(value)) {
       for (const item of value) {
@@ -119,7 +127,9 @@ const collectLiteralsFromNode = (
  * Returns an array of indices where values differ.
  */
 const findVaryingPositions = (
-  allLiterals: ReadonlyArray<ReadonlyArray<{ value: unknown; raw: string | undefined }>>,
+  allLiterals: ReadonlyArray<
+    ReadonlyArray<{ value: unknown; raw: string | undefined }>
+  >,
 ): ReadonlyArray<number> => {
   if (allLiterals.length < 2) return [];
   const reference = allLiterals[0];
@@ -128,7 +138,10 @@ const findVaryingPositions = (
   for (let i = 0; i < reference.length; i++) {
     let differs = false;
     for (let j = 1; j < allLiterals.length; j++) {
-      if (i >= allLiterals[j].length || allLiterals[j][i].value !== reference[i].value) {
+      if (
+        i >= allLiterals[j].length ||
+        allLiterals[j][i].value !== reference[i].value
+      ) {
         differs = true;
         break;
       }
@@ -152,7 +165,8 @@ const replaceVaryingLiterals = (
   let literalIndex = 0;
 
   const replaceInNode = (node: unknown): unknown => {
-    if (node === null || node === undefined || typeof node !== "object") return node;
+    if (node === null || node === undefined || typeof node !== "object")
+      return node;
     const n = node as Record<string, unknown>;
     if (typeof n.type !== "string") return node;
 
@@ -173,14 +187,24 @@ const replaceVaryingLiterals = (
     let changed = false;
     const result: Record<string, unknown> = {};
     for (const key of Object.keys(n)) {
-      if (key === "start" || key === "end" || key === "loc" || key === "raw" || key === "type") {
+      if (
+        key === "start" ||
+        key === "end" ||
+        key === "loc" ||
+        key === "raw" ||
+        key === "type"
+      ) {
         result[key] = n[key];
         continue;
       }
       const value = n[key];
       if (Array.isArray(value)) {
         const newArr = value.map((item) => {
-          if (item && typeof item === "object" && typeof (item as Record<string, unknown>).type === "string") {
+          if (
+            item &&
+            typeof item === "object" &&
+            typeof (item as Record<string, unknown>).type === "string"
+          ) {
             const replaced = replaceInNode(item);
             if (replaced !== item) changed = true;
             return replaced;
@@ -188,7 +212,11 @@ const replaceVaryingLiterals = (
           return item;
         });
         result[key] = newArr;
-      } else if (value && typeof value === "object" && typeof (value as Record<string, unknown>).type === "string") {
+      } else if (
+        value &&
+        typeof value === "object" &&
+        typeof (value as Record<string, unknown>).type === "string"
+      ) {
         const replaced = replaceInNode(value);
         if (replaced !== value) changed = true;
         result[key] = replaced;
@@ -207,7 +235,8 @@ const replaceVaryingLiterals = (
 // Size estimation
 // ============================================================
 
-const estimateSize = (node: BaseNode): number => Math.max(0, node.end - node.start);
+const estimateSize = (node: BaseNode): number =>
+  Math.max(0, node.end - node.start);
 
 const estimateBodySize = (body: ReadonlyArray<Statement>): number => {
   let size = 0;
@@ -277,15 +306,24 @@ const walkForBodies = (
   }
 
   for (const key of Object.keys(n)) {
-    if (key === "start" || key === "end" || key === "loc" || key === "raw") continue;
+    if (key === "start" || key === "end" || key === "loc" || key === "raw")
+      continue;
     const value = n[key];
     if (Array.isArray(value)) {
       for (const item of value) {
-        if (item && typeof item === "object" && typeof (item as Record<string, unknown>).type === "string") {
+        if (
+          item &&
+          typeof item === "object" &&
+          typeof (item as Record<string, unknown>).type === "string"
+        ) {
           walkForBodies(item, bodies);
         }
       }
-    } else if (value && typeof value === "object" && typeof (value as Record<string, unknown>).type === "string") {
+    } else if (
+      value &&
+      typeof value === "object" &&
+      typeof (value as Record<string, unknown>).type === "string"
+    ) {
       walkForBodies(value, bodies);
     }
   }
@@ -297,12 +335,15 @@ const walkForBodies = (
 
 let helperCounter = 0;
 
-const resetHelperCounter = (): void => { helperCounter = 0; };
+const resetHelperCounter = (): void => {
+  helperCounter = 0;
+};
 
 const nextHelperName = (): string => `__cf${helperCounter++}`;
 
 const hasUnsafeReferences = (node: unknown): boolean => {
-  if (node === null || node === undefined || typeof node !== "object") return false;
+  if (node === null || node === undefined || typeof node !== "object")
+    return false;
   const n = node as Record<string, unknown>;
   if (typeof n.type !== "string") return false;
 
@@ -320,7 +361,14 @@ const hasUnsafeReferences = (node: unknown): boolean => {
   }
 
   for (const key of Object.keys(n)) {
-    if (key === "start" || key === "end" || key === "loc" || key === "raw" || key === "type") continue;
+    if (
+      key === "start" ||
+      key === "end" ||
+      key === "loc" ||
+      key === "raw" ||
+      key === "type"
+    )
+      continue;
     const value = n[key];
     if (Array.isArray(value)) {
       for (const item of value) {
@@ -360,7 +408,10 @@ export const foldCode = (program: Program): Program => {
     if (info.size < MIN_BODY_SIZE) continue;
     let unsafe = false;
     for (const stmt of info.body) {
-      if (hasUnsafeReferences(stmt)) { unsafe = true; break; }
+      if (hasUnsafeReferences(stmt)) {
+        unsafe = true;
+        break;
+      }
     }
     if (unsafe) continue;
     const existing = groups.get(info.fingerprint);
@@ -439,9 +490,19 @@ export const foldCode = (program: Program): Program => {
 
     const helperFn: FunctionDeclaration = Object.freeze({
       type: "FunctionDeclaration" as const,
-      id: Object.freeze({ type: "Identifier" as const, name: group.helperName, start: 0, end: 0 }),
+      id: Object.freeze({
+        type: "Identifier" as const,
+        name: group.helperName,
+        start: 0,
+        end: 0,
+      }),
       params: Object.freeze(params),
-      body: Object.freeze({ type: "BlockStatement" as const, body: Object.freeze(helperBody), start: 0, end: 0 }),
+      body: Object.freeze({
+        type: "BlockStatement" as const,
+        body: Object.freeze(helperBody),
+        start: 0,
+        end: 0,
+      }),
       generator: false,
       async: false,
       start: 0,
@@ -453,7 +514,10 @@ export const foldCode = (program: Program): Program => {
   // Rewrite the AST
   const rewritten = rewriteAST(program, bodyReplacements, extractable);
 
-  const newBody: Array<Statement | ModuleDeclaration> = [...helpers, ...rewritten.body];
+  const newBody: Array<Statement | ModuleDeclaration> = [
+    ...helpers,
+    ...rewritten.body,
+  ];
   return Object.freeze({
     type: "Program" as const,
     body: Object.freeze(newBody),
@@ -469,7 +533,10 @@ export const foldCode = (program: Program): Program => {
 
 const rewriteAST = (
   program: Program,
-  replacements: ReadonlyMap<ReadonlyArray<Statement>, { helperName: string; group: ExtractionGroup; occIndex: number }>,
+  replacements: ReadonlyMap<
+    ReadonlyArray<Statement>,
+    { helperName: string; group: ExtractionGroup; occIndex: number }
+  >,
   extractable: ReadonlyArray<ExtractionGroup>,
 ): Program => {
   const newBody = program.body.map((stmt) =>
@@ -486,10 +553,14 @@ const rewriteAST = (
 
 const rewriteNode = (
   node: unknown,
-  replacements: ReadonlyMap<ReadonlyArray<Statement>, { helperName: string; group: ExtractionGroup; occIndex: number }>,
+  replacements: ReadonlyMap<
+    ReadonlyArray<Statement>,
+    { helperName: string; group: ExtractionGroup; occIndex: number }
+  >,
   extractable: ReadonlyArray<ExtractionGroup>,
 ): unknown => {
-  if (node === null || node === undefined || typeof node !== "object") return node;
+  if (node === null || node === undefined || typeof node !== "object")
+    return node;
   const n = node as Record<string, unknown>;
   if (typeof n.type !== "string") return node;
 
@@ -510,20 +581,27 @@ const rewriteNode = (
           for (const pos of replacement.group.varyingPositions) {
             if (pos < literals.length) {
               const lit = literals[pos];
-              args.push(Object.freeze({
-                type: "Literal" as const,
-                value: lit.value as string | number | boolean | null,
-                raw: lit.raw ?? String(lit.value),
-                start: 0,
-                end: 0,
-              }) as unknown as Expression);
+              args.push(
+                Object.freeze({
+                  type: "Literal" as const,
+                  value: lit.value as string | number | boolean | null,
+                  raw: lit.raw ?? String(lit.value),
+                  start: 0,
+                  end: 0,
+                }) as unknown as Expression,
+              );
             }
           }
         }
 
         const callExpr: Expression = Object.freeze({
           type: "CallExpression" as const,
-          callee: Object.freeze({ type: "Identifier" as const, name: replacement.helperName, start: 0, end: 0 }),
+          callee: Object.freeze({
+            type: "Identifier" as const,
+            name: replacement.helperName,
+            start: 0,
+            end: 0,
+          }),
           arguments: Object.freeze(args),
           optional: false,
           start: 0,
@@ -556,7 +634,11 @@ const rewriteNode = (
     const value = n[key];
     if (Array.isArray(value)) {
       const newArr = value.map((item) => {
-        if (item && typeof item === "object" && typeof (item as Record<string, unknown>).type === "string") {
+        if (
+          item &&
+          typeof item === "object" &&
+          typeof (item as Record<string, unknown>).type === "string"
+        ) {
           const rewritten = rewriteNode(item, replacements, extractable);
           if (rewritten !== item) changed = true;
           return rewritten;
@@ -564,7 +646,11 @@ const rewriteNode = (
         return item;
       });
       result[key] = changed ? Object.freeze(newArr) : value;
-    } else if (value && typeof value === "object" && typeof (value as Record<string, unknown>).type === "string") {
+    } else if (
+      value &&
+      typeof value === "object" &&
+      typeof (value as Record<string, unknown>).type === "string"
+    ) {
       const rewritten = rewriteNode(value, replacements, extractable);
       if (rewritten !== value) changed = true;
       result[key] = rewritten;

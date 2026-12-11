@@ -672,14 +672,10 @@ export const rollup = async (
     for (const mod of modules) {
       if (!mod.ast) continue;
 
-      const result = runFixedPointLoop(
-        mod.ast as AST.Program,
-        passes,
-        {
-          seeds: finalOptions.optimizationSeeds,
-          maxIterations: 100,
-        },
-      );
+      const result = runFixedPointLoop(mod.ast as AST.Program, passes, {
+        seeds: finalOptions.optimizationSeeds,
+        maxIterations: 100,
+      });
 
       if (result.program !== mod.ast) {
         mod.ast = result.program as typeof mod.ast;

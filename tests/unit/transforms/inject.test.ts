@@ -7,7 +7,11 @@ import { describe, it, expect } from "bun:test";
 import { injectModules } from "../../../src/transforms/inject.js";
 import type { GeneratedModule } from "../../../src/transforms/inject.js";
 import { parse } from "../../../src/parser/parser.js";
-import type { Program, Statement, ModuleDeclaration } from "../../../src/ast/types.js";
+import type {
+  Program,
+  Statement,
+  ModuleDeclaration,
+} from "../../../src/ast/types.js";
 
 /**
  * Helper: parse source into a Program AST.
@@ -198,7 +202,10 @@ describe("injectModules", () => {
 
     it("does not collide with function decl used as injected module", () => {
       const program = parseProgram("const app = 1;");
-      const helper = makeModule("h", "function __unique_helper() { return 1; }");
+      const helper = makeModule(
+        "h",
+        "function __unique_helper() { return 1; }",
+      );
 
       const result = injectModules(program, [helper]);
       expect(result.body.length).toBe(2);
@@ -212,9 +219,7 @@ describe("injectModules", () => {
         body: [],
       };
 
-      expect(() => injectModules(program, [noId])).toThrow(
-        /non-empty string/,
-      );
+      expect(() => injectModules(program, [noId])).toThrow(/non-empty string/);
     });
 
     it("throws for module with non-array body", () => {

@@ -781,7 +781,6 @@ const parseVariableDeclarator = (
   return Object.freeze(node);
 };
 
-
 /**
  * Parse an expression statement: expr;
  *

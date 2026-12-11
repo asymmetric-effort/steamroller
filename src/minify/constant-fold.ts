@@ -42,7 +42,8 @@ const makeLiteral = (value: string | number | boolean | null): Literal => ({
  * Keys are dot-separated member expressions (e.g., "process.env.NODE_ENV").
  * Values are the constant values to substitute.
  */
-let defineMap: ReadonlyMap<string, string | number | boolean | null> = new Map();
+let defineMap: ReadonlyMap<string, string | number | boolean | null> =
+  new Map();
 
 /**
  * Set the define map for compile-time constants.
@@ -63,9 +64,10 @@ const memberExpressionToKey = (expr: Expression): string | null => {
   }
   if (expr.type === "MemberExpression" && !expr.computed) {
     const obj = memberExpressionToKey(expr.object as Expression);
-    const prop = expr.property.type === "Identifier"
-      ? (expr.property as import("../ast/types.js").Identifier).name
-      : null;
+    const prop =
+      expr.property.type === "Identifier"
+        ? (expr.property as import("../ast/types.js").Identifier).name
+        : null;
     if (obj && prop) return `${obj}.${prop}`;
   }
   return null;
@@ -215,7 +217,11 @@ const foldBinary = (node: BinaryExpression): Expression => {
           }) as unknown as Expression;
         }
       }
-      if (typeof result === "string" || typeof result === "boolean" || result === null) {
+      if (
+        typeof result === "string" ||
+        typeof result === "boolean" ||
+        result === null
+      ) {
         return makeLiteral(result);
       }
     }
@@ -523,10 +529,11 @@ const foldStatement = (stmt: Statement): Statement => {
 /**
  * Create an OptimizationPass for the fixed-point loop.
  */
-export const createConstantFoldPass = (): import("../optimize/fixed-point-loop.js").OptimizationPass => ({
-  name: "constant-fold",
-  transform: foldConstants,
-});
+export const createConstantFoldPass =
+  (): import("../optimize/fixed-point-loop.js").OptimizationPass => ({
+    name: "constant-fold",
+    transform: foldConstants,
+  });
 
 export const foldConstants = (ast: Program): Program => {
   const body = ast.body.map((stmt) => {

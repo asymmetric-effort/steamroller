@@ -149,13 +149,16 @@ const keywordMap: ReadonlyMap<string, KeywordInfo> = new Map<
   ["type", tsContextual(TokenType.TSType)],
   // "interface" is both a strict-reserved word and a TS keyword.
   // In TS mode: TSInterface. In non-TS strict mode: strict-reserved Identifier.
-  ["interface", {
-    tokenType: TokenType.TSInterface,
-    isReserved: false,
-    isStrictReserved: true,
-    isContextual: false,
-    isTSContextual: true,
-  }],
+  [
+    "interface",
+    {
+      tokenType: TokenType.TSInterface,
+      isReserved: false,
+      isStrictReserved: true,
+      isContextual: false,
+      isTSContextual: true,
+    },
+  ],
   ["enum", tsContextual(TokenType.TSEnum)],
   ["namespace", tsContextual(TokenType.TSNamespace)],
   ["module", tsContextual(TokenType.TSModule)],

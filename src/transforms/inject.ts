@@ -36,7 +36,11 @@ const isValidASTNode = (node: unknown): node is BaseNode => {
     return false;
   }
   const n = node as Record<string, unknown>;
-  return typeof n.type === "string" && typeof n.start === "number" && typeof n.end === "number";
+  return (
+    typeof n.type === "string" &&
+    typeof n.start === "number" &&
+    typeof n.end === "number"
+  );
 };
 
 /**
@@ -59,7 +63,7 @@ const validateGeneratedModule = (mod: GeneratedModule): void => {
     if (!isValidASTNode(node)) {
       throw new Error(
         `Generated module "${mod.id}": statement at index ${i} is not a valid AST node. ` +
-        `Expected an object with "type" (string), "start" (number), and "end" (number) fields.`,
+          `Expected an object with "type" (string), "start" (number), and "end" (number) fields.`,
       );
     }
   }
@@ -166,8 +170,8 @@ export const injectModules = (
     if (collision !== null) {
       throw new Error(
         `Generated module "${mod.id}" declares binding "${collision}" which ` +
-        `collides with an existing binding in the program. Use a unique name ` +
-        `to avoid conflicts.`,
+          `collides with an existing binding in the program. Use a unique name ` +
+          `to avoid conflicts.`,
       );
     }
     // Add this module's names so subsequent modules also check against them

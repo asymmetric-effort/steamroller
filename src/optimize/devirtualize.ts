@@ -89,7 +89,10 @@ const walkForMethodCalls = (
   if (n.type === "CallExpression") {
     const callee = n.callee as Record<string, unknown>;
     if (callee?.type === "MemberExpression") {
-      const prop = (callee as Record<string, unknown>).property as Record<string, unknown>;
+      const prop = (callee as Record<string, unknown>).property as Record<
+        string,
+        unknown
+      >;
       if (prop?.type === "Identifier") {
         const name = prop.name as string;
         calls.set(name, (calls.get(name) ?? 0) + 1);
@@ -98,7 +101,8 @@ const walkForMethodCalls = (
   }
 
   for (const key of Object.keys(n)) {
-    if (key === "start" || key === "end" || key === "loc" || key === "raw") continue;
+    if (key === "start" || key === "end" || key === "loc" || key === "raw")
+      continue;
     const value = n[key];
     if (Array.isArray(value)) {
       for (const item of value) {
@@ -136,16 +140,17 @@ const findSingleImplMethods = (
  * Track which variables are instances of which class.
  * e.g., `const x = new Foo()` → x is an instance of Foo.
  */
-const trackInstanceTypes = (
-  program: Program,
-): Map<string, string> => {
+const trackInstanceTypes = (program: Program): Map<string, string> => {
   const instanceTypes = new Map<string, string>();
 
   for (const stmt of program.body) {
     if (stmt.type !== "VariableDeclaration") continue;
     for (const decl of stmt.declarations) {
       if (decl.id.type !== "Identifier" || !decl.init) continue;
-      if (decl.init.type === "NewExpression" && decl.init.callee.type === "Identifier") {
+      if (
+        decl.init.type === "NewExpression" &&
+        decl.init.callee.type === "Identifier"
+      ) {
         instanceTypes.set(decl.id.name, (decl.init.callee as Identifier).name);
       }
     }
@@ -164,7 +169,8 @@ const rewriteVirtualCalls = (
   singleImplMethods: ReadonlyMap<string, MethodInfo>,
   instanceTypes: ReadonlyMap<string, string>,
 ): unknown => {
-  if (node === null || node === undefined || typeof node !== "object") return node;
+  if (node === null || node === undefined || typeof node !== "object")
+    return node;
   const n = node as Record<string, unknown>;
   if (typeof n.type !== "string") return node;
 
@@ -208,7 +214,11 @@ const rewriteVirtualCalls = (
     const value = n[key];
     if (Array.isArray(value)) {
       const newArr = value.map((item) => {
-        if (item && typeof item === "object" && typeof (item as Record<string, unknown>).type === "string") {
+        if (
+          item &&
+          typeof item === "object" &&
+          typeof (item as Record<string, unknown>).type === "string"
+        ) {
           const r = rewriteVirtualCalls(item, singleImplMethods, instanceTypes);
           if (r !== item) changed = true;
           return r;
@@ -216,7 +226,11 @@ const rewriteVirtualCalls = (
         return item;
       });
       result[key] = newArr;
-    } else if (value && typeof value === "object" && typeof (value as Record<string, unknown>).type === "string") {
+    } else if (
+      value &&
+      typeof value === "object" &&
+      typeof (value as Record<string, unknown>).type === "string"
+    ) {
       const r = rewriteVirtualCalls(value, singleImplMethods, instanceTypes);
       if (r !== value) changed = true;
       result[key] = r;
@@ -285,8 +299,10 @@ export const devirtualize = (program: Program): Program => {
 
   // Phase 4: Rewrite virtual calls where possible
   if (singleImpl.size > 0 && instanceTypes.size > 0) {
-    newBody = newBody.map((stmt) =>
-      rewriteVirtualCalls(stmt, singleImpl, instanceTypes) as Statement | ModuleDeclaration,
+    newBody = newBody.map(
+      (stmt) =>
+        rewriteVirtualCalls(stmt, singleImpl, instanceTypes) as
+          Statement | ModuleDeclaration,
     );
   }
 

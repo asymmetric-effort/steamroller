@@ -316,10 +316,7 @@ export const parseAssignmentExpression = (
         }
         continue;
       }
-      if (
-        lexer.is(TokenType.Identifier) &&
-        lexer.token.value === "satisfies"
-      ) {
+      if (lexer.is(TokenType.Identifier) && lexer.token.value === "satisfies") {
         lexer.next(); // consume 'satisfies'
         const tsCtx = tsContextFactory();
         const typeNode = tsParseType(tsCtx);
@@ -470,8 +467,10 @@ const parseLeftHandSideExpression = (lexer: Lexer): AST.Expression => {
       () => parseAssignmentExpression(lexer),
     );
     // After new, continue with member/call chain
-    return parseMemberCallExpression(lexer, newExpr, () =>
-      parseAssignmentExpression(lexer),
+    return parseMemberCallExpression(
+      lexer,
+      newExpr,
+      () => parseAssignmentExpression(lexer),
       tsContextFactory !== null,
     );
   }
@@ -482,8 +481,10 @@ const parseLeftHandSideExpression = (lexer: Lexer): AST.Expression => {
       parseAssignmentExpression(lexer),
     );
     // After super.prop or super(), continue with member/call chain
-    return parseMemberCallExpression(lexer, superExpr, () =>
-      parseAssignmentExpression(lexer),
+    return parseMemberCallExpression(
+      lexer,
+      superExpr,
+      () => parseAssignmentExpression(lexer),
       tsContextFactory !== null,
     );
   }
@@ -519,8 +520,10 @@ const parseLeftHandSideExpression = (lexer: Lexer): AST.Expression => {
             name: "meta",
           }),
         });
-        return parseMemberCallExpression(lexer, metaProp, () =>
-          parseAssignmentExpression(lexer),
+        return parseMemberCallExpression(
+          lexer,
+          metaProp,
+          () => parseAssignmentExpression(lexer),
           tsContextFactory !== null,
         );
       }
@@ -539,8 +542,10 @@ const parseLeftHandSideExpression = (lexer: Lexer): AST.Expression => {
         end: closeParen.end,
         source,
       });
-      return parseMemberCallExpression(lexer, importExpr, () =>
-        parseAssignmentExpression(lexer),
+      return parseMemberCallExpression(
+        lexer,
+        importExpr,
+        () => parseAssignmentExpression(lexer),
         tsContextFactory !== null,
       );
     }
@@ -551,8 +556,10 @@ const parseLeftHandSideExpression = (lexer: Lexer): AST.Expression => {
 
   // Parse primary expression and extend with member/call
   const primary = parsePrimaryExpression(lexer);
-  return parseMemberCallExpression(lexer, primary, () =>
-    parseAssignmentExpression(lexer),
+  return parseMemberCallExpression(
+    lexer,
+    primary,
+    () => parseAssignmentExpression(lexer),
     tsContextFactory !== null,
   );
 };

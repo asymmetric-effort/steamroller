@@ -204,7 +204,9 @@ const parseParameters = (ctx: ParserContext): Array<AST.Pattern> => {
         argument,
         start: restStart,
         end: restTypeAnnotation?.end ?? argument.end,
-        ...(restTypeAnnotation !== undefined ? { typeAnnotation: restTypeAnnotation } : {}),
+        ...(restTypeAnnotation !== undefined
+          ? { typeAnnotation: restTypeAnnotation }
+          : {}),
       };
       params.push(Object.freeze(restNode));
       // Rest must be last parameter
@@ -218,7 +220,10 @@ const parseParameters = (ctx: ParserContext): Array<AST.Pattern> => {
     }
 
     // Parse binding pattern (identifier, array pattern, or object pattern)
-    let param: AST.Pattern = parseBindingPatternFromModule(ctx.lexer, parseAssignExpr);
+    let param: AST.Pattern = parseBindingPatternFromModule(
+      ctx.lexer,
+      parseAssignExpr,
+    );
 
     // In TypeScript mode, parse optional `?` and type annotation
     if (ctx.typescriptEnabled) {
@@ -294,7 +299,10 @@ const skipParameterPropertyModifiers = (ctx: ParserContext): void => {
   if (val === "private" || val === "protected" || val === "public") {
     ctx.lexer.next();
   }
-  if (ctx.lexer.is(TokenType.TSReadonly) || ctx.lexer.token.value === "readonly") {
+  if (
+    ctx.lexer.is(TokenType.TSReadonly) ||
+    ctx.lexer.token.value === "readonly"
+  ) {
     ctx.lexer.next();
   }
 };
@@ -622,7 +630,11 @@ const parseClassMember = (
     let body: AST.BlockStatement;
     if (isAbstract && !ctx.lexer.is(TokenType.LeftBrace)) {
       // Consume optional semicolon
-      const methodEnd = methodReturnType?.end ?? (params.length > 0 ? (params[params.length - 1] as AST.BaseNode).end : key.end);
+      const methodEnd =
+        methodReturnType?.end ??
+        (params.length > 0
+          ? (params[params.length - 1] as AST.BaseNode).end
+          : key.end);
       if (ctx.lexer.is(TokenType.Semicolon)) {
         ctx.lexer.next();
       }
@@ -645,8 +657,12 @@ const parseClassMember = (
       async: false,
       start: params.length > 0 ? (params[0] as AST.BaseNode).start : body.start,
       end: body.end,
-      ...(methodReturnType !== undefined ? { returnType: methodReturnType } : {}),
-      ...(methodTypeParams !== undefined ? { typeParameters: methodTypeParams } : {}),
+      ...(methodReturnType !== undefined
+        ? { returnType: methodReturnType }
+        : {}),
+      ...(methodTypeParams !== undefined
+        ? { typeParameters: methodTypeParams }
+        : {}),
     };
     const value: AST.FunctionExpression = Object.freeze(fnExprNode);
 
@@ -691,7 +707,9 @@ const parseClassMember = (
     propValue = ctx.parseExpression();
   }
 
-  const propEnd = propValue ? propValue.end : (propTypeAnnotation?.end ?? key.end);
+  const propEnd = propValue
+    ? propValue.end
+    : (propTypeAnnotation?.end ?? key.end);
 
   // Consume optional semicolon
   if (ctx.lexer.is(TokenType.Semicolon)) {
@@ -707,7 +725,9 @@ const parseClassMember = (
     decorators,
     start: memberStart,
     end: propEnd,
-    ...(propTypeAnnotation !== undefined ? { typeAnnotation: propTypeAnnotation } : {}),
+    ...(propTypeAnnotation !== undefined
+      ? { typeAnnotation: propTypeAnnotation }
+      : {}),
     ...(propDefinite !== undefined ? { definite: propDefinite } : {}),
   };
   return Object.freeze(propNode);
@@ -756,7 +776,8 @@ export const parseImportDeclaration = (
   let importKind: "type" | "value" = "value";
   if (
     (ctx.lexer.is(TokenType.TSType) ||
-      (ctx.lexer.is(TokenType.Identifier) && ctx.lexer.token.value === "type")) &&
+      (ctx.lexer.is(TokenType.Identifier) &&
+        ctx.lexer.token.value === "type")) &&
     ctx.typescriptEnabled
   ) {
     const saved = ctx.lexer.saveState();
@@ -1063,7 +1084,8 @@ export const parseExportDeclaration = (
   let exportKind: "type" | "value" = "value";
   if (
     (ctx.lexer.is(TokenType.TSType) ||
-      (ctx.lexer.is(TokenType.Identifier) && ctx.lexer.token.value === "type")) &&
+      (ctx.lexer.is(TokenType.Identifier) &&
+        ctx.lexer.token.value === "type")) &&
     ctx.typescriptEnabled
   ) {
     const saved = ctx.lexer.saveState();
@@ -1161,7 +1183,8 @@ export const parseExportDeclaration = (
 
     // export namespace / export module
     if (
-      (ctx.lexer.is(TokenType.TSNamespace) || ctx.lexer.is(TokenType.TSModule)) &&
+      (ctx.lexer.is(TokenType.TSNamespace) ||
+        ctx.lexer.is(TokenType.TSModule)) &&
       ctx.buildTSContext
     ) {
       const decl = parseNamespaceDeclaration(ctx.buildTSContext());

@@ -54,7 +54,12 @@ export const buildSoundnessMap = (
   modules?: ReadonlyArray<{
     readonly file: string;
     readonly code: string;
-    readonly ast: { readonly type: string; readonly start: number; readonly end: number; readonly [key: string]: unknown };
+    readonly ast: {
+      readonly type: string;
+      readonly start: number;
+      readonly end: number;
+      readonly [key: string]: unknown;
+    };
   }>,
 ): SoundnessMap => {
   const map = new Map<string, UnsoundEntry>();
@@ -101,7 +106,11 @@ export const buildSoundnessMap = (
  * Collect binding names that are directly unsound in a module.
  */
 const collectUnsoundBindingNames = (
-  mod: { readonly file: string; readonly code: string; readonly ast: { readonly [key: string]: unknown } },
+  mod: {
+    readonly file: string;
+    readonly code: string;
+    readonly ast: { readonly [key: string]: unknown };
+  },
   diagnostics: ReadonlyArray<TypeCheckDiagnostic>,
 ): Set<string> => {
   const names = new Set<string>();
@@ -110,11 +119,16 @@ const collectUnsoundBindingNames = (
   // Walk AST to find variable declarators at diagnostic locations
   walkNodes(mod.ast, (node) => {
     if (node.type === "VariableDeclarator") {
-      const id = node.id as { type: string; name?: string; start: number } | null;
+      const id = node.id as {
+        type: string;
+        name?: string;
+        start: number;
+      } | null;
       if (!id || id.type !== "Identifier") return;
 
       // Check if this declarator has a type annotation with any
-      const typeAnn = node.typeAnnotation as { [key: string]: unknown } | null | undefined;
+      const typeAnn = node.typeAnnotation as
+        { [key: string]: unknown } | null | undefined;
       if (typeAnn) {
         if (hasAnyKeyword(typeAnn)) {
           names.add(id.name as string);
@@ -128,7 +142,11 @@ const collectUnsoundBindingNames = (
           node.start !== undefined &&
           node.end !== undefined
         ) {
-          const diagOffset = lineColumnToOffset(mod.code, diag.loc.line, diag.loc.column);
+          const diagOffset = lineColumnToOffset(
+            mod.code,
+            diag.loc.line,
+            diag.loc.column,
+          );
           if (
             diagOffset >= (node.start as number) &&
             diagOffset <= (node.end as number)
@@ -148,7 +166,11 @@ const collectUnsoundBindingNames = (
  * If `const y = x` and `x` is unsound, mark `y` as transitively unsound.
  */
 const propagateWithinModule = (
-  mod: { readonly file: string; readonly code: string; readonly ast: { readonly [key: string]: unknown } },
+  mod: {
+    readonly file: string;
+    readonly code: string;
+    readonly ast: { readonly [key: string]: unknown };
+  },
   unsoundNames: Set<string>,
   map: Map<string, UnsoundEntry>,
 ): void => {
@@ -163,7 +185,11 @@ const propagateWithinModule = (
     walkNodes(mod.ast, (node) => {
       if (node.type !== "VariableDeclarator") return;
 
-      const id = node.id as { type: string; name?: string; start: number } | null;
+      const id = node.id as {
+        type: string;
+        name?: string;
+        start: number;
+      } | null;
       if (!id || id.type !== "Identifier") return;
 
       const name = id.name as string;
@@ -220,7 +246,8 @@ const referencesAnyName = (
     const value = node[key];
     if (value && typeof value === "object" && !Array.isArray(value)) {
       const child = value as { readonly [key: string]: unknown };
-      if (typeof child.type === "string" && referencesAnyName(child, names)) return true;
+      if (typeof child.type === "string" && referencesAnyName(child, names))
+        return true;
     }
     if (Array.isArray(value)) {
       for (const item of value) {
@@ -251,7 +278,12 @@ const walkNodes = (
     }
     if (Array.isArray(value)) {
       for (const item of value) {
-        if (item && typeof item === "object" && typeof item.type === "string" && typeof item.start === "number") {
+        if (
+          item &&
+          typeof item === "object" &&
+          typeof item.type === "string" &&
+          typeof item.start === "number"
+        ) {
           walkNodes(item, visitor);
         }
       }

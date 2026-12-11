@@ -1269,18 +1269,14 @@ describe("Declaration Parsing", () => {
     });
 
     it("should parse abstract property in abstract class", () => {
-      const program = parseTS(
-        "abstract class Base { abstract name: string; }",
-      );
+      const program = parseTS("abstract class Base { abstract name: string; }");
       const cls = program.body[0] as any;
       const prop = cls.body.body[0];
       expect(prop.type).toBe("PropertyDefinition");
     });
 
     it("should parse class method with return type", () => {
-      const program = parseTS(
-        "class Foo { greet(): string { return ''; } }",
-      );
+      const program = parseTS("class Foo { greet(): string { return ''; } }");
       const cls = program.body[0] as any;
       const method = cls.body.body[0];
       expect(method.type).toBe("MethodDefinition");
@@ -1340,9 +1336,7 @@ describe("Declaration Parsing", () => {
     });
 
     it("should parse export namespace in TS mode", () => {
-      const program = parseTS(
-        "export namespace Utils { export const x = 1; }",
-      );
+      const program = parseTS("export namespace Utils { export const x = 1; }");
       expect(program.body[0].type).toBe("ExportNamedDeclaration");
     });
 

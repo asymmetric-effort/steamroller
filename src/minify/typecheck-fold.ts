@@ -75,18 +75,38 @@ const inferType = (expr: Expression): KnownType => {
   if (expr.type === "TemplateLiteral") return "string";
   if (expr.type === "ArrayExpression") return "array";
   if (expr.type === "ObjectExpression") return "object";
-  if (expr.type === "ArrowFunctionExpression" || expr.type === "FunctionExpression") {
+  if (
+    expr.type === "ArrowFunctionExpression" ||
+    expr.type === "FunctionExpression"
+  ) {
     return "function";
   }
-  if (expr.type === "UnaryExpression" && expr.operator === "typeof") return "string";
-  if (expr.type === "UnaryExpression" && expr.operator === "void") return "undefined";
+  if (expr.type === "UnaryExpression" && expr.operator === "typeof")
+    return "string";
+  if (expr.type === "UnaryExpression" && expr.operator === "void")
+    return "undefined";
   if (expr.type === "BinaryExpression") {
     const op = (expr as BinaryExpression).operator;
-    if (op === "+" || op === "-" || op === "*" || op === "/" || op === "%" || op === "**") {
+    if (
+      op === "+" ||
+      op === "-" ||
+      op === "*" ||
+      op === "/" ||
+      op === "%" ||
+      op === "**"
+    ) {
       return "number";
     }
-    if (op === "===" || op === "!==" || op === "==" || op === "!=" ||
-        op === "<" || op === ">" || op === "<=" || op === ">=") {
+    if (
+      op === "===" ||
+      op === "!==" ||
+      op === "==" ||
+      op === "!=" ||
+      op === "<" ||
+      op === ">" ||
+      op === "<=" ||
+      op === ">="
+    ) {
       return "boolean";
     }
   }
@@ -103,10 +123,7 @@ const inferType = (expr: Expression): KnownType => {
  * and variables at unsound locations (from the soundness map) are considered
  * external and their type checks are NEVER removed.
  */
-const isExternalSource = (
-  name: string,
-  program: Program,
-): boolean => {
+const isExternalSource = (name: string, program: Program): boolean => {
   // Check if name is a function parameter
   for (const stmt of program.body) {
     if (stmt.type === "FunctionDeclaration") {
@@ -116,11 +133,16 @@ const isExternalSource = (
     }
     // Check exported functions too
     if (stmt.type === "ExportNamedDeclaration") {
-      const decl = (stmt as unknown as { declaration: Statement | null }).declaration;
+      const decl = (stmt as unknown as { declaration: Statement | null })
+        .declaration;
       if (decl?.type === "FunctionDeclaration") {
         const fn = decl as FunctionDeclaration;
         for (const param of fn.params) {
-          if (param.type === "Identifier" && (param as Identifier).name === name) return true;
+          if (
+            param.type === "Identifier" &&
+            (param as Identifier).name === name
+          )
+            return true;
         }
       }
     }
@@ -150,14 +172,19 @@ const isExternalCall = (expr: Expression): boolean => {
   // JSON.parse(...)
   if (
     call.callee.type === "MemberExpression" &&
-    (call.callee as unknown as { object: { name?: string } }).object?.name === "JSON" &&
-    (call.callee as unknown as { property: { name?: string } }).property?.name === "parse"
+    (call.callee as unknown as { object: { name?: string } }).object?.name ===
+      "JSON" &&
+    (call.callee as unknown as { property: { name?: string } }).property
+      ?.name === "parse"
   ) {
     return true;
   }
 
   // fetch(...)
-  if (call.callee.type === "Identifier" && (call.callee as Identifier).name === "fetch") {
+  if (
+    call.callee.type === "Identifier" &&
+    (call.callee as Identifier).name === "fetch"
+  ) {
     return true;
   }
 
@@ -200,13 +227,20 @@ const walkForTypeChecks = (
   if (typeof n.type !== "string") return;
 
   // typeof x === "string"
-  if (n.type === "BinaryExpression" && (n.operator === "===" || n.operator === "==")) {
+  if (
+    n.type === "BinaryExpression" &&
+    (n.operator === "===" || n.operator === "==")
+  ) {
     const left = n.left as Record<string, unknown>;
     const right = n.right as Record<string, unknown>;
 
     if (left.type === "UnaryExpression" && left.operator === "typeof") {
       const arg = left.argument as Record<string, unknown>;
-      if (arg?.type === "Identifier" && right.type === "Literal" && typeof right.value === "string") {
+      if (
+        arg?.type === "Identifier" &&
+        right.type === "Literal" &&
+        typeof right.value === "string"
+      ) {
         const name = arg.name as string;
         const comparedType = right.value as string;
         const knownType = typeMap.get(name);
@@ -215,7 +249,8 @@ const walkForTypeChecks = (
         let result: "true" | "false" | "unknown" = "unknown";
         if (!external && knownType) {
           if (knownType === comparedType) result = "true";
-          else if (knownType === "array" && comparedType === "object") result = "true";
+          else if (knownType === "array" && comparedType === "object")
+            result = "true";
           else result = "false";
         }
 
@@ -288,7 +323,8 @@ const walkForTypeChecks = (
   }
 
   for (const key of Object.keys(n)) {
-    if (key === "start" || key === "end" || key === "loc" || key === "raw") continue;
+    if (key === "start" || key === "end" || key === "loc" || key === "raw")
+      continue;
     const value = n[key];
     if (Array.isArray(value)) {
       for (const item of value) {
@@ -336,44 +372,63 @@ const generateHelpers = (
   for (const [key, count] of typeofCounts) {
     if (count < 2) continue;
     const typeName = key.replace("typeof_", "");
-    const helperName = typeNames[typeName] ?? `_is${typeName.charAt(0).toUpperCase() + typeName.slice(1)}`;
+    const helperName =
+      typeNames[typeName] ??
+      `_is${typeName.charAt(0).toUpperCase() + typeName.slice(1)}`;
     helperNames.set(key, helperName);
 
     // function _isStr(x) { return typeof x === "string"; }
     const helperFn: FunctionDeclaration = Object.freeze({
       type: "FunctionDeclaration" as const,
-      id: Object.freeze({ type: "Identifier" as const, name: helperName, start: 0, end: 0 }),
+      id: Object.freeze({
+        type: "Identifier" as const,
+        name: helperName,
+        start: 0,
+        end: 0,
+      }),
       params: Object.freeze([
-        Object.freeze({ type: "Identifier" as const, name: "x", start: 0, end: 0 }),
+        Object.freeze({
+          type: "Identifier" as const,
+          name: "x",
+          start: 0,
+          end: 0,
+        }),
       ]),
       body: Object.freeze({
         type: "BlockStatement" as const,
-        body: Object.freeze([Object.freeze({
-          type: "ReturnStatement" as const,
-          argument: Object.freeze({
-            type: "BinaryExpression" as const,
-            operator: "===",
-            left: Object.freeze({
-              type: "UnaryExpression" as const,
-              operator: "typeof",
-              prefix: true,
-              argument: Object.freeze({ type: "Identifier" as const, name: "x", start: 0, end: 0 }) as unknown as Expression,
-              start: 0,
-              end: 0,
-            }) as unknown as Expression,
-            right: Object.freeze({
-              type: "Literal" as const,
-              value: typeName,
-              raw: JSON.stringify(typeName),
+        body: Object.freeze([
+          Object.freeze({
+            type: "ReturnStatement" as const,
+            argument: Object.freeze({
+              type: "BinaryExpression" as const,
+              operator: "===",
+              left: Object.freeze({
+                type: "UnaryExpression" as const,
+                operator: "typeof",
+                prefix: true,
+                argument: Object.freeze({
+                  type: "Identifier" as const,
+                  name: "x",
+                  start: 0,
+                  end: 0,
+                }) as unknown as Expression,
+                start: 0,
+                end: 0,
+              }) as unknown as Expression,
+              right: Object.freeze({
+                type: "Literal" as const,
+                value: typeName,
+                raw: JSON.stringify(typeName),
+                start: 0,
+                end: 0,
+              }) as unknown as Expression,
               start: 0,
               end: 0,
             }) as unknown as Expression,
             start: 0,
             end: 0,
-          }) as unknown as Expression,
-          start: 0,
-          end: 0,
-        })]),
+          }),
+        ]),
         start: 0,
         end: 0,
       }),
@@ -412,21 +467,27 @@ const rewriteTypeChecks = (
   for (const check of checks) {
     if (check.isExternal) continue;
     if (check.result === "true") {
-      replacements.set(check.node, Object.freeze({
-        type: "Literal" as const,
-        value: true,
-        raw: "true",
-        start: 0,
-        end: 0,
-      }) as unknown as Expression);
+      replacements.set(
+        check.node,
+        Object.freeze({
+          type: "Literal" as const,
+          value: true,
+          raw: "true",
+          start: 0,
+          end: 0,
+        }) as unknown as Expression,
+      );
     } else if (check.result === "false") {
-      replacements.set(check.node, Object.freeze({
-        type: "Literal" as const,
-        value: false,
-        raw: "false",
-        start: 0,
-        end: 0,
-      }) as unknown as Expression);
+      replacements.set(
+        check.node,
+        Object.freeze({
+          type: "Literal" as const,
+          value: false,
+          raw: "false",
+          start: 0,
+          end: 0,
+        }) as unknown as Expression,
+      );
     }
   }
 
@@ -449,7 +510,8 @@ const replaceInNode = (
   node: unknown,
   replacements: ReadonlyMap<unknown, Expression>,
 ): unknown => {
-  if (node === null || node === undefined || typeof node !== "object") return node;
+  if (node === null || node === undefined || typeof node !== "object")
+    return node;
 
   // Check if this exact node should be replaced
   if (replacements.has(node)) return replacements.get(node);

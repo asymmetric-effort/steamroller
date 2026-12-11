@@ -118,7 +118,8 @@ describe("Optimization loop integration", () => {
 
   describe("aggressive tree-shaking in pipeline", () => {
     it("removes unused function declarations", () => {
-      const code = "function unused() { return 42; }\nfunction used() { return 1; }\nused();";
+      const code =
+        "function unused() { return 42; }\nfunction used() { return 1; }\nused();";
       const ast = parse(code, { sourceType: "module" });
       const pass = createAggressiveShakePass();
       const result = pass.transform(ast);
@@ -129,7 +130,8 @@ describe("Optimization loop integration", () => {
 
   describe("devirtualization in pipeline", () => {
     it("removes dead methods from classes", () => {
-      const code = "class Foo { alive() {} dead() {} }\nconst f = new Foo(); f.alive();";
+      const code =
+        "class Foo { alive() {} dead() {} }\nconst f = new Foo(); f.alive();";
       const ast = parse(code, { sourceType: "module" });
       const pass = createDevirtualizePass();
       const result = pass.transform(ast);

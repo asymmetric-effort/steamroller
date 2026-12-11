@@ -55,7 +55,8 @@ describe("foldTypeChecks", () => {
 
   describe("sad path — external data checks preserved", () => {
     it("preserves typeof check on function parameter", () => {
-      const code = 'function greet(name) { if (typeof name === "string") { return name; } }';
+      const code =
+        'function greet(name) { if (typeof name === "string") { return name; } }';
       const ast = parseProgram(code);
       const folded = foldTypeChecks(ast);
       const output = emitMinified(folded);
@@ -65,7 +66,8 @@ describe("foldTypeChecks", () => {
     });
 
     it("preserves Array.isArray on JSON.parse result", () => {
-      const code = 'const data = JSON.parse(input);\nconst check = Array.isArray(data);';
+      const code =
+        "const data = JSON.parse(input);\nconst check = Array.isArray(data);";
       const ast = parseProgram(code);
       const folded = foldTypeChecks(ast);
       const output = emitMinified(folded);
@@ -74,7 +76,8 @@ describe("foldTypeChecks", () => {
     });
 
     it("preserves typeof check on fetch result", () => {
-      const code = 'const resp = fetch(url);\nconst check = typeof resp === "object";';
+      const code =
+        'const resp = fetch(url);\nconst check = typeof resp === "object";';
       const ast = parseProgram(code);
       const folded = foldTypeChecks(ast);
       const output = emitMinified(folded);

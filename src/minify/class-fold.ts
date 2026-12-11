@@ -55,9 +55,11 @@ const collectClasses = (program: Program): Map<string, ClassInfo> => {
       classNode = stmt;
     } else if (
       stmt.type === "ExportNamedDeclaration" &&
-      (stmt as unknown as { declaration: Statement | null }).declaration?.type === "ClassDeclaration"
+      (stmt as unknown as { declaration: Statement | null }).declaration
+        ?.type === "ClassDeclaration"
     ) {
-      classNode = (stmt as unknown as { declaration: ClassDeclaration }).declaration;
+      classNode = (stmt as unknown as { declaration: ClassDeclaration })
+        .declaration;
       isExported = true;
     }
 
@@ -84,7 +86,8 @@ const collectClasses = (program: Program): Map<string, ClassInfo> => {
     // side effects, only static methods or pure method bodies
     const hasConstructor = methods.some((m) => m.kind === "constructor");
     const hasInstanceProps = properties.some((p) => !p.static);
-    const isStateless = !hasConstructor && !hasInstanceProps && methods.every((m) => m.static);
+    const isStateless =
+      !hasConstructor && !hasInstanceProps && methods.every((m) => m.static);
 
     classes.set(name, {
       name,
@@ -143,7 +146,10 @@ const walkForUsage = (
   // new ClassName()
   if (n.type === "NewExpression") {
     const callee = n.callee as Record<string, unknown> | undefined;
-    if (callee?.type === "Identifier" && classNames.has(callee.name as string)) {
+    if (
+      callee?.type === "Identifier" &&
+      classNames.has(callee.name as string)
+    ) {
       callback(callee.name as string, "new");
     }
   }
@@ -163,11 +169,13 @@ const walkForUsage = (
   }
 
   for (const key of Object.keys(n)) {
-    if (key === "start" || key === "end" || key === "loc" || key === "raw") continue;
+    if (key === "start" || key === "end" || key === "loc" || key === "raw")
+      continue;
     const value = n[key];
     if (Array.isArray(value)) {
       for (const item of value) {
-        if (item && typeof item === "object") walkForUsage(item, classNames, callback);
+        if (item && typeof item === "object")
+          walkForUsage(item, classNames, callback);
       }
     } else if (value && typeof value === "object") {
       walkForUsage(value, classNames, callback);
@@ -271,9 +279,10 @@ const mergeChain = (
   for (const className of chain) {
     const cls = classes.get(className)!;
     for (const method of cls.methods) {
-      const key = method.key.type === "Identifier"
-        ? (method.key as Identifier).name
-        : `[computed:${method.key.start}]`;
+      const key =
+        method.key.type === "Identifier"
+          ? (method.key as Identifier).name
+          : `[computed:${method.key.start}]`;
       methodMap.set(key, method);
     }
     for (const prop of cls.properties) {
@@ -283,7 +292,10 @@ const mergeChain = (
 
   // Collect parent constructor bodies for super() inlining
   // Build a map from class name → constructor body statements
-  const constructorBodies = new Map<string, ReadonlyArray<import("../ast/types.js").Statement>>();
+  const constructorBodies = new Map<
+    string,
+    ReadonlyArray<import("../ast/types.js").Statement>
+  >();
   for (const className of chain) {
     const cls = classes.get(className)!;
     for (const method of cls.methods) {
@@ -310,14 +322,19 @@ const mergeChain = (
   //   A's resolved body = A's body (no super)
   //   B's resolved body = A's body + B's body (with super() replaced by A's body)
   //   C's resolved body = B's resolved body + C's body (with super() replaced)
-  const resolvedConstructorBodies = new Map<string, ReadonlyArray<import("../ast/types.js").Statement>>();
+  const resolvedConstructorBodies = new Map<
+    string,
+    ReadonlyArray<import("../ast/types.js").Statement>
+  >();
   for (const className of chain) {
     const rawBody = constructorBodies.get(className);
     if (!rawBody) continue;
 
     const parentIdx = chain.indexOf(className) - 1;
     const parentName = parentIdx >= 0 ? chain[parentIdx] : null;
-    const parentResolved = parentName ? resolvedConstructorBodies.get(parentName) : null;
+    const parentResolved = parentName
+      ? resolvedConstructorBodies.get(parentName)
+      : null;
 
     const resolved = rewriteSuperCalls(
       rawBody,
@@ -339,7 +356,9 @@ const mergeChain = (
       });
       const ownerName = chain[ownerIndex];
       const parentName = ownerIndex > 0 ? chain[ownerIndex - 1] : null;
-      const parentResolved = parentName ? resolvedConstructorBodies.get(parentName) : null;
+      const parentResolved = parentName
+        ? resolvedConstructorBodies.get(parentName)
+        : null;
 
       const rewrittenBody = rewriteSuperCalls(
         method.value.body.body,
@@ -468,7 +487,8 @@ const rewriteSuperMethodCallsInNode = (
   node: unknown,
   parentMethods: ReadonlyMap<string, FunctionExpression>,
 ): unknown => {
-  if (node === null || node === undefined || typeof node !== "object") return node;
+  if (node === null || node === undefined || typeof node !== "object")
+    return node;
   const n = node as Record<string, unknown>;
   if (typeof n.type !== "string") return node;
 
@@ -480,14 +500,16 @@ const rewriteSuperMethodCallsInNode = (
       (callee.object as Record<string, unknown>)?.type === "Super" &&
       (callee.property as Record<string, unknown>)?.type === "Identifier"
     ) {
-      const methodName = (callee.property as Record<string, unknown>).name as string;
+      const methodName = (callee.property as Record<string, unknown>)
+        .name as string;
       const parentMethod = parentMethods.get(methodName);
 
       if (parentMethod) {
         const body = parentMethod.body.body;
         // If the parent method is a single return statement, inline the return expression
         if (body.length === 1 && body[0].type === "ReturnStatement") {
-          const retArg = (body[0] as import("../ast/types.js").ReturnStatement).argument;
+          const retArg = (body[0] as import("../ast/types.js").ReturnStatement)
+            .argument;
           if (retArg) return retArg;
         }
       }
@@ -504,7 +526,11 @@ const rewriteSuperMethodCallsInNode = (
     const value = n[key];
     if (Array.isArray(value)) {
       const newArr = value.map((item) => {
-        if (item && typeof item === "object" && typeof (item as Record<string, unknown>).type === "string") {
+        if (
+          item &&
+          typeof item === "object" &&
+          typeof (item as Record<string, unknown>).type === "string"
+        ) {
           const r = rewriteSuperMethodCallsInNode(item, parentMethods);
           if (r !== item) changed = true;
           return r;
@@ -512,7 +538,11 @@ const rewriteSuperMethodCallsInNode = (
         return item;
       });
       result[key] = newArr;
-    } else if (value && typeof value === "object" && typeof (value as Record<string, unknown>).type === "string") {
+    } else if (
+      value &&
+      typeof value === "object" &&
+      typeof (value as Record<string, unknown>).type === "string"
+    ) {
       const r = rewriteSuperMethodCallsInNode(value, parentMethods);
       if (r !== value) changed = true;
       result[key] = r;
@@ -532,26 +562,36 @@ const rewriteSuperMethodCallsInNode = (
  * Convert a stateless class (only static methods, no instance state) to
  * a plain object with function properties.
  */
-const convertStatelessClass = (
-  info: ClassInfo,
-): Statement => {
+const convertStatelessClass = (info: ClassInfo): Statement => {
   // Create an object expression with method entries
   const objProperties: Array<import("../ast/types.js").Property> = [];
 
   for (const method of info.methods) {
-    if (method.kind !== "method" && method.kind !== "get" && method.kind !== "set") continue;
+    if (
+      method.kind !== "method" &&
+      method.kind !== "get" &&
+      method.kind !== "set"
+    )
+      continue;
     const key = method.key;
-    objProperties.push(Object.freeze({
-      type: "Property" as const,
-      key,
-      value: method.value as Expression,
-      kind: method.kind === "get" ? "get" as const : method.kind === "set" ? "set" as const : "init" as const,
-      method: method.kind === "method",
-      shorthand: false,
-      computed: method.computed,
-      start: 0,
-      end: 0,
-    }));
+    objProperties.push(
+      Object.freeze({
+        type: "Property" as const,
+        key,
+        value: method.value as Expression,
+        kind:
+          method.kind === "get"
+            ? ("get" as const)
+            : method.kind === "set"
+              ? ("set" as const)
+              : ("init" as const),
+        method: method.kind === "method",
+        shorthand: false,
+        computed: method.computed,
+        start: 0,
+        end: 0,
+      }),
+    );
   }
 
   const objectExpr: Expression = Object.freeze({

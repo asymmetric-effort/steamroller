@@ -625,7 +625,9 @@ export const parseParams = (ctx: ExprContext): Array<AST.Pattern> => {
         argument,
         start: restStart,
         end: restTypeAnnotation?.end ?? argument.end,
-        ...(restTypeAnnotation !== undefined ? { typeAnnotation: restTypeAnnotation } : {}),
+        ...(restTypeAnnotation !== undefined
+          ? { typeAnnotation: restTypeAnnotation }
+          : {}),
       };
       params.push(Object.freeze(restNode));
       // Rest must be last parameter
@@ -633,7 +635,10 @@ export const parseParams = (ctx: ExprContext): Array<AST.Pattern> => {
     }
 
     // Parse binding pattern (identifier, array pattern, or object pattern)
-    let param: AST.Pattern = parseBindingPatternFromModule(ctx.lexer, parseAssignExpr);
+    let param: AST.Pattern = parseBindingPatternFromModule(
+      ctx.lexer,
+      parseAssignExpr,
+    );
 
     // In TypeScript mode, parse optional `?` and type annotation
     if (ctx.typescriptEnabled) {

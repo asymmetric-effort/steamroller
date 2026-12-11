@@ -92,7 +92,9 @@ describe("Type checker integration", () => {
         "src/b.ts",
       );
       const diags = typeCheck([modA, modB], false);
-      expect(diags.filter((d) => d.code === "STRICT_UNCHECKED")).toHaveLength(0);
+      expect(diags.filter((d) => d.code === "STRICT_UNCHECKED")).toHaveLength(
+        0,
+      );
     });
   });
 
@@ -125,14 +127,14 @@ describe("Type checker integration", () => {
       const mod = makeModuleAST("const x: any = 1;", "test.ts");
 
       const defaultDiags = typeCheck([mod], false);
-      expect(
-        defaultDiags.find((d) => d.code === "STRICT_ANY")!.severity,
-      ).toBe("warning");
+      expect(defaultDiags.find((d) => d.code === "STRICT_ANY")!.severity).toBe(
+        "warning",
+      );
 
       const strictDiags = typeCheck([mod], true);
-      expect(
-        strictDiags.find((d) => d.code === "STRICT_ANY")!.severity,
-      ).toBe("error");
+      expect(strictDiags.find((d) => d.code === "STRICT_ANY")!.severity).toBe(
+        "error",
+      );
     });
   });
 });

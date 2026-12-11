@@ -31,7 +31,9 @@ interface BindingInfo {
 /**
  * Collect all top-level bindings and their usage.
  */
-const analyzeBindings = (program: Program): {
+const analyzeBindings = (
+  program: Program,
+): {
   bindings: Map<string, BindingInfo>;
   usedNames: Set<string>;
 } => {
@@ -77,7 +79,8 @@ const analyzeBindings = (program: Program): {
     }
 
     if (stmt.type === "ExportNamedDeclaration") {
-      const decl = (stmt as unknown as { declaration: Statement | null }).declaration;
+      const decl = (stmt as unknown as { declaration: Statement | null })
+        .declaration;
       if (decl?.type === "FunctionDeclaration" && (decl as any).id) {
         const name = (decl as any).id.name;
         bindings.set(name, {
@@ -149,11 +152,19 @@ const collectReferences = (
   }
 
   for (const key of Object.keys(n)) {
-    if (key === "start" || key === "end" || key === "loc" || key === "raw" || key === "id") continue;
+    if (
+      key === "start" ||
+      key === "end" ||
+      key === "loc" ||
+      key === "raw" ||
+      key === "id"
+    )
+      continue;
     const value = n[key];
     if (Array.isArray(value)) {
       for (const item of value) {
-        if (item && typeof item === "object") collectReferences(item, bindings, used);
+        if (item && typeof item === "object")
+          collectReferences(item, bindings, used);
       }
     } else if (value && typeof value === "object") {
       collectReferences(value, bindings, used);
@@ -166,8 +177,8 @@ const hasConstructorSideEffects = (node: unknown): boolean => {
   if (!n || n.type !== "ClassDeclaration") return false;
   const body = (n.body as Record<string, unknown>)?.body as unknown[];
   if (!body) return false;
-  return body.some((m: any) =>
-    m.type === "MethodDefinition" && m.kind === "constructor",
+  return body.some(
+    (m: any) => m.type === "MethodDefinition" && m.kind === "constructor",
   );
 };
 
@@ -231,9 +242,13 @@ export const collectRetainedWarnings = (
  * Check if a statement has a #__PURE__ annotation in leading comments.
  */
 const hasPureAnnotation = (stmt: Statement | ModuleDeclaration): boolean => {
-  const comments = (stmt as unknown as { leadingComments?: ReadonlyArray<{ value: string }> }).leadingComments;
+  const comments = (
+    stmt as unknown as { leadingComments?: ReadonlyArray<{ value: string }> }
+  ).leadingComments;
   if (!comments) return false;
-  return comments.some((c) => c.value.includes("#__PURE__") || c.value.includes("@__PURE__"));
+  return comments.some(
+    (c) => c.value.includes("#__PURE__") || c.value.includes("@__PURE__"),
+  );
 };
 
 /**

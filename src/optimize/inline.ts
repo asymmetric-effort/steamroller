@@ -61,7 +61,9 @@ const analyzeFunctions = (program: Program): Map<string, InlinableFunction> => {
 
     // Check for self-recursion
     let isRecursive = false;
-    walkForName(stmt.body, name, () => { isRecursive = true; });
+    walkForName(stmt.body, name, () => {
+      isRecursive = true;
+    });
 
     fns.set(name, {
       name,
@@ -114,7 +116,8 @@ const walkForName = (
   }
 
   for (const key of Object.keys(n)) {
-    if (key === "start" || key === "end" || key === "loc" || key === "raw") continue;
+    if (key === "start" || key === "end" || key === "loc" || key === "raw")
+      continue;
     const value = n[key];
     if (Array.isArray(value)) {
       for (const item of value) {
@@ -144,11 +147,13 @@ const walkForCallCounts = (
   }
 
   for (const key of Object.keys(n)) {
-    if (key === "start" || key === "end" || key === "loc" || key === "raw") continue;
+    if (key === "start" || key === "end" || key === "loc" || key === "raw")
+      continue;
     const value = n[key];
     if (Array.isArray(value)) {
       for (const item of value) {
-        if (item && typeof item === "object") walkForCallCounts(item, fns, counts);
+        if (item && typeof item === "object")
+          walkForCallCounts(item, fns, counts);
       }
     } else if (value && typeof value === "object") {
       walkForCallCounts(value, fns, counts);
@@ -179,7 +184,11 @@ export const inlineFunctions = (program: Program): Program => {
     // - Small functions (single stmt): always inline (call overhead > body)
     // - Larger functions: inline only if body size * callCount < definition size + call overhead * callCount
     const bodySize = fn.bodyExpression
-      ? Math.max(0, (fn.bodyExpression as BaseNode).end - (fn.bodyExpression as BaseNode).start)
+      ? Math.max(
+          0,
+          (fn.bodyExpression as BaseNode).end -
+            (fn.bodyExpression as BaseNode).start,
+        )
       : 0;
     const defSize = Math.max(0, fn.node.end - fn.node.start);
     const callOverhead = 5 + name.length; // fn() chars
@@ -200,7 +209,9 @@ export const inlineFunctions = (program: Program): Program => {
   // Rewrite call sites
   const newBody = program.body
     .filter((_, i) => !toRemove.has(i))
-    .map((stmt) => rewriteCallSites(stmt, toInline)) as Array<Statement | ModuleDeclaration>;
+    .map((stmt) => rewriteCallSites(stmt, toInline)) as Array<
+    Statement | ModuleDeclaration
+  >;
 
   return Object.freeze({
     type: "Program" as const,
@@ -238,7 +249,8 @@ const substituteIdentifiers = (
   node: unknown,
   substitutions: ReadonlyMap<string, unknown>,
 ): unknown => {
-  if (node === null || node === undefined || typeof node !== "object") return node;
+  if (node === null || node === undefined || typeof node !== "object")
+    return node;
   const n = node as Record<string, unknown>;
   if (typeof n.type !== "string") return node;
 
@@ -252,7 +264,11 @@ const substituteIdentifiers = (
     const value = n[key];
     if (Array.isArray(value)) {
       const newArr = value.map((item) => {
-        if (item && typeof item === "object" && typeof (item as Record<string, unknown>).type === "string") {
+        if (
+          item &&
+          typeof item === "object" &&
+          typeof (item as Record<string, unknown>).type === "string"
+        ) {
           const r = substituteIdentifiers(item, substitutions);
           if (r !== item) changed = true;
           return r;
@@ -260,7 +276,11 @@ const substituteIdentifiers = (
         return item;
       });
       result[key] = newArr;
-    } else if (value && typeof value === "object" && typeof (value as Record<string, unknown>).type === "string") {
+    } else if (
+      value &&
+      typeof value === "object" &&
+      typeof (value as Record<string, unknown>).type === "string"
+    ) {
       const r = substituteIdentifiers(value, substitutions);
       if (r !== value) changed = true;
       result[key] = r;
@@ -275,7 +295,8 @@ const rewriteCallSites = (
   node: unknown,
   toInline: ReadonlyMap<string, InlinableFunction>,
 ): unknown => {
-  if (node === null || node === undefined || typeof node !== "object") return node;
+  if (node === null || node === undefined || typeof node !== "object")
+    return node;
   const n = node as Record<string, unknown>;
   if (typeof n.type !== "string") return node;
 
@@ -289,7 +310,7 @@ const rewriteCallSites = (
     } else if (callee?.type === "Identifier") {
       const fn = toInline.get(callee.name as string);
       if (fn?.bodyExpression) {
-        const callArgs = n.arguments as unknown[] ?? [];
+        const callArgs = (n.arguments as unknown[]) ?? [];
         const params = fn.node.params;
 
         if (params.length === 0) {
@@ -299,7 +320,8 @@ const rewriteCallSites = (
 
         // Check that all params are simple identifiers and all args are
         // side-effect-free (no double-evaluation risk)
-        const canSubstitute = params.every((p) => p.type === "Identifier") &&
+        const canSubstitute =
+          params.every((p) => p.type === "Identifier") &&
           callArgs.length >= params.length &&
           callArgs.every((a) => isSideEffectFree(a as Expression));
 
@@ -322,7 +344,11 @@ const rewriteCallSites = (
     const value = n[key];
     if (Array.isArray(value)) {
       const newArr = value.map((item) => {
-        if (item && typeof item === "object" && typeof (item as Record<string, unknown>).type === "string") {
+        if (
+          item &&
+          typeof item === "object" &&
+          typeof (item as Record<string, unknown>).type === "string"
+        ) {
           const rewritten = rewriteCallSites(item, toInline);
           if (rewritten !== item) changed = true;
           return rewritten;
@@ -330,7 +356,11 @@ const rewriteCallSites = (
         return item;
       });
       result[key] = newArr;
-    } else if (value && typeof value === "object" && typeof (value as Record<string, unknown>).type === "string") {
+    } else if (
+      value &&
+      typeof value === "object" &&
+      typeof (value as Record<string, unknown>).type === "string"
+    ) {
       const rewritten = rewriteCallSites(value, toInline);
       if (rewritten !== value) changed = true;
       result[key] = rewritten;

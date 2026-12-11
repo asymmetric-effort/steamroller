@@ -44,7 +44,10 @@ interface RecursiveFunction {
 const collectFunctions = (
   program: Program,
 ): Map<string, { node: FunctionDeclaration; stmtIndex: number }> => {
-  const fns = new Map<string, { node: FunctionDeclaration; stmtIndex: number }>();
+  const fns = new Map<
+    string,
+    { node: FunctionDeclaration; stmtIndex: number }
+  >();
   for (let i = 0; i < program.body.length; i++) {
     const stmt = program.body[i];
     if (stmt.type === "FunctionDeclaration" && stmt.id) {
@@ -77,17 +80,22 @@ const walkForCalls = (
 
   if (n.type === "CallExpression") {
     const callee = n.callee as Record<string, unknown> | undefined;
-    if (callee?.type === "Identifier" && functionNames.has(callee.name as string)) {
+    if (
+      callee?.type === "Identifier" &&
+      functionNames.has(callee.name as string)
+    ) {
       targets.add(callee.name as string);
     }
   }
 
   for (const key of Object.keys(n)) {
-    if (key === "start" || key === "end" || key === "loc" || key === "raw") continue;
+    if (key === "start" || key === "end" || key === "loc" || key === "raw")
+      continue;
     const value = n[key];
     if (Array.isArray(value)) {
       for (const item of value) {
-        if (item && typeof item === "object") walkForCalls(item, functionNames, targets);
+        if (item && typeof item === "object")
+          walkForCalls(item, functionNames, targets);
       }
     } else if (value && typeof value === "object") {
       walkForCalls(value, functionNames, targets);
@@ -147,7 +155,14 @@ const isTailRecursive = (fn: FunctionDeclaration): boolean => {
     }
 
     for (const key of Object.keys(n)) {
-      if (key === "start" || key === "end" || key === "loc" || key === "raw" || key === "type") continue;
+      if (
+        key === "start" ||
+        key === "end" ||
+        key === "loc" ||
+        key === "raw" ||
+        key === "type"
+      )
+        continue;
       const value = n[key];
       if (Array.isArray(value)) {
         for (const item of value) {
@@ -196,7 +211,14 @@ const hasUnsafeFeatures = (fn: FunctionDeclaration): boolean => {
     }
 
     for (const key of Object.keys(n)) {
-      if (key === "start" || key === "end" || key === "loc" || key === "raw" || key === "type") continue;
+      if (
+        key === "start" ||
+        key === "end" ||
+        key === "loc" ||
+        key === "raw" ||
+        key === "type"
+      )
+        continue;
       const value = n[key];
       if (Array.isArray(value)) {
         for (const item of value) {
@@ -237,7 +259,11 @@ const convertTailRecursive = (fn: FunctionDeclaration): FunctionDeclaration => {
   const name = fn.id!.name;
 
   // Rewrite body: wrap in while(true), replace return fn(...) with param reassignment + continue
-  const rewrittenBody = rewriteTailCalls(fn.body.body, name, fn.params as Identifier[]);
+  const rewrittenBody = rewriteTailCalls(
+    fn.body.body,
+    name,
+    fn.params as Identifier[],
+  );
 
   const whileBody: BlockStatement = Object.freeze({
     type: "BlockStatement" as const,
@@ -299,59 +325,65 @@ const rewriteTailCalls = (
 
         for (let i = 0; i < params.length && i < callArgs.length; i++) {
           const paramName = params[i].name;
-          assignments.push(Object.freeze({
-            type: "ExpressionStatement" as const,
-            expression: Object.freeze({
-              type: "AssignmentExpression" as const,
-              operator: "=",
-              left: Object.freeze({
-                type: "Identifier" as const,
-                name: `__tmp_${paramName}`,
+          assignments.push(
+            Object.freeze({
+              type: "ExpressionStatement" as const,
+              expression: Object.freeze({
+                type: "AssignmentExpression" as const,
+                operator: "=",
+                left: Object.freeze({
+                  type: "Identifier" as const,
+                  name: `__tmp_${paramName}`,
+                  start: 0,
+                  end: 0,
+                }),
+                right: callArgs[i] as Expression,
                 start: 0,
                 end: 0,
-              }),
-              right: callArgs[i] as Expression,
+              }) as unknown as Expression,
               start: 0,
               end: 0,
-            }) as unknown as Expression,
-            start: 0,
-            end: 0,
-          }) as unknown as Statement);
+            }) as unknown as Statement,
+          );
         }
 
         // Now assign temps to actual params
         for (let i = 0; i < params.length && i < callArgs.length; i++) {
-          assignments.push(Object.freeze({
-            type: "ExpressionStatement" as const,
-            expression: Object.freeze({
-              type: "AssignmentExpression" as const,
-              operator: "=",
-              left: Object.freeze({
-                type: "Identifier" as const,
-                name: params[i].name,
+          assignments.push(
+            Object.freeze({
+              type: "ExpressionStatement" as const,
+              expression: Object.freeze({
+                type: "AssignmentExpression" as const,
+                operator: "=",
+                left: Object.freeze({
+                  type: "Identifier" as const,
+                  name: params[i].name,
+                  start: 0,
+                  end: 0,
+                }),
+                right: Object.freeze({
+                  type: "Identifier" as const,
+                  name: `__tmp_${params[i].name}`,
+                  start: 0,
+                  end: 0,
+                }),
                 start: 0,
                 end: 0,
-              }),
-              right: Object.freeze({
-                type: "Identifier" as const,
-                name: `__tmp_${params[i].name}`,
-                start: 0,
-                end: 0,
-              }),
+              }) as unknown as Expression,
               start: 0,
               end: 0,
-            }) as unknown as Expression,
-            start: 0,
-            end: 0,
-          }) as unknown as Statement);
+            }) as unknown as Statement,
+          );
         }
 
-        assignments.push(Object.freeze({
-          type: "ContinueStatement" as const,
-          label: null,
-          start: 0,
-          end: 0,
-        }) as unknown as Statement);
+        assignments.push(
+          Object.freeze({
+            type: "ContinueStatement" as const,
+            label: null,
+            start: 0,
+            end: 0,
+          }) as unknown as Statement,
+        );
 
         return Object.freeze({
           type: "BlockStatement" as const,
@@ -372,7 +404,11 @@ const rewriteTailCalls = (
         start: number;
         end: number;
       };
-      const newConsequent = rewriteTailCallsInBlock(ifStmt.consequent, fnName, params);
+      const newConsequent = rewriteTailCallsInBlock(
+        ifStmt.consequent,
+        fnName,
+        params,
+      );
       const newAlternate = ifStmt.alternate
         ? rewriteTailCallsInBlock(ifStmt.alternate, fnName, params)
         : null;
@@ -442,31 +478,59 @@ const makeTrampolineModule = (): GeneratedModule => {
     // let result = fn.apply(null, args);
     Object.freeze({
       type: "VariableDeclaration" as const,
-      declarations: Object.freeze([Object.freeze({
-        type: "VariableDeclarator" as const,
-        id: Object.freeze({ type: "Identifier" as const, name: "result", start: 0, end: 0 }),
-        init: Object.freeze({
-          type: "CallExpression" as const,
-          callee: Object.freeze({
-            type: "MemberExpression" as const,
-            object: Object.freeze({ type: "Identifier" as const, name: "fn", start: 0, end: 0 }),
-            property: Object.freeze({ type: "Identifier" as const, name: "apply", start: 0, end: 0 }),
-            computed: false,
+      declarations: Object.freeze([
+        Object.freeze({
+          type: "VariableDeclarator" as const,
+          id: Object.freeze({
+            type: "Identifier" as const,
+            name: "result",
+            start: 0,
+            end: 0,
+          }),
+          init: Object.freeze({
+            type: "CallExpression" as const,
+            callee: Object.freeze({
+              type: "MemberExpression" as const,
+              object: Object.freeze({
+                type: "Identifier" as const,
+                name: "fn",
+                start: 0,
+                end: 0,
+              }),
+              property: Object.freeze({
+                type: "Identifier" as const,
+                name: "apply",
+                start: 0,
+                end: 0,
+              }),
+              computed: false,
+              optional: false,
+              start: 0,
+              end: 0,
+            }) as unknown as Expression,
+            arguments: Object.freeze([
+              Object.freeze({
+                type: "Literal" as const,
+                value: null,
+                raw: "null",
+                start: 0,
+                end: 0,
+              }) as unknown as Expression,
+              Object.freeze({
+                type: "Identifier" as const,
+                name: "args",
+                start: 0,
+                end: 0,
+              }) as unknown as Expression,
+            ]),
             optional: false,
             start: 0,
             end: 0,
           }) as unknown as Expression,
-          arguments: Object.freeze([
-            Object.freeze({ type: "Literal" as const, value: null, raw: "null", start: 0, end: 0 }) as unknown as Expression,
-            Object.freeze({ type: "Identifier" as const, name: "args", start: 0, end: 0 }) as unknown as Expression,
-          ]),
-          optional: false,
           start: 0,
           end: 0,
-        }) as unknown as Expression,
-        start: 0,
-        end: 0,
-      })]),
+        }),
+      ]),
       kind: "let" as const,
       start: 0,
       end: 0,
@@ -477,11 +541,26 @@ const makeTrampolineModule = (): GeneratedModule => {
       test: Object.freeze({
         type: "LogicalExpression" as const,
         operator: "&&",
-        left: Object.freeze({ type: "Identifier" as const, name: "result", start: 0, end: 0 }),
+        left: Object.freeze({
+          type: "Identifier" as const,
+          name: "result",
+          start: 0,
+          end: 0,
+        }),
         right: Object.freeze({
           type: "MemberExpression" as const,
-          object: Object.freeze({ type: "Identifier" as const, name: "result", start: 0, end: 0 }),
-          property: Object.freeze({ type: "Identifier" as const, name: "__thunk", start: 0, end: 0 }),
+          object: Object.freeze({
+            type: "Identifier" as const,
+            name: "result",
+            start: 0,
+            end: 0,
+          }),
+          property: Object.freeze({
+            type: "Identifier" as const,
+            name: "__thunk",
+            start: 0,
+            end: 0,
+          }),
           computed: false,
           optional: false,
           start: 0,
@@ -492,26 +571,38 @@ const makeTrampolineModule = (): GeneratedModule => {
       }) as unknown as Expression,
       body: Object.freeze({
         type: "BlockStatement" as const,
-        body: Object.freeze([Object.freeze({
-          type: "ExpressionStatement" as const,
-          expression: Object.freeze({
-            type: "AssignmentExpression" as const,
-            operator: "=",
-            left: Object.freeze({ type: "Identifier" as const, name: "result", start: 0, end: 0 }),
-            right: Object.freeze({
-              type: "CallExpression" as const,
-              callee: Object.freeze({ type: "Identifier" as const, name: "result", start: 0, end: 0 }),
-              arguments: Object.freeze([]),
-              optional: false,
+        body: Object.freeze([
+          Object.freeze({
+            type: "ExpressionStatement" as const,
+            expression: Object.freeze({
+              type: "AssignmentExpression" as const,
+              operator: "=",
+              left: Object.freeze({
+                type: "Identifier" as const,
+                name: "result",
+                start: 0,
+                end: 0,
+              }),
+              right: Object.freeze({
+                type: "CallExpression" as const,
+                callee: Object.freeze({
+                  type: "Identifier" as const,
+                  name: "result",
+                  start: 0,
+                  end: 0,
+                }),
+                arguments: Object.freeze([]),
+                optional: false,
+                start: 0,
+                end: 0,
+              }),
               start: 0,
               end: 0,
-            }),
+            }) as unknown as Expression,
             start: 0,
             end: 0,
-          }) as unknown as Expression,
-          start: 0,
-          end: 0,
-        })]),
+          }),
+        ]),
         start: 0,
         end: 0,
       }),
@@ -521,7 +612,12 @@ const makeTrampolineModule = (): GeneratedModule => {
     // return result;
     Object.freeze({
       type: "ReturnStatement" as const,
-      argument: Object.freeze({ type: "Identifier" as const, name: "result", start: 0, end: 0 }) as unknown as Expression,
+      argument: Object.freeze({
+        type: "Identifier" as const,
+        name: "result",
+        start: 0,
+        end: 0,
+      }) as unknown as Expression,
       start: 0,
       end: 0,
     }),
@@ -529,10 +625,25 @@ const makeTrampolineModule = (): GeneratedModule => {
 
   const trampolineFn: FunctionDeclaration = Object.freeze({
     type: "FunctionDeclaration" as const,
-    id: Object.freeze({ type: "Identifier" as const, name: "__trampoline", start: 0, end: 0 }),
+    id: Object.freeze({
+      type: "Identifier" as const,
+      name: "__trampoline",
+      start: 0,
+      end: 0,
+    }),
     params: Object.freeze([
-      Object.freeze({ type: "Identifier" as const, name: "fn", start: 0, end: 0 }),
-      Object.freeze({ type: "Identifier" as const, name: "args", start: 0, end: 0 }),
+      Object.freeze({
+        type: "Identifier" as const,
+        name: "fn",
+        start: 0,
+        end: 0,
+      }),
+      Object.freeze({
+        type: "Identifier" as const,
+        name: "args",
+        start: 0,
+        end: 0,
+      }),
     ]),
     body: Object.freeze({
       type: "BlockStatement" as const,
@@ -655,11 +766,20 @@ const wrapWithTrampoline = (fn: FunctionDeclaration): FunctionDeclaration => {
   const innerName = `__${name}_impl`;
 
   // Create the inner implementation that returns thunks for recursive calls
-  const rewrittenBody = rewriteRecursiveCallsAsThunks(fn.body.body, name, innerName);
+  const rewrittenBody = rewriteRecursiveCallsAsThunks(
+    fn.body.body,
+    name,
+    innerName,
+  );
 
   const innerFn: Statement = Object.freeze({
     type: "FunctionDeclaration" as const,
-    id: Object.freeze({ type: "Identifier" as const, name: innerName, start: 0, end: 0 }),
+    id: Object.freeze({
+      type: "Identifier" as const,
+      name: innerName,
+      start: 0,
+      end: 0,
+    }),
     params: fn.params,
     body: Object.freeze({
       type: "BlockStatement" as const,
@@ -678,14 +798,30 @@ const wrapWithTrampoline = (fn: FunctionDeclaration): FunctionDeclaration => {
     type: "ReturnStatement" as const,
     argument: Object.freeze({
       type: "CallExpression" as const,
-      callee: Object.freeze({ type: "Identifier" as const, name: "__trampoline", start: 0, end: 0 }),
+      callee: Object.freeze({
+        type: "Identifier" as const,
+        name: "__trampoline",
+        start: 0,
+        end: 0,
+      }),
       arguments: Object.freeze([
-        Object.freeze({ type: "Identifier" as const, name: innerName, start: 0, end: 0 }) as unknown as Expression,
+        Object.freeze({
+          type: "Identifier" as const,
+          name: innerName,
+          start: 0,
+          end: 0,
+        }) as unknown as Expression,
         Object.freeze({
           type: "ArrayExpression" as const,
           elements: Object.freeze(
-            fn.params.map((p) =>
-              Object.freeze({ type: "Identifier" as const, name: (p as Identifier).name, start: 0, end: 0 }) as unknown as Expression,
+            fn.params.map(
+              (p) =>
+                Object.freeze({
+                  type: "Identifier" as const,
+                  name: (p as Identifier).name,
+                  start: 0,
+                  end: 0,
+                }) as unknown as Expression,
             ),
           ),
           start: 0,
@@ -739,7 +875,12 @@ const rewriteRecursiveCallsAsThunks = (
         const callArgs = (arg as CallExpression).arguments;
         const thunkBody: Expression = Object.freeze({
           type: "CallExpression" as const,
-          callee: Object.freeze({ type: "Identifier" as const, name: implName, start: 0, end: 0 }),
+          callee: Object.freeze({
+            type: "Identifier" as const,
+            name: implName,
+            start: 0,
+            end: 0,
+          }),
           arguments: callArgs,
           optional: false,
           start: 0,
@@ -764,13 +905,20 @@ const rewriteRecursiveCallsAsThunks = (
           body: Object.freeze([
             Object.freeze({
               type: "VariableDeclaration" as const,
-              declarations: Object.freeze([Object.freeze({
-                type: "VariableDeclarator" as const,
-                id: Object.freeze({ type: "Identifier" as const, name: "__t", start: 0, end: 0 }),
-                init: thunkFn,
-                start: 0,
-                end: 0,
-              })]),
+              declarations: Object.freeze([
+                Object.freeze({
+                  type: "VariableDeclarator" as const,
+                  id: Object.freeze({
+                    type: "Identifier" as const,
+                    name: "__t",
+                    start: 0,
+                    end: 0,
+                  }),
+                  init: thunkFn,
+                  start: 0,
+                  end: 0,
+                }),
+              ]),
               kind: "const" as const,
               start: 0,
               end: 0,
@@ -782,14 +930,30 @@ const rewriteRecursiveCallsAsThunks = (
                 operator: "=",
                 left: Object.freeze({
                   type: "MemberExpression" as const,
-                  object: Object.freeze({ type: "Identifier" as const, name: "__t", start: 0, end: 0 }),
-                  property: Object.freeze({ type: "Identifier" as const, name: "__thunk", start: 0, end: 0 }),
+                  object: Object.freeze({
+                    type: "Identifier" as const,
+                    name: "__t",
+                    start: 0,
+                    end: 0,
+                  }),
+                  property: Object.freeze({
+                    type: "Identifier" as const,
+                    name: "__thunk",
+                    start: 0,
+                    end: 0,
+                  }),
                   computed: false,
                   optional: false,
                   start: 0,
                   end: 0,
                 }),
-                right: Object.freeze({ type: "Literal" as const, value: true, raw: "true", start: 0, end: 0 }),
+                right: Object.freeze({
+                  type: "Literal" as const,
+                  value: true,
+                  raw: "true",
+                  start: 0,
+                  end: 0,
+                }),
                 start: 0,
                 end: 0,
               }) as unknown as Expression,
@@ -798,7 +962,12 @@ const rewriteRecursiveCallsAsThunks = (
             }),
             Object.freeze({
               type: "ReturnStatement" as const,
-              argument: Object.freeze({ type: "Identifier" as const, name: "__t", start: 0, end: 0 }) as unknown as Expression,
+              argument: Object.freeze({
+                type: "Identifier" as const,
+                name: "__t",
+                start: 0,
+                end: 0,
+              }) as unknown as Expression,
               start: 0,
               end: 0,
             }),
@@ -812,12 +981,26 @@ const rewriteRecursiveCallsAsThunks = (
     // Recurse into if/else
     if (stmt.type === "IfStatement") {
       const ifStmt = stmt as unknown as {
-        type: string; test: Expression; consequent: Statement; alternate: Statement | null;
-        start: number; end: number;
+        type: string;
+        test: Expression;
+        consequent: Statement;
+        alternate: Statement | null;
+        start: number;
+        end: number;
       };
-      const newCon = rewriteThunksInBlock(ifStmt.consequent, originalName, implName);
-      const newAlt = ifStmt.alternate ? rewriteThunksInBlock(ifStmt.alternate, originalName, implName) : null;
-      return Object.freeze({ ...ifStmt, consequent: newCon, alternate: newAlt }) as unknown as Statement;
+      const newCon = rewriteThunksInBlock(
+        ifStmt.consequent,
+        originalName,
+        implName,
+      );
+      const newAlt = ifStmt.alternate
+        ? rewriteThunksInBlock(ifStmt.alternate, originalName, implName)
+        : null;
+      return Object.freeze({
+        ...ifStmt,
+        consequent: newCon,
+        alternate: newAlt,
+      }) as unknown as Statement;
     }
 
     return stmt;
@@ -833,16 +1016,24 @@ const rewriteThunksInBlock = (
     const block = stmt as BlockStatement;
     return Object.freeze({
       type: "BlockStatement" as const,
-      body: Object.freeze(rewriteRecursiveCallsAsThunks(block.body, originalName, implName)),
+      body: Object.freeze(
+        rewriteRecursiveCallsAsThunks(block.body, originalName, implName),
+      ),
       start: 0,
       end: 0,
     });
   }
-  const rewritten = rewriteRecursiveCallsAsThunks([stmt], originalName, implName);
-  return rewritten.length === 1 ? rewritten[0] : Object.freeze({
-    type: "BlockStatement" as const,
-    body: Object.freeze(rewritten),
-    start: 0,
-    end: 0,
-  });
+  const rewritten = rewriteRecursiveCallsAsThunks(
+    [stmt],
+    originalName,
+    implName,
+  );
+  return rewritten.length === 1
+    ? rewritten[0]
+    : Object.freeze({
+        type: "BlockStatement" as const,
+        body: Object.freeze(rewritten),
+        start: 0,
+        end: 0,
+      });
 };

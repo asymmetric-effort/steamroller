@@ -3,7 +3,8 @@ import { reorderStatements } from "../../../src/optimize/byte-reorder.js";
 import { parse } from "../../../src/parser/parser.js";
 import type { Program } from "../../../src/ast/types.js";
 
-const parseProgram = (code: string): Program => parse(code, { sourceType: "module" });
+const parseProgram = (code: string): Program =>
+  parse(code, { sourceType: "module" });
 
 describe("reorderStatements", () => {
   it("groups similar hoisted function declarations together", () => {
@@ -20,8 +21,12 @@ describe("reorderStatements", () => {
 
     // Functions should be grouped before const declarations
     const types = reordered.body.map((s) => s.type);
-    const fnIndices = types.map((t, i) => t === "FunctionDeclaration" ? i : -1).filter((i) => i >= 0);
-    const varIndices = types.map((t, i) => t === "VariableDeclaration" ? i : -1).filter((i) => i >= 0);
+    const fnIndices = types
+      .map((t, i) => (t === "FunctionDeclaration" ? i : -1))
+      .filter((i) => i >= 0);
+    const varIndices = types
+      .map((t, i) => (t === "VariableDeclaration" ? i : -1))
+      .filter((i) => i >= 0);
 
     // All functions should come before all variables
     const maxFn = Math.max(...fnIndices);
@@ -90,7 +95,9 @@ describe("reorderStatements", () => {
     const reorderedOutput = emitMinified(reordered);
 
     // Reordered output should not be larger than original
-    expect(reorderedOutput.length).toBeLessThanOrEqual(originalOutput.length + 5); // small tolerance for whitespace
+    expect(reorderedOutput.length).toBeLessThanOrEqual(
+      originalOutput.length + 5,
+    ); // small tolerance for whitespace
   });
 
   it("fingerprints functions with operator-containing expressions differently", () => {
@@ -125,7 +132,9 @@ describe("reorderStatements", () => {
   });
 
   it("creates an OptimizationPass for the fixed-point loop", () => {
-    const { createByteReorderPass } = require("../../../src/optimize/byte-reorder.ts");
+    const {
+      createByteReorderPass,
+    } = require("../../../src/optimize/byte-reorder.ts");
     const pass = createByteReorderPass();
     expect(pass.name).toBe("byte-reorder");
     expect(typeof pass.transform).toBe("function");

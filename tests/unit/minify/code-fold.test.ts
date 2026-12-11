@@ -124,7 +124,8 @@ describe("foldCode", () => {
     });
 
     it("returns program unchanged when no repeated bodies exist", () => {
-      const code = "function a() { return 1; }\nfunction b() { return 'hello'; }";
+      const code =
+        "function a() { return 1; }\nfunction b() { return 'hello'; }";
       const ast = parseProgram(code);
       const folded = foldCode(ast);
 

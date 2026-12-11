@@ -143,7 +143,8 @@ export const runFixedPointLoop = (
     const order = shuffleIndices(passes.length, seed);
 
     let current = program;
-    let currentSize = bestSize === estimateSize(program) ? bestSize : estimateSize(current);
+    let currentSize =
+      bestSize === estimateSize(program) ? bestSize : estimateSize(current);
     let iterations = 0;
 
     // Fixed-point loop: iterate until convergence or cap
