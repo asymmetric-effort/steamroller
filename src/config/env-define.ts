@@ -50,6 +50,11 @@ export const buildDefineMap = (
   // process.env.NODE_ENV compatibility
   map.set("process.env.NODE_ENV", mode);
 
+  // HMR: import.meta.hot is undefined in production (enables DCE of HMR code)
+  if (isProd) {
+    map.set("import.meta.hot", null);
+  }
+
   // Auto-inject STEAMROLLER_-prefixed env vars
   if (typeof process !== "undefined" && process.env) {
     for (const [key, value] of Object.entries(process.env)) {

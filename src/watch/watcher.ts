@@ -94,7 +94,14 @@ export class RollupWatcherImpl {
         ? [options.output]
         : [];
 
-    this.fileWatcher = new FileWatcher(options.watch);
+    // Default: exclude node_modules from watching
+    const watchOpts = options.watch ?? {};
+    const defaultExclude = ["**/node_modules/**", "**/.git/**"];
+    const watchConfig: FileWatcherOptions = {
+      ...watchOpts,
+      exclude: watchOpts.exclude ?? defaultExclude,
+    };
+    this.fileWatcher = new FileWatcher(watchConfig);
     this.fileWatcher.on((filePath, event) => {
       this.handleChange(filePath, event);
     });

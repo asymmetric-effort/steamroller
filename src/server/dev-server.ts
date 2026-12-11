@@ -20,6 +20,8 @@ import {
   createTransformMiddleware,
   createHtmlFallbackMiddleware,
   createProxyMiddleware,
+  createCorsMiddleware,
+  createSourceMapMiddleware,
   composeMiddleware,
   type Middleware,
   type TransformFn,
@@ -54,7 +56,7 @@ type EventListener = (...args: ReadonlyArray<unknown>) => void;
  * Development server instance with HMR support.
  */
 export class DevServer {
-  readonly port: number;
+  port: number;
   readonly host: string;
   readonly root: string;
   readonly moduleGraph: ModuleGraph;
@@ -80,7 +82,18 @@ export class DevServer {
     // Build middleware stack
     const middlewares: Middleware[] = [];
 
-    // Transform middleware first (for JS/TS/CSS)
+    // CORS middleware first
+    middlewares.push(createCorsMiddleware());
+
+    // Source map serving
+    middlewares.push(
+      createSourceMapMiddleware({
+        root: this.root,
+        fileStore: this.fileStore,
+      }),
+    );
+
+    // Transform middleware (for JS/TS/CSS)
     middlewares.push(
       createTransformMiddleware({
         root: this.root,
@@ -204,16 +217,30 @@ export class DevServer {
         return;
       }
 
-      this.httpServer.on("error", (err) => {
-        this.emit("error", err);
-        reject(err);
-      });
+      const maxRetries = 10;
+      let attempts = 0;
 
-      this.httpServer.listen(this.port, this.host, () => {
-        this.isListening = true;
-        this.emit("listening");
-        resolvePromise();
-      });
+      const tryListen = (): void => {
+        this.httpServer.once("error", (err: NodeJS.ErrnoException) => {
+          if (err.code === "EADDRINUSE" && attempts < maxRetries) {
+            attempts++;
+            this.port++;
+            process.stdout.write(`Port in use, trying ${this.port}...\n`);
+            this.httpServer.listen(this.port, this.host);
+          } else {
+            this.emit("error", err);
+            reject(err);
+          }
+        });
+
+        this.httpServer.listen(this.port, this.host, () => {
+          this.isListening = true;
+          this.emit("listening");
+          resolvePromise();
+        });
+      };
+
+      tryListen();
     });
   }
 

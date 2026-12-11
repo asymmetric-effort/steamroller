@@ -26,6 +26,8 @@ export interface CSSPluginOptions {
   readonly minify?: boolean;
   /** Whether to enable CSS Modules for .module.css files. Default: true. */
   readonly modules?: boolean;
+  /** Banner string to prepend to all CSS output. */
+  readonly banner?: string;
 }
 
 /**
@@ -156,6 +158,7 @@ const processCSSSync = (
 export const cssPlugin = (options?: CSSPluginOptions): Plugin => {
   const minify = options?.minify ?? false;
   const enableModules = options?.modules ?? true;
+  const cssBanner = options?.banner ?? "";
   const collectedCSS = new Map<string, string>();
   /** Cache of CSS Module mappings by file path, for cross-file composes resolution. */
   const moduleMappings = new Map<string, CSSModuleMapping>();
@@ -224,16 +227,17 @@ export const cssPlugin = (options?: CSSPluginOptions): Plugin => {
     },
 
     generateBundle() {
-      // Emit collected CSS as assets
+      // Emit collected CSS as assets with optional banner
       for (const [id, css] of collectedCSS) {
         const fileName = id
           .replace(/^.*\//, "")
           .replace(/\.module\.css$/, ".css");
+        const finalCss = cssBanner ? cssBanner + "\n" + css : css;
         if (typeof this?.emitFile === "function") {
           this.emitFile({
             type: "asset",
             name: fileName,
-            source: css,
+            source: finalCss,
           });
         }
       }

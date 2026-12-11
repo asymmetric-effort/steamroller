@@ -50,6 +50,8 @@ export const generateHmrRuntime = (
       location.reload();
     } else if (msg.type === "css-update") {
       handleCssUpdate(msg);
+    } else if (msg.type === "prune") {
+      handlePrune(msg);
     } else if (msg.type === "connected") {
       console.log("[steamroller] Connected to HMR server");
     }
@@ -92,12 +94,26 @@ export const generateHmrRuntime = (
     }
   }
 
+  function handlePrune(msg) {
+    var paths = msg.paths || [];
+    for (var i = 0; i < paths.length; i++) {
+      var entry = registry.get(paths[i]);
+      if (entry && entry.pruneCallbacks) {
+        for (var j = 0; j < entry.pruneCallbacks.length; j++) {
+          entry.pruneCallbacks[j](entry.data);
+        }
+      }
+      registry.delete(paths[i]);
+    }
+  }
+
   // import.meta.hot API
   function createHotContext(ownerPath) {
     if (!registry.has(ownerPath)) {
       registry.set(ownerPath, {
         callbacks: [],
         disposeCallbacks: [],
+        pruneCallbacks: [],
         data: {},
         isAccepted: false,
         isInvalidated: false
@@ -118,6 +134,11 @@ export const generateHmrRuntime = (
       dispose: function(cb) {
         if (typeof cb === "function") {
           entry.disposeCallbacks.push(cb);
+        }
+      },
+      prune: function(cb) {
+        if (typeof cb === "function") {
+          entry.pruneCallbacks.push(cb);
         }
       },
       invalidate: function() {
