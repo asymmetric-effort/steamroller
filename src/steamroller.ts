@@ -805,6 +805,7 @@ export const rollup = async (
     inputOptions: finalOptions,
     fileEmitter,
     optimizationSeed,
+    manifestPath: finalOptions.manifestPath,
   };
 
   return createRollupBuild(buildState);

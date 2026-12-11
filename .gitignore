@@ -28,3 +28,4 @@ coverage/
 *.swp
 *.swo
 package-lock.json
+build-manifest.json

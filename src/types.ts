@@ -352,6 +352,8 @@ export interface InputOptions {
   readonly strictDeprecations?: boolean;
   readonly strict?: boolean;
   readonly optimizationSeeds?: number;
+  /** Path for the build manifest file. Set to false to disable. */
+  readonly manifestPath?: string | false;
   readonly treeshake?: boolean | TreeshakingPreset | TreeshakingOptions;
   /** Whether to use native (Rust) bindings for performance-critical paths.
    *  - `true`: require native bindings (error if unavailable)
@@ -887,6 +889,7 @@ export interface NormalizedInputOptions {
   readonly strictDeprecations: boolean;
   readonly strict: boolean;
   readonly optimizationSeeds: number;
+  readonly manifestPath: string | false;
   readonly treeshake: false | NormalizedTreeshakingOptions;
 }
 

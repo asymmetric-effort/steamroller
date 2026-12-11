@@ -34,6 +34,7 @@ const KNOWN_INPUT_OPTIONS: ReadonlyArray<string> = [
   "strictDeprecations",
   "strict",
   "optimizationSeeds",
+  "manifestPath",
   "treeshake",
 ];
 
