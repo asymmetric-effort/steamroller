@@ -355,6 +355,57 @@ describe("Guard framework", () => {
     });
   });
 
+  describe("bounds guard actually checks at runtime (E6.3 AC2)", () => {
+    it("emits __sr_checkBounds that throws on OOB access", () => {
+      const code = "function f(arr, i) { return arr[i]; }";
+      const ast = parseProgram(code);
+
+      const { program } = insertGuards(ast);
+      const output = emitMinified(program);
+
+      // Must contain __sr_checkBounds function that checks bounds
+      expect(output).toContain("function __sr_checkBounds");
+      expect(output).toContain("arr.length");
+      expect(output).toContain("throw");
+      expect(output).toContain("RangeError");
+
+      // The array access must use __sr_checkBounds
+      expect(output).toContain("arr[__sr_checkBounds(arr,i)]");
+    });
+  });
+
+  describe("number proof generation (E6.2 AC5)", () => {
+    it("literal division with non-zero divisor is proven safe", () => {
+      const code = "const x = 10 / 2;";
+      const ast = parseProgram(code);
+
+      const { stats } = insertGuards(ast);
+
+      expect(stats.proven).toBe(1);
+      expect(stats.guarded).toBe(0);
+    });
+
+    it("literal division by zero is NOT proven safe", () => {
+      const code = "const x = 10 / 0;";
+      const ast = parseProgram(code);
+
+      const { stats } = insertGuards(ast);
+
+      // 0 divisor → not proven safe → guarded
+      expect(stats.guarded).toBe(1);
+      expect(stats.proven).toBe(0);
+    });
+
+    it("variable division is NOT proven safe", () => {
+      const code = "const x = a / b;";
+      const ast = parseProgram(code);
+
+      const { stats } = insertGuards(ast);
+
+      expect(stats.guarded).toBe(1);
+    });
+  });
+
   describe("automatic proof generation", () => {
     it("for-loop bounded by arr.length → no bounds check", () => {
       const code =
