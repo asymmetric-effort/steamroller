@@ -154,19 +154,33 @@ describe("assetLoader plugin", () => {
     expect(result).toBeNull();
   });
 
-  it("load emits asset URL for standard imports", () => {
+  it("load inlines images by default as data URL", () => {
     const content = Buffer.from("PNG file content");
     vi.mocked(fs.readFileSync).mockReturnValue(content as unknown as string);
 
     const plugin = assetLoader();
     const result = (plugin.load as (id: string) => unknown)(
       "/path/to/logo.png",
+    ) as { code: string };
+
+    expect(result).not.toBeNull();
+    expect(result.code).toContain("export default");
+    expect(result.code).toContain("data:image/png;base64,");
+  });
+
+  it("load emits asset URL for non-image imports (fonts)", () => {
+    const content = Buffer.from("font file content");
+    vi.mocked(fs.readFileSync).mockReturnValue(content as unknown as string);
+
+    const plugin = assetLoader();
+    const result = (plugin.load as (id: string) => unknown)(
+      "/path/to/font.woff2",
     ) as { code: string; meta: Record<string, unknown> };
 
     expect(result).not.toBeNull();
     expect(result.code).toContain("export default");
-    expect(result.code).toContain("assets/logo-");
-    expect(result.code).toContain(".png");
+    expect(result.code).toContain("assets/font-");
+    expect(result.code).toContain(".woff2");
     expect(result.meta).toBeDefined();
     expect(result.meta.asset).toBeDefined();
   });
@@ -213,16 +227,16 @@ describe("assetLoader plugin", () => {
     expect(result).toBeNull();
   });
 
-  it("supports custom output directory", () => {
-    const content = Buffer.from("image data");
+  it("supports custom output directory for non-inlined assets", () => {
+    const content = Buffer.from("font data");
     vi.mocked(fs.readFileSync).mockReturnValue(content as unknown as string);
 
     const plugin = assetLoader({ outputDir: "static" });
     const result = (plugin.load as (id: string) => unknown)(
-      "/path/to/img.png",
+      "/path/to/font.ttf",
     ) as { code: string };
 
-    expect(result.code).toContain("static/img-");
+    expect(result.code).toContain("static/font-");
   });
 
   it("resolveId returns null for all inputs", () => {
@@ -233,12 +247,12 @@ describe("assetLoader plugin", () => {
   });
 
   it("generateBundle emits collected assets into the bundle", () => {
-    const content = Buffer.from("PNG file content");
+    const content = Buffer.from("font file content");
     vi.mocked(fs.readFileSync).mockReturnValue(content as unknown as string);
 
     const plugin = assetLoader();
-    // Load an asset to collect it
-    (plugin.load as (id: string) => unknown)("/path/to/logo.png");
+    // Load a non-inlined asset (font) to collect it
+    (plugin.load as (id: string) => unknown)("/path/to/font.woff2");
 
     // Call generateBundle with a mutable bundle object
     const bundle: Record<string, unknown> = {};
@@ -252,7 +266,7 @@ describe("assetLoader plugin", () => {
     // The asset should appear in the bundle
     const keys = Object.keys(bundle);
     expect(keys.length).toBe(1);
-    expect(keys[0]).toMatch(/^assets\/logo-[0-9a-f]+\.png$/);
+    expect(keys[0]).toMatch(/^assets\/font-[0-9a-f]+\.woff2$/);
 
     const asset = bundle[keys[0]] as {
       type: string;
@@ -261,7 +275,7 @@ describe("assetLoader plugin", () => {
     };
     expect(asset.type).toBe("asset");
     expect(asset.source).toEqual(content);
-    expect(asset.fileName).toMatch(/^assets\/logo-[0-9a-f]+\.png$/);
+    expect(asset.fileName).toMatch(/^assets\/font-[0-9a-f]+\.woff2$/);
   });
 
   it("generateBundle does not emit inline or raw assets", () => {

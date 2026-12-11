@@ -56,7 +56,7 @@ export interface JsxFragmentNode extends RollupAstNode {
 
 const DEFAULT_FACTORY = "React.createElement";
 const DEFAULT_FRAGMENT = "React.Fragment";
-const DEFAULT_IMPORT_SOURCE = "react/jsx-runtime";
+const DEFAULT_IMPORT_SOURCE = "specifyjs/jsx-runtime";
 
 /**
  * Serialize a JSX attribute value to a string expression.
@@ -230,6 +230,112 @@ export const getJsxImportSource = (options: JsxTransformOptions): string => {
 };
 
 /**
+ * Check if a JSX element is fully static (no dynamic props, no expression children).
+ * Static elements can be hoisted out of render functions.
+ */
+const isStaticJsxElement = (node: Record<string, unknown>): boolean => {
+  if (node.type === "JSXFragment") return false;
+  if (node.type !== "JSXElement") return false;
+
+  const opening = node.openingElement as Record<string, unknown> | undefined;
+  if (!opening) return false;
+
+  const attrs = opening.attributes as ReadonlyArray<Record<string, unknown>>;
+  if (attrs) {
+    for (const attr of attrs) {
+      if (attr.type === "JSXSpreadAttribute") return false;
+      const value = (attr as { value?: Record<string, unknown> }).value;
+      // Expression container values are dynamic
+      if (
+        value &&
+        typeof value === "object" &&
+        (value as Record<string, unknown>).type === "JSXExpressionContainer"
+      )
+        return false;
+    }
+  }
+
+  const children = node.children as
+    ReadonlyArray<Record<string, unknown>> | undefined;
+  if (children) {
+    for (const child of children) {
+      if (child.type === "JSXExpressionContainer") return false;
+      if (child.type === "JSXElement" && !isStaticJsxElement(child))
+        return false;
+    }
+  }
+
+  return true;
+};
+
+/** Counter for generating unique hoisted variable names. */
+let hoistCounter = 0;
+
+/**
+ * Hoist static JSX elements to module-level constants.
+ * Static elements (no dynamic props, no expression children) are extracted
+ * into top-level const declarations to avoid re-creation on every render.
+ *
+ * @param source - The source code after JSX transformation.
+ * @param ast - The original AST with JSX nodes (before transform).
+ * @param options - JSX transform options.
+ * @returns The source with static elements hoisted.
+ */
+export const hoistStaticJsx = (
+  source: string,
+  ast: Record<string, unknown>,
+  options?: Partial<JsxTransformOptions>,
+): string => {
+  const opts: JsxTransformOptions = {
+    mode: options?.mode ?? "react-jsx",
+    factory: options?.factory,
+    fragment: options?.fragment,
+    importSource: options?.importSource,
+  };
+
+  const jsxNodes: Array<{
+    start: number;
+    end: number;
+    type: string;
+    node: Record<string, unknown>;
+  }> = [];
+  collectJsxNodes(ast, jsxNodes);
+
+  const staticNodes = jsxNodes.filter((n) => isStaticJsxElement(n.node));
+  if (staticNodes.length === 0) return source;
+
+  // Sort descending by start position for safe replacement
+  staticNodes.sort((a, b) => b.start - a.start);
+
+  const hoisted: Array<{ name: string; value: string }> = [];
+  let result = source;
+
+  for (const entry of staticNodes) {
+    let transformed: string;
+    if (entry.type === "JSXElement") {
+      transformed = transformJsxElement(
+        entry.node as unknown as JsxElementNode,
+        opts,
+      );
+    } else {
+      continue; // Fragments are not hoisted
+    }
+
+    const varName = `__sr_static_jsx_${hoistCounter++}`;
+    hoisted.push({ name: varName, value: transformed });
+    result = result.slice(0, entry.start) + varName + result.slice(entry.end);
+  }
+
+  if (hoisted.length === 0) return result;
+
+  // Prepend hoisted declarations at the top of the module
+  const declarations = hoisted
+    .map((h) => `const ${h.name} = ${h.value};`)
+    .join("\n");
+  return declarations + "\n" + result;
+};
+
+/**
  * Walk an AST to find all JSXElement and JSXFragment nodes.
  * Returns them in reverse source order so replacements don't shift positions.
  */
@@ -292,7 +398,7 @@ export const transformJsxSource = (
   options?: Partial<JsxTransformOptions>,
 ): string => {
   const opts: JsxTransformOptions = {
-    mode: options?.mode ?? "react",
+    mode: options?.mode ?? "react-jsx",
     factory: options?.factory,
     fragment: options?.fragment,
     importSource: options?.importSource,

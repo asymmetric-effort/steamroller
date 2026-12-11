@@ -16,6 +16,7 @@ import { wasmLoader } from "./wasm-loader.js";
 import type { WASMLoaderOptions } from "./wasm-loader.js";
 import { yamlLoader } from "./yaml-loader.js";
 import { csvLoader } from "./csv-loader.js";
+import { xmlLoader } from "./xml-loader.js";
 
 export { jsonLoader } from "./json-loader.js";
 export type { JSONLoaderOptions } from "./json-loader.js";
@@ -50,6 +51,9 @@ export { isYAMLFile, parseSimpleYAML } from "./yaml-loader.js";
 export { csvLoader } from "./csv-loader.js";
 export { isCSVFile, parseCSV, csvToObjects } from "./csv-loader.js";
 
+export { xmlLoader } from "./xml-loader.js";
+export { isXMLFile, parseSimpleXML } from "./xml-loader.js";
+
 /** Options for configuring built-in loaders. */
 export interface BuiltinLoaderOptions {
   /** Enable the JSON loader. Default: true */
@@ -64,6 +68,8 @@ export interface BuiltinLoaderOptions {
   readonly yaml?: boolean;
   /** Enable the CSV loader. Default: true */
   readonly csv?: boolean;
+  /** Enable the XML loader. Default: true */
+  readonly xml?: boolean;
 }
 
 /**
@@ -116,6 +122,12 @@ export const createBuiltinLoaders = (
   const csvOpt = options?.csv ?? true;
   if (csvOpt !== false) {
     plugins.push(csvLoader());
+  }
+
+  // XML loader
+  const xmlOpt = options?.xml ?? true;
+  if (xmlOpt !== false) {
+    plugins.push(xmlLoader());
   }
 
   return plugins;

@@ -14,7 +14,10 @@
 import type { Plugin, TransformResult } from "../types.js";
 import { parse } from "../parser/parser.js";
 import { transformTypeScript } from "../transforms/typescript-transform.js";
-import { transformJsxSource } from "../codegen/jsx-transform.js";
+import {
+  transformJsxSource,
+  hoistStaticJsx,
+} from "../codegen/jsx-transform.js";
 
 /** Unsupported TypeScript features that require a full compiler. */
 const UNSUPPORTED_PATTERNS: ReadonlyArray<{
@@ -638,9 +641,19 @@ export const transformTypescriptAST = (
           sourceType: "module",
           jsx: true,
         });
-        result = transformJsxSource(
+        // Hoist static JSX elements before transforming all JSX
+        result = hoistStaticJsx(
           result,
           jsAst as unknown as Record<string, unknown>,
+        );
+        // Re-parse after hoisting and transform remaining JSX
+        const jsAst2 = parse(result, {
+          sourceType: "module",
+          jsx: true,
+        });
+        result = transformJsxSource(
+          result,
+          jsAst2 as unknown as Record<string, unknown>,
         );
       } catch {
         // If JSX transform fails, return the type-stripped result as-is
