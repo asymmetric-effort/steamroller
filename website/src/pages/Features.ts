@@ -4,7 +4,7 @@ export function Features(): ReturnType<typeof createElement> {
   useHead({
     title: "Features \u2014 Steamroller",
     description:
-      "Full feature list for Steamroller: tree-shaking, code splitting, 6 output formats, 27-hook plugin system, source maps, watch mode.",
+      "Full feature list for Steamroller: TypeScript-only input, zstd delivery, safety guards, strict mode, tree-shaking, load planner, diagnostics.",
     canonical: "https://steamroller.asymmetric-effort.com/#/features",
   });
 
@@ -15,7 +15,7 @@ export function Features(): ReturnType<typeof createElement> {
     createElement(
       "p",
       { className: "page-subtitle" },
-      "Everything rollup does, steamroller does \u2014 with zero dependencies.",
+      "A TypeScript-only optimizer for SpecifyJS with esbuild/Rollup/Vite parity.",
     ),
 
     createElement(
@@ -32,31 +32,17 @@ export function Features(): ReturnType<typeof createElement> {
             "tr",
             null,
             createElement("th", null, "Format"),
-            createElement("th", null, "Aliases"),
             createElement("th", null, "Description"),
           ),
         ),
         createElement(
           "tbody",
           null,
-          formatRow("es", "esm, module", "ES modules with import/export"),
-          formatRow("cjs", "commonjs", "CommonJS with require/module.exports"),
-          formatRow(
-            "umd",
-            "\u2014",
-            "Universal Module Definition (CJS + AMD + global)",
-          ),
-          formatRow(
-            "amd",
-            "\u2014",
-            "Asynchronous Module Definition (RequireJS)",
-          ),
+          formatRow("es", "ES modules with import/export (default)"),
           formatRow(
             "iife",
-            "\u2014",
-            "Immediately Invoked Function Expression",
+            "Immediately Invoked Function Expression (for bootstrap)",
           ),
-          formatRow("system", "systemjs", "SystemJS register format"),
         ),
       ),
     ),
@@ -69,41 +55,37 @@ export function Features(): ReturnType<typeof createElement> {
         "ul",
         { className: "feature-list" },
         li(
+          "TypeScript-only input \u2014 type annotations stripped, enums and namespaces compiled",
+        ),
+        li("Zstd single-stream delivery at 64 kbps load budget"),
+        li(
+          "Safety guards: number guards, array bounds checks, error handling diagnostics",
+        ),
+        li(
+          "Strict mode: catches any, casts, non-null assertions, @ts-ignore at build time",
+        ),
+        li(
           "Statement-level tree-shaking with multi-pass dead code elimination",
         ),
+        li("Load planner with RFC 9218 priority headers and budget marks"),
+        li(
+          "Structured diagnostics with SR001\u2013SR015 codes, --quiet/--verbose",
+        ),
         li("Code splitting via dynamic imports and multiple entry points"),
-        li("27-hook plugin system compatible with @rollup/plugin-* ecosystem"),
         li(
           "Full source map support (separate, inline, hidden) with composition",
         ),
         li("Watch mode with incremental rebuilds and file change detection"),
-        li("Virtual filesystem abstraction for in-memory bundling"),
-        li("JSX transform support (classic and automatic modes)"),
-        li("Import attributes / assertions support"),
-        li("Configurable interop modes for CJS/ESM compatibility"),
-      ),
-    ),
-
-    createElement(
-      "section",
-      { className: "section" },
-      createElement("h2", null, "Tree-Shaking"),
-      createElement(
-        "p",
-        null,
-        "Steamroller performs statement-level tree-shaking with configurable side-effect detection:",
-      ),
-      createElement(
-        "ul",
-        { className: "feature-list" },
-        li("Multi-pass iterative algorithm that converges to minimal output"),
-        li("Three presets: recommended (default), smallest, safest"),
+        li("JSX/TSX support targeting SpecifyJS jsx-runtime"),
+        li("CSS Modules, Sass/SCSS, Less, PostCSS auto-detection"),
+        li("Built-in loaders: JSON, YAML, CSV, XML, WASM, text, assets"),
+        li("CommonJS conversion for node_modules dependencies"),
+        li("Dev server with HTTPS, HMR, and preview server"),
+        li("Module federation (Webpack 5 compatible)"),
+        li("Vite plugin API compatibility (enforce, apply, config hooks)"),
         li(
-          "Pure annotations: /*@__PURE__*/, /*#__PURE__*/, /*@__NO_SIDE_EFFECTS__*/",
+          "Built-in SEO: sitemap.xml, robots.txt, llms.txt, JSON-LD, noscript",
         ),
-        li("Configurable property read side effects, try-catch deoptimization"),
-        li("Manual pure function declarations"),
-        li("eval() scope deoptimization"),
       ),
     ),
 
@@ -114,7 +96,7 @@ export function Features(): ReturnType<typeof createElement> {
       createElement(
         "p",
         null,
-        "27 hooks across build, output, and watch phases:",
+        "Full Rollup/Vite-compatible plugin system with pre/normal/post ordering:",
       ),
       createElement(
         "table",
@@ -161,8 +143,12 @@ export function Features(): ReturnType<typeof createElement> {
           createElement(
             "tr",
             null,
-            createElement("td", null, "Cross-cutting"),
-            createElement("td", null, "onLog"),
+            createElement("td", null, "Vite"),
+            createElement(
+              "td",
+              null,
+              "config, configResolved, configureServer, transformIndexHtml, handleHotUpdate",
+            ),
           ),
         ),
       ),
@@ -172,14 +158,12 @@ export function Features(): ReturnType<typeof createElement> {
 
 function formatRow(
   format: string,
-  aliases: string,
   description: string,
 ): ReturnType<typeof createElement> {
   return createElement(
     "tr",
     null,
     createElement("td", null, createElement("code", null, format)),
-    createElement("td", null, aliases),
     createElement("td", null, description),
   );
 }

@@ -2,17 +2,16 @@
 
 The Steamroller CLI provides command-line access to bundling, watching, and configuration.
 
-> **Note:** Steamroller is pre-implementation. Detailed documentation will be added as features are
 > implemented.
 
 ## Installation
 
 ```bash
 # Install globally
-npm install -g steamroller
+bun add -g @asymmetric-effort/steamroller
 
 # Or use as a project dependency
-npm install --save-dev steamroller
+bun add @asymmetric-effort/steamroller
 ```
 
 ## Basic Usage

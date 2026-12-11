@@ -1,14 +1,10 @@
 # TypeScript Support Strategy
 
-This document describes Steamroller's approach to TypeScript support, including the current state,
-planned strategies, and guidance for users with existing TypeScript workflows.
+This document describes Steamroller's TypeScript-only input strategy.
 
-> **Note:** Steamroller is pre-implementation. This strategy outlines the planned approach and will be
-> updated as features are implemented.
+## TypeScript-Only Input
 
-## Current State: JavaScript-Only Parser
-
-Steamroller's built-in parser currently handles JavaScript only. TypeScript files (`.ts`, `.tsx`)
+Steamroller accepts TypeScript (`.ts`, `.tsx`) as its sole input format. JavaScript (`.js`) files
 are not parsed natively. If you pass TypeScript source files to Steamroller without a transform
 step, the bundler will fail on type annotations, interfaces, and other TypeScript-specific syntax.
 
@@ -54,7 +50,7 @@ If your project uses any of the features listed above, you should use a TypeScri
 We recommend `@rollup/plugin-typescript` or an equivalent:
 
 ```bash
-npm install --save-dev @rollup/plugin-typescript typescript tslib
+# TypeScript support is built-in typescript tslib
 ```
 
 ```javascript
@@ -90,8 +86,8 @@ transition is straightforward.
 ### Step 1: Replace Rollup with Steamroller
 
 ```bash
-npm uninstall rollup
-npm install --save-dev steamroller
+bun remove rollup
+bun add @asymmetric-effort/steamroller
 ```
 
 ### Step 2: Keep Your TypeScript Plugin (If Needed)

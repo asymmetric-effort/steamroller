@@ -3,7 +3,6 @@
 Steamroller exposes a JavaScript API for programmatic bundling, file watching, configuration
 helpers, and version information.
 
-> **Note:** Steamroller is pre-implementation. Detailed documentation will be added as features are
 > implemented.
 
 ## `rollup()`
