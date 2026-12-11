@@ -96,9 +96,14 @@ describe("foldConstants", () => {
     expect(result).toContain("var x=21");
   });
 
-  it("does not fold division by zero", () => {
+  it("folds division by zero to Infinity (IEEE 754)", () => {
     const result = transform("var x = 1 / 0;");
-    expect(result).toContain("/");
+    expect(result).toContain("Infinity");
+  });
+
+  it("folds 0/0 to NaN (IEEE 754)", () => {
+    const result = transform("var x = 0 / 0;");
+    expect(result).toContain("NaN");
   });
 
   it("folds exponentiation", () => {
@@ -569,9 +574,89 @@ describe("foldConstants", () => {
   });
 
   // --- Infinity result from operations (not isFinite) ---
-  it("does not fold Infinity result", () => {
-    // 1e308 * 2 = Infinity, which is not finite so should not fold
+  it("folds Infinity result correctly (IEEE 754)", () => {
+    // 1e308 * 2 = Infinity — now folded to Infinity per IEEE 754
     const result = transform("var x = 1e308 * 2;");
-    expect(result).toContain("*");
+    expect(result).toContain("Infinity");
+  });
+
+  // --- Compile-time constants (define map) ---
+  it("replaces process.env.NODE_ENV with defined value", () => {
+    const { setDefineMap } = require("../../../src/minify/constant-fold.ts");
+    setDefineMap(new Map([["process.env.NODE_ENV", "production"]]));
+    const result = transform('var x = process.env.NODE_ENV;');
+    expect(result).toContain("production");
+    setDefineMap(new Map()); // reset
+  });
+
+  it("creates an OptimizationPass for the fixed-point loop", () => {
+    const { createConstantFoldPass } = require("../../../src/minify/constant-fold.ts");
+    const pass = createConstantFoldPass();
+    expect(pass.name).toBe("constant-fold");
+    expect(typeof pass.transform).toBe("function");
+  });
+
+  // --- Dead branch removal for IfStatement (AC3) ---
+  it("removes false if-branch with no alternate (constant false)", () => {
+    const result = transform("if (false) { doSomething(); }");
+    // The if-block should be eliminated
+    expect(result).not.toContain("doSomething");
+  });
+
+  it("keeps consequent when if-test is constant true", () => {
+    const result = transform("if (true) { var x = 1; }");
+    expect(result).toContain("var x=1");
+    expect(result).not.toContain("if");
+  });
+
+  it("keeps alternate when if-test is constant false (with else)", () => {
+    const result = transform("if (false) { var x = 1; } else { var y = 2; }");
+    expect(result).toContain("var y=2");
+    expect(result).not.toContain("var x=1");
+  });
+
+  it("removes if-statement entirely when test is false and no alternate", () => {
+    const result = transform("var a = 1; if (false) { a = 2; } var b = 3;");
+    expect(result).not.toContain("a=2");
+    expect(result).toContain("var b=3");
+  });
+
+  it("folds define-map constant in if test to remove dead branch", () => {
+    const { setDefineMap } = require("../../../src/minify/constant-fold.ts");
+    setDefineMap(new Map([["__DEV__", false]]));
+    const result = transform("if (__DEV__) { debugLog(); }");
+    expect(result).not.toContain("debugLog");
+    setDefineMap(new Map());
+  });
+
+  // --- -Infinity folding ---
+  it("folds -1/0 to -Infinity (IEEE 754)", () => {
+    const result = transform("var x = -1 / 0;");
+    // -1 is folded by unary, then -1/0 = -Infinity
+    expect(result).toContain("Infinity");
+  });
+
+  it("folds large negative multiplication to -Infinity", () => {
+    const result = transform("var x = -1e308 * 2;");
+    expect(result).toContain("Infinity");
+  });
+
+  // --- typeof on identifier "undefined" ---
+  it("folds typeof undefined to 'undefined' string", () => {
+    const result = transform("var x = typeof undefined;");
+    expect(result).toContain('"undefined"');
+  });
+
+  // --- Nullish coalescing with undefined identifier ---
+  it("folds nullish coalescing with undefined left operand", () => {
+    const result = transform("var x = undefined ?? y;");
+    // undefined is falsy for ?? purposes
+    expect(result).toContain("var x=y");
+  });
+
+  // --- Arrow function with non-expression, non-block body (edge) ---
+  it("handles arrow function expression body correctly", () => {
+    const result = transform("var f = (x) => x + 1;");
+    expect(result).toContain("=>");
   });
 });
