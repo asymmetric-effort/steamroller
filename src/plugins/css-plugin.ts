@@ -156,7 +156,10 @@ export const cssPlugin = (options?: CSSPluginOptions): Plugin => {
       return null;
     },
 
-    transform(code: string, id: string): TransformResult | Promise<TransformResult> {
+    transform(
+      code: string,
+      id: string,
+    ): TransformResult | Promise<TransformResult> {
       if (!isStyleFile(id)) {
         return null;
       }
