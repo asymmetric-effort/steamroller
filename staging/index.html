@@ -3,25 +3,25 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Steamroller — Zero-Dependency JavaScript Module Bundler</title>
+    <title>Steamroller — TypeScript Optimizer for SpecifyJS</title>
     <meta
       name="description"
-      content="A zero-dependency TypeScript reimplementation of rollup with 100% feature parity and 100% API compatibility."
+      content="A TypeScript-only optimizer and bundler for SpecifyJS with esbuild/Rollup/Vite parity, single-stream zstd delivery, safety guards, and strict mode."
     />
     <meta
       name="keywords"
-      content="steamroller, rollup, bundler, javascript, typescript, module, tree-shaking, code-splitting, zero-dependency"
+      content="steamroller, specifyjs, bundler, optimizer, typescript, zstd, safety-guards, strict-mode"
     />
     <meta name="author" content="Asymmetric Effort, LLC" />
     <meta name="robots" content="index,follow" />
     <meta property="og:type" content="website" />
     <meta
       property="og:title"
-      content="Steamroller — Zero-Dependency JavaScript Module Bundler"
+      content="Steamroller — TypeScript Optimizer for SpecifyJS"
     />
     <meta
       property="og:description"
-      content="A zero-dependency TypeScript reimplementation of rollup with 100% feature parity and 100% API compatibility."
+      content="A TypeScript-only optimizer and bundler for SpecifyJS with esbuild/Rollup/Vite parity, single-stream zstd delivery, safety guards, and strict mode."
     />
     <meta
       property="og:url"
@@ -31,7 +31,7 @@
     <meta name="twitter:title" content="Steamroller" />
     <meta
       name="twitter:description"
-      content="A zero-dependency TypeScript reimplementation of rollup with 100% feature parity."
+      content="A TypeScript-only optimizer for SpecifyJS with esbuild/Rollup/Vite parity and safety guards."
     />
     <link rel="canonical" href="https://steamroller.asymmetric-effort.com" />
     <meta name="color-scheme" content="light dark" />
@@ -45,9 +45,9 @@
       name="twitter:image"
       content="https://steamroller.asymmetric-effort.com/logo.png"
     />
-    <script type="module" crossorigin src="/assets/index-BfaMuSBF.js"></script>
+    <script type="module" crossorigin src="/assets/index-BkxXDi-L.js"></script>
     <link rel="stylesheet" crossorigin href="/assets/index-C1cxbogk.css">
-      <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareSourceCode","name":"Steamroller","description":"A zero-dependency TypeScript reimplementation of rollup with 100% feature parity.","url":"https://steamroller.asymmetric-effort.com","codeRepository":"https://github.com/asymmetric-effort/steamroller","programmingLanguage":"TypeScript","license":"https://opensource.org/licenses/MIT","author":{"@type":"Organization","name":"Asymmetric Effort, LLC"}}</script>
+      <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareSourceCode","name":"Steamroller","description":"A TypeScript-only optimizer and bundler for SpecifyJS with esbuild/Rollup/Vite parity, single-stream zstd delivery, safety guards, and strict mode.","url":"https://steamroller.asymmetric-effort.com","codeRepository":"https://github.com/asymmetric-effort/steamroller","programmingLanguage":"TypeScript","license":"https://opensource.org/licenses/MIT","author":{"@type":"Organization","name":"Asymmetric Effort, LLC"}}</script>
   </head>
   <body>
     <div id="root"></div>
@@ -182,7 +182,7 @@
       </style>
       <div id="ns-top" class="ns-container">
         <h1 class="ns-title">Steamroller</h1>
-        <p class="ns-desc">A zero-dependency TypeScript reimplementation of rollup with 100% feature parity.</p>
+        <p class="ns-desc">A TypeScript-only optimizer and bundler for SpecifyJS with esbuild/Rollup/Vite parity, single-stream zstd delivery, safety guards, and strict mode.</p>
         <div class="ns-js-notice">
           This page works best with JavaScript enabled. You are viewing a
           static version of the content.
@@ -197,7 +197,7 @@
       <section id="home" class="ns-section">
         <h2 class="ns-section-title">Home</h2>
         <div class="ns-section-content">
-          <h1>Steamroller</h1><p>A zero-dependency TypeScript reimplementation of rollup with 100% feature parity and 100% API compatibility.</p><h2>Installation</h2><pre><code>npm install steamroller</code></pre>
+          <h1>Steamroller</h1><p>A TypeScript-only optimizer and bundler for SpecifyJS with esbuild/Rollup/Vite parity, single-stream zstd delivery, safety guards, and strict mode.</p><h2>Installation</h2><pre><code>bun add @asymmetric-effort/steamroller</code></pre>
         </div>
         <p class="ns-back-to-top"><a href="#ns-top">Back to top</a></p>
       </section>
@@ -205,7 +205,7 @@
       <section id="features" class="ns-section">
         <h2 class="ns-section-title">Features</h2>
         <div class="ns-section-content">
-          <h2>Features</h2><ul><li>Zero runtime dependencies</li><li>Pure TypeScript — no native code</li><li>Drop-in rollup replacement</li><li>6 output formats (ES, CJS, UMD, AMD, IIFE, SystemJS)</li><li>Statement-level tree-shaking</li><li>27-hook plugin system</li><li>Full source map support</li><li>Watch mode with incremental rebuilds</li></ul>
+          <h2>Features</h2><ul><li>TypeScript-only input</li><li>Zstd single-stream delivery at 64 kbps</li><li>Safety guards (number, bounds, error handling)</li><li>Strict mode</li><li>Statement-level tree-shaking</li><li>Load planner with priority hints</li><li>Structured diagnostics</li><li>Watch mode with incremental rebuilds</li></ul>
         </div>
         <p class="ns-back-to-top"><a href="#ns-top">Back to top</a></p>
       </section>
@@ -213,7 +213,7 @@
       <section id="cli" class="ns-section">
         <h2 class="ns-section-title">CLI</h2>
         <div class="ns-section-content">
-          <h2>CLI Usage</h2><pre><code>npx steamroller src/main.js --file dist/bundle.js --format es</code></pre>
+          <h2>CLI Usage</h2><pre><code>steamroller src/main.ts --file dist/bundle.js --format es</code></pre>
         </div>
         <p class="ns-back-to-top"><a href="#ns-top">Back to top</a></p>
       </section>
@@ -221,7 +221,7 @@
       <section id="api" class="ns-section">
         <h2 class="ns-section-title">API</h2>
         <div class="ns-section-content">
-          <h2>JavaScript API</h2><pre><code>import { rollup } from "steamroller";</code></pre>
+          <h2>JavaScript API</h2><pre><code>import { rollup } from "@asymmetric-effort/steamroller";</code></pre>
         </div>
         <p class="ns-back-to-top"><a href="#ns-top">Back to top</a></p>
       </section>

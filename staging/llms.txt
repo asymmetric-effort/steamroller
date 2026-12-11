@@ -1,15 +1,15 @@
 # Steamroller
 
-> A zero-dependency TypeScript reimplementation of rollup with 100% feature parity and API compatibility.
+> A TypeScript-only optimizer and bundler for SpecifyJS with esbuild/Rollup/Vite parity, single-stream zstd delivery, safety guards, and strict mode.
 
 ## Website: https://steamroller.asymmetric-effort.com
 ## Repository: https://github.com/asymmetric-effort/steamroller
-## npm: https://www.npmjs.com/package/steamroller
+## npm: https://www.npmjs.com/package/@asymmetric-effort/steamroller
 
 ## Install
 
 ```
-npm install steamroller
+npm install @asymmetric-effort/steamroller
 ```
 
 ## License: MIT
