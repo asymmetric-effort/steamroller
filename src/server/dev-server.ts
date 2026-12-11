@@ -6,6 +6,11 @@
  */
 
 import { createServer, type Server as HttpServer } from "node:http";
+import {
+  createServer as createHttpsServer,
+  type Server as HttpsServer,
+} from "node:https";
+import { readFileSync } from "node:fs";
 import { resolve, join } from "node:path";
 import { WsServer } from "./ws-server.js";
 import { ModuleGraph } from "./module-graph.js";
@@ -35,6 +40,8 @@ export interface DevServerConfig {
   readonly proxy?: ReadonlyArray<ProxyOptions>;
   /** Whether to inject HMR runtime (default: true). */
   readonly hmr?: boolean;
+  /** HTTPS configuration. Cert/key paths resolved relative to project root. */
+  readonly https?: { readonly cert: string; readonly key: string };
 }
 
 /** Event types emitted by the dev server. */
@@ -53,8 +60,8 @@ export class DevServer {
   readonly moduleGraph: ModuleGraph;
   readonly fileStore: Map<string, string | Buffer>;
 
-  private readonly httpServer: HttpServer;
-  private readonly wsServer: WsServer;
+  private httpServer!: HttpServer;
+  private wsServer!: WsServer;
   private readonly listeners: Map<DevServerEventType, EventListener[]> =
     new Map();
   private readonly transform: TransformFn;
@@ -107,7 +114,10 @@ export class DevServer {
 
     const handler = composeMiddleware(middlewares);
 
-    this.httpServer = createServer((req, res) => {
+    const requestHandler = (
+      req: import("node:http").IncomingMessage,
+      res: import("node:http").ServerResponse,
+    ): void => {
       // Inject HMR runtime into HTML responses
       if (
         enableHmr &&
@@ -129,7 +139,23 @@ export class DevServer {
       }
 
       handler(req, res);
-    });
+    };
+
+    // Create HTTP or HTTPS server
+    if (config.https) {
+      const projectRoot = this.root;
+      const certPath = resolve(projectRoot, config.https.cert);
+      const keyPath = resolve(projectRoot, config.https.key);
+      this.httpServer = createHttpsServer(
+        {
+          cert: readFileSync(certPath),
+          key: readFileSync(keyPath),
+        },
+        requestHandler,
+      ) as unknown as HttpServer;
+    } else {
+      this.httpServer = createServer(requestHandler);
+    }
 
     this.wsServer = new WsServer(this.httpServer);
 

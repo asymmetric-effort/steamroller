@@ -41,9 +41,15 @@ Options:
   --help                  Show help
 
 Commands:
-  serve                   Start dev server with HMR
+  dev, serve              Start dev server with HMR
     --port <port>         Dev server port (default: 3000)
     --host <host>         Dev server host (default: localhost)
+    --https               Enable HTTPS
+    --cert <path>         TLS certificate file
+    --key <path>          TLS key file
+  preview                 Serve production build locally
+    --port <port>         Preview server port (default: 4173)
+    --host <host>         Preview server host (default: localhost)
 `;
   process.stdout.write(helpText);
 };
@@ -72,9 +78,15 @@ export const run = async (): Promise<void> => {
     process.exit(0);
   }
 
-  // Handle serve command
-  if (args[0] === "serve") {
+  // Handle dev/serve command
+  if (args[0] === "serve" || args[0] === "dev") {
     await runServe(args.slice(1));
+    return;
+  }
+
+  // Handle preview command
+  if (args[0] === "preview") {
+    await runPreview(args.slice(1));
     return;
   }
 
@@ -142,6 +154,57 @@ export const run = async (): Promise<void> => {
 const runServe = async (args: ReadonlyArray<string>): Promise<void> => {
   let port = 3000;
   let host = "localhost";
+  let https = false;
+  let cert: string | undefined;
+  let key: string | undefined;
+
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === "--port" && i + 1 < args.length) {
+      port = parseInt(args[i + 1], 10);
+      i++;
+    } else if (args[i] === "--host" && i + 1 < args.length) {
+      host = args[i + 1];
+      i++;
+    } else if (args[i] === "--https") {
+      https = true;
+    } else if (args[i] === "--cert" && i + 1 < args.length) {
+      cert = args[i + 1];
+      https = true;
+      i++;
+    } else if (args[i] === "--key" && i + 1 < args.length) {
+      key = args[i + 1];
+      https = true;
+      i++;
+    }
+  }
+
+  const httpsConfig = https && cert && key ? { cert, key } : undefined;
+
+  const server = createDevServer({ port, host, https: httpsConfig });
+  const protocol = httpsConfig ? "https" : "http";
+
+  server.on("listening", () => {
+    process.stdout.write(
+      `steamroller dev server running at ${protocol}://${host}:${port}\n`,
+    );
+  });
+
+  server.on("error", (err: unknown) => {
+    const msg = err instanceof Error ? (err as Error).message : String(err);
+    process.stderr.write(`Server error: ${msg}\n`);
+  });
+
+  await server.listen();
+};
+
+/**
+ * Run the preview server for production builds.
+ *
+ * @param args - Arguments after the "preview" command
+ */
+const runPreview = async (args: ReadonlyArray<string>): Promise<void> => {
+  let port = 4173;
+  let host = "localhost";
 
   for (let i = 0; i < args.length; i++) {
     if (args[i] === "--port" && i + 1 < args.length) {
@@ -153,17 +216,16 @@ const runServe = async (args: ReadonlyArray<string>): Promise<void> => {
     }
   }
 
-  const server = createDevServer({ port, host });
+  const { createPreviewServer } = await import("../server/preview-server.js");
+  const server = createPreviewServer({ port, host });
 
   server.on("listening", () => {
-    process.stdout.write(
-      `steamroller dev server running at http://${host}:${port}\n`,
-    );
+    process.stdout.write(`steamroller preview at http://${host}:${port}\n`);
   });
 
   server.on("error", (err: unknown) => {
     const msg = err instanceof Error ? (err as Error).message : String(err);
-    process.stderr.write(`Server error: ${msg}\n`);
+    process.stderr.write(`Preview error: ${msg}\n`);
   });
 
   await server.listen();

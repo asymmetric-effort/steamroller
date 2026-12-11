@@ -279,5 +279,8 @@ export const normalizeOutputOptions = (
     strict: options.strict ?? true,
     validate: options.validate ?? false,
     virtualDirname: options.virtualDirname ?? "__virtual__",
+    base: options.base ?? "/",
+    assetsDir: options.assetsDir ?? "assets",
+    chunkSizeWarningLimit: options.chunkSizeWarningLimit ?? 500,
   };
 };

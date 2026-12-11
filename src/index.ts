@@ -51,3 +51,8 @@ export { optimizeHtml } from "./optimize/html-optimizer.js";
 export type { HtmlOptimizeOptions } from "./optimize/html-optimizer.js";
 export { optimizeXml } from "./optimize/xml-optimizer.js";
 export type { XmlOptimizeOptions } from "./optimize/xml-optimizer.js";
+export { federationPlugin } from "./federation/federation-plugin.js";
+export { createDevServer } from "./server/dev-server.js";
+export type { DevServerConfig } from "./server/dev-server.js";
+export { createPreviewServer } from "./server/preview-server.js";
+export type { PreviewServerConfig } from "./server/preview-server.js";
