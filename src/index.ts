@@ -52,6 +52,34 @@ export type { HtmlOptimizeOptions } from "./optimize/html-optimizer.js";
 export { optimizeXml } from "./optimize/xml-optimizer.js";
 export type { XmlOptimizeOptions } from "./optimize/xml-optimizer.js";
 export { federationPlugin } from "./federation/federation-plugin.js";
+export {
+  specifyJsBuiltinPlugin,
+  generateSitemap,
+  generateRobotsTxt,
+  generateJsonLdTag,
+  generateNoscriptTag,
+  generateVersionMeta,
+} from "./plugins/specifyjs-builtins.js";
+export type {
+  SeoConfig,
+  SitemapRoute,
+  SpecifyJsBuiltinConfig,
+} from "./plugins/specifyjs-builtins.js";
+export {
+  adaptViteEnforce,
+  filterByApply,
+  runTransformIndexHtml,
+  runConfigResolved,
+  runConfigureServer,
+  runHandleHotUpdate,
+  runViteConfigHooks,
+  isVitePlugin,
+} from "./plugins/vite-compat.js";
+export type {
+  VitePlugin,
+  ViteResolvedConfig,
+  ViteHtmlTagDescriptor,
+} from "./plugins/vite-compat.js";
 export { createDevServer } from "./server/dev-server.js";
 export type { DevServerConfig } from "./server/dev-server.js";
 export { createPreviewServer } from "./server/preview-server.js";

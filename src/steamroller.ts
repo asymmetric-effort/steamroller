@@ -64,6 +64,7 @@ import { maybeCreateCSSPlugin } from "./plugins/css-plugin.js";
 import { createBuiltinLoaders } from "./loaders/index.js";
 import { applyDefines } from "./config/env-define.js";
 import { cjsPlugin } from "./plugins/cjs-plugin.js";
+import { adaptViteEnforce, filterByApply } from "./plugins/vite-compat.js";
 
 /**
  * Collect all references from a scope tree using iterative traversal.
@@ -151,6 +152,8 @@ export const rollup = async (
   const normalized = normalizeInputOptions(rawOptions);
 
   // Step 1a: Apply build-time defines (import.meta.env, process.env, custom)
+  const mode =
+    ((rawOptions as Record<string, unknown>).mode as string) ?? "production";
   applyDefines({
     mode: (rawOptions as Record<string, unknown>).mode as
       "production" | "development" | undefined,
@@ -201,10 +204,10 @@ export const rollup = async (
   const filteredLoaders = builtinLoaders.filter(
     (loader) => !hasUserOverride(loader.name),
   );
-  const allPlugins: ReadonlyArray<Plugin> = [
-    ...pluginsWithCjs,
-    ...filteredLoaders,
-  ];
+  // Apply Vite enforce ordering and apply filtering
+  const combinedPlugins = [...pluginsWithCjs, ...filteredLoaders];
+  const filteredByApply = filterByApply(combinedPlugins, "build", mode);
+  const allPlugins: ReadonlyArray<Plugin> = adaptViteEnforce(filteredByApply);
 
   // Step 2: Create plugin driver
   const warnings: Array<{ code: string; message: string }> = [];
