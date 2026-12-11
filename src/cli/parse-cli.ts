@@ -57,9 +57,12 @@ const BOOLEAN_FLAGS: ReadonlyArray<string> = [
   "stdin",
   "no-stdin",
   "silent",
+  "quiet",
+  "verbose",
   "validate",
   "import-map",
   "strict",
+  "warn-dynamic-code",
 ];
 
 /** Flags treated as strings. */

@@ -65,6 +65,8 @@ import { createBuiltinLoaders } from "./loaders/index.js";
 import { applyDefines } from "./config/env-define.js";
 import { cjsPlugin } from "./plugins/cjs-plugin.js";
 import { adaptViteEnforce, filterByApply } from "./plugins/vite-compat.js";
+import { detectDynamicCode } from "./diagnostics/dynamic-code.js";
+import { clearDiagnostics } from "./diagnostics/formatter.js";
 
 /**
  * Collect all references from a scope tree using iterative traversal.
@@ -147,6 +149,9 @@ const runOptionsHook = async (
 export const rollup = async (
   rawOptions: InputOptions,
 ): Promise<RollupBuild> => {
+  // Step 0: Clear diagnostics from previous builds
+  clearDiagnostics();
+
   // Step 1: Validate options
   const inputWarnings = validateInputOptions(rawOptions);
   const normalized = normalizeInputOptions(rawOptions);
@@ -377,6 +382,13 @@ export const rollup = async (
     },
     shimMissingExports: finalOptions.shimMissingExports,
   });
+
+  // Step 6a2: Detect dynamic code patterns and emit diagnostics
+  for (const mod of graph.modules) {
+    if (mod.code) {
+      detectDynamicCode(mod.code, mod.id);
+    }
+  }
 
   // Step 6b: Type checking (runs before any optimization)
   // Always run the type checker to build the soundness map for tree-shaking,

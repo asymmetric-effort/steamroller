@@ -8,11 +8,13 @@
 import type { OutputChunk, OutputAsset } from "../types.js";
 import type {
   AnalysisResult,
+  AssetAnalysis,
   ChunkAnalysis,
   ModuleAnalysis,
   DuplicateModule,
   TreeShakeStats,
 } from "./types.js";
+import { getCollectedDiagnostics } from "../diagnostics/formatter.js";
 
 /**
  * Analyze build output to produce a detailed bundle analysis.
@@ -140,15 +142,50 @@ export const analyzeBuild = (
     removedExports,
   };
 
+  // Asset analysis
+  const assets = output.filter(
+    (item): item is OutputAsset => item.type === "asset",
+  );
+  const assetAnalyses: Array<AssetAnalysis> = assets.map((asset) => {
+    const size =
+      typeof asset.source === "string"
+        ? asset.source.length
+        : (asset.source as Uint8Array).length;
+    const ext = asset.fileName.split(".").pop() ?? "";
+    const type =
+      ext === "css"
+        ? "css"
+        : ext === "map"
+          ? "sourcemap"
+          : ["png", "jpg", "jpeg", "gif", "svg", "webp", "ico"].includes(ext)
+            ? "image"
+            : ["woff", "woff2", "ttf", "eot"].includes(ext)
+              ? "font"
+              : "other";
+    return { fileName: asset.fileName, size, type };
+  });
+
+  // Collect build warnings keyed by module
+  const warningsMap: Record<string, string[]> = {};
+  const diagnostics = getCollectedDiagnostics();
+  for (const diag of diagnostics) {
+    const key = diag.file ?? "<unknown>";
+    if (!warningsMap[key]) warningsMap[key] = [];
+    warningsMap[key].push(`[${diag.code}] ${diag.what}`);
+  }
+
   // Total output size
   const totalSize = chunkAnalyses.reduce((sum, c) => sum + c.totalSize, 0);
 
   return {
     chunks: chunkAnalyses,
+    assets: assetAnalyses,
     duplicates,
     largestModules,
     treeShakeStats,
+    warnings: warningsMap,
     totalSize,
     totalModules: uniqueModuleMap.size,
+    totalAssets: assetAnalyses.length,
   };
 };

@@ -80,6 +80,24 @@ export type {
   ViteResolvedConfig,
   ViteHtmlTagDescriptor,
 } from "./plugins/vite-compat.js";
+export {
+  formatDiagnostic,
+  formatAllDiagnostics,
+  emitDiagnostic,
+  getCollectedDiagnostics,
+  clearDiagnostics,
+  filterByLogLevel,
+  getSRCode,
+  DIAGNOSTIC_CODES,
+} from "./diagnostics/formatter.js";
+export type {
+  Diagnostic,
+  DiagnosticSeverity,
+  FormatMode,
+  LogLevel,
+} from "./diagnostics/formatter.js";
+export { detectDynamicCode } from "./diagnostics/dynamic-code.js";
+export type { AssetAnalysis } from "./analyze/types.js";
 export { createDevServer } from "./server/dev-server.js";
 export type { DevServerConfig } from "./server/dev-server.js";
 export { createPreviewServer } from "./server/preview-server.js";
