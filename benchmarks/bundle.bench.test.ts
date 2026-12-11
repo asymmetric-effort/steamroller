@@ -5,7 +5,7 @@
  */
 
 import { describe, it, beforeAll, afterAll } from "bun:test";
-import { rollup } from "../src/rollup.js";
+import { rollup } from "../src/steamroller.js";
 import type { RollupBuild, OutputOptions } from "../src/types.js";
 import { mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
