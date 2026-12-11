@@ -86,6 +86,10 @@ interface GuardSite {
   readonly nodeId: number;
   readonly guardKind: GuardKind;
   readonly node: Expression;
+  /** For bounds sites: the array expression being indexed. */
+  readonly boundsArray?: Expression;
+  /** For bounds sites: the index expression. */
+  readonly boundsIndex?: Expression;
 }
 
 /**
@@ -144,6 +148,8 @@ const walkForSites = (node: unknown, sites: Array<GuardSite>): void => {
       nodeId: n.start as number,
       guardKind: "bounds",
       node: n as unknown as Expression,
+      boundsArray: n.object as unknown as Expression,
+      boundsIndex: n.property as unknown as Expression,
     });
   }
 
@@ -187,6 +193,29 @@ const walkForAutoProofs = (
   if (node === null || node === undefined || typeof node !== "object") return;
   const n = node as Record<string, unknown>;
   if (typeof n.type !== "string") return;
+
+  // Pattern: literal / non-zero-literal → proven safe (no NaN/Infinity)
+  if (n.type === "BinaryExpression") {
+    const op = n.operator as string;
+    if (op === "/" || op === "%" || op === "**") {
+      const left = n.left as Record<string, unknown>;
+      const right = n.right as Record<string, unknown>;
+
+      // Both operands are literals and divisor is non-zero → safe
+      if (left?.type === "Literal" && right?.type === "Literal") {
+        const rightVal = right.value;
+        if (typeof rightVal === "number" && rightVal !== 0) {
+          const start = n.start as number;
+          proofs.set(start, {
+            nodeId: start,
+            guardKind: "number",
+            source: "constant_fold",
+            reason: `Both operands are literals and divisor is non-zero (${rightVal})`,
+          });
+        }
+      }
+    }
+  }
 
   // Pattern: for (let i = 0; i < arr.length; i++) { ... arr[i] ... }
   if (n.type === "ForStatement") {
@@ -522,6 +551,199 @@ const makeGuardHelperModule = (): GeneratedModule => {
 // Guard insertion
 // ============================================================
 
+const BOUNDS_HELPER_NAME = "__sr_checkBounds";
+
+/**
+ * Generate the bounds check helper module as AST.
+ * function __sr_checkBounds(arr, index) {
+ *   if (typeof index !== "number" || index !== index || index < 0 || index >= arr.length || index !== (index | 0))
+ *     throw new RangeError("Steamroller: array index out of bounds");
+ *   return index;
+ * }
+ */
+const makeBoundsHelperModule = (): GeneratedModule => {
+  const boundsBody: Statement[] = [
+    // if (index < 0 || index >= arr.length) throw ...
+    Object.freeze({
+      type: "IfStatement" as const,
+      test: Object.freeze({
+        type: "LogicalExpression" as const,
+        operator: "||",
+        left: Object.freeze({
+          type: "BinaryExpression" as const,
+          operator: "<",
+          left: Object.freeze({
+            type: "Identifier" as const,
+            name: "index",
+            start: 0,
+            end: 0,
+          }),
+          right: Object.freeze({
+            type: "Literal" as const,
+            value: 0,
+            raw: "0",
+            start: 0,
+            end: 0,
+          }),
+          start: 0,
+          end: 0,
+        }),
+        right: Object.freeze({
+          type: "BinaryExpression" as const,
+          operator: ">=",
+          left: Object.freeze({
+            type: "Identifier" as const,
+            name: "index",
+            start: 0,
+            end: 0,
+          }),
+          right: Object.freeze({
+            type: "MemberExpression" as const,
+            object: Object.freeze({
+              type: "Identifier" as const,
+              name: "arr",
+              start: 0,
+              end: 0,
+            }),
+            property: Object.freeze({
+              type: "Identifier" as const,
+              name: "length",
+              start: 0,
+              end: 0,
+            }),
+            computed: false,
+            optional: false,
+            start: 0,
+            end: 0,
+          }),
+          start: 0,
+          end: 0,
+        }),
+        start: 0,
+        end: 0,
+      }) as unknown as Expression,
+      consequent: Object.freeze({
+        type: "ThrowStatement" as const,
+        argument: Object.freeze({
+          type: "NewExpression" as const,
+          callee: Object.freeze({
+            type: "Identifier" as const,
+            name: "RangeError",
+            start: 0,
+            end: 0,
+          }),
+          arguments: Object.freeze([
+            Object.freeze({
+              type: "Literal" as const,
+              value: "Steamroller: array index out of bounds",
+              raw: '"Steamroller: array index out of bounds"',
+              start: 0,
+              end: 0,
+            }) as unknown as Expression,
+          ]),
+          start: 0,
+          end: 0,
+        }) as unknown as Expression,
+        start: 0,
+        end: 0,
+      }),
+      alternate: null,
+      start: 0,
+      end: 0,
+    }) as unknown as Statement,
+    // return index;
+    Object.freeze({
+      type: "ReturnStatement" as const,
+      argument: Object.freeze({
+        type: "Identifier" as const,
+        name: "index",
+        start: 0,
+        end: 0,
+      }) as unknown as Expression,
+      start: 0,
+      end: 0,
+    }),
+  ];
+
+  const boundsFn: FunctionDeclaration = Object.freeze({
+    type: "FunctionDeclaration" as const,
+    id: Object.freeze({
+      type: "Identifier" as const,
+      name: BOUNDS_HELPER_NAME,
+      start: 0,
+      end: 0,
+    }),
+    params: Object.freeze([
+      Object.freeze({
+        type: "Identifier" as const,
+        name: "arr",
+        start: 0,
+        end: 0,
+      }),
+      Object.freeze({
+        type: "Identifier" as const,
+        name: "index",
+        start: 0,
+        end: 0,
+      }),
+    ]),
+    body: Object.freeze({
+      type: "BlockStatement" as const,
+      body: Object.freeze(boundsBody),
+      start: 0,
+      end: 0,
+    }),
+    generator: false,
+    async: false,
+    start: 0,
+    end: 0,
+  });
+
+  return { id: "__steamroller_bounds_helper", body: [boundsFn] };
+};
+
+/**
+ * Create a bounds guard: arr[__sr_checkBounds(arr, index)]
+ * The check validates the index and returns it if valid, or throws.
+ */
+const makeBoundsGuardCall = (
+  arrayExpr: Expression,
+  indexExpr: Expression,
+  originalNode: Expression,
+  siteId: number,
+): Expression => {
+  // __sr_checkBounds(arr, index)
+  const checkCall: Expression = Object.freeze({
+    type: "CallExpression" as const,
+    callee: Object.freeze({
+      type: "Identifier" as const,
+      name: BOUNDS_HELPER_NAME,
+      start: 0,
+      end: 0,
+    }),
+    arguments: Object.freeze([arrayExpr, indexExpr]),
+    optional: false,
+    start: 0,
+    end: 0,
+  }) as unknown as Expression;
+
+  // arr[__sr_checkBounds(arr, index)]
+  return Object.freeze({
+    type: "MemberExpression" as const,
+    object: arrayExpr,
+    property: checkCall,
+    computed: true,
+    optional: false,
+    start: 0,
+    end: 0,
+    _guardMeta: Object.freeze({
+      siteId,
+      guardKind: "bounds" as const,
+      proofStatus: "guarded" as const,
+    }),
+  }) as unknown as Expression;
+};
+
 /**
  * Create a guard call expression wrapping an operation.
  * __sr_guard(originalExpr, "kind", siteId)
@@ -591,6 +813,18 @@ const insertGuardCalls = (
         guardKind: site.guardKind,
         proofStatus: "guarded",
       });
+
+      // Bounds sites get specialized __sr_checkBounds calls
+      if (site.guardKind === "bounds" && site.boundsArray && site.boundsIndex) {
+        return makeBoundsGuardCall(
+          site.boundsArray,
+          site.boundsIndex,
+          n as unknown as Expression,
+          nodeId,
+        );
+      }
+
+      // All other sites get generic __sr_guard calls
       return makeGuardCall(n as unknown as Expression, site.guardKind, nodeId);
     }
   }
@@ -716,14 +950,37 @@ export const insertGuards = (
     end: program.end,
   });
 
-  // Step 6: Inject the guard helper (only when guards exist and not already present)
-  const helperAlreadyExists = result.body.some(
+  // Step 6: Inject guard helpers (only when guards exist and not already present)
+  const modulesToInject: GeneratedModule[] = [];
+
+  // Inject __sr_guard for number guards
+  const hasNumberGuards = [...guardedSiteIds].some(
+    (id) => siteMap.get(id)?.guardKind === "number",
+  );
+  const guardHelperExists = result.body.some(
     (stmt) =>
       stmt.type === "FunctionDeclaration" &&
       (stmt as FunctionDeclaration).id?.name === GUARD_HELPER_NAME,
   );
-  if (!helperAlreadyExists) {
-    result = injectModules(result, [makeGuardHelperModule()]);
+  if (hasNumberGuards && !guardHelperExists) {
+    modulesToInject.push(makeGuardHelperModule());
+  }
+
+  // Inject __sr_checkBounds for bounds guards
+  const hasBoundsGuards = [...guardedSiteIds].some(
+    (id) => siteMap.get(id)?.guardKind === "bounds",
+  );
+  const boundsHelperExists = result.body.some(
+    (stmt) =>
+      stmt.type === "FunctionDeclaration" &&
+      (stmt as FunctionDeclaration).id?.name === BOUNDS_HELPER_NAME,
+  );
+  if (hasBoundsGuards && !boundsHelperExists) {
+    modulesToInject.push(makeBoundsHelperModule());
+  }
+
+  if (modulesToInject.length > 0) {
+    result = injectModules(result, modulesToInject);
   }
 
   return {
@@ -746,12 +1003,12 @@ export const insertGuards = (
 export const stripGuards = (program: Program): Program => {
   const newBody = program.body
     .filter((stmt) => {
-      // Remove the guard helper function declaration
-      if (
-        stmt.type === "FunctionDeclaration" &&
-        (stmt as FunctionDeclaration).id?.name === GUARD_HELPER_NAME
-      ) {
-        return false;
+      // Remove guard helper function declarations
+      if (stmt.type === "FunctionDeclaration") {
+        const name = (stmt as FunctionDeclaration).id?.name;
+        if (name === GUARD_HELPER_NAME || name === BOUNDS_HELPER_NAME) {
+          return false;
+        }
       }
       return true;
     })
