@@ -12,6 +12,8 @@
 import type * as AST from "../ast/types.js";
 import type { Token } from "./token.js";
 import { TokenType } from "./token-types.js";
+import type { TSParserContext } from "./typescript.js";
+import { tryParseTypeAnnotation } from "./typescript.js";
 
 /**
  * Context interface required by statement parsing functions.
@@ -42,6 +44,8 @@ export interface ParserContext {
   parseStatement(): AST.Statement | AST.ModuleDeclaration;
   /** Parse a pattern for destructuring. */
   parseBindingPattern(): AST.Pattern;
+  /** Build a TypeScript parser context for type annotation parsing. */
+  buildTSContext?(): TSParserContext;
 }
 
 /**
@@ -739,16 +743,22 @@ const parseVariableDeclarator = (
 ): AST.VariableDeclarator => {
   const id = ctx.parseBindingPattern();
   let init: AST.Expression | null = null;
+  let typeAnnotation: AST.TSTypeAnnotation | null | undefined;
+  let definite: boolean | undefined;
 
-  // In TypeScript mode, skip optional `!` (definite assignment) and type annotation
+  // In TypeScript mode, parse optional `!` (definite assignment) and type annotation
   if (ctx.typescriptEnabled) {
-    // Skip `!` definite assignment assertion
+    // Parse `!` definite assignment assertion
     if (ctx.is(TokenType.Exclamation)) {
       ctx.next();
+      definite = true;
     }
-    // Skip type annotation: `: Type`
+    // Parse type annotation: `: Type`
     if (ctx.is(TokenType.Colon)) {
-      skipTypeAnnotation(ctx);
+      const tsCtx = ctx.buildTSContext?.();
+      if (tsCtx) {
+        typeAnnotation = tryParseTypeAnnotation(tsCtx);
+      }
     }
   }
 
@@ -757,84 +767,20 @@ const parseVariableDeclarator = (
     init = ctx.parseAssignmentExpression();
   }
 
-  const end = init !== null ? init.end : id.end;
+  const end = init !== null ? init.end : (typeAnnotation?.end ?? id.end);
 
-  return Object.freeze({
+  const node: AST.VariableDeclarator = {
     type: "VariableDeclarator" as const,
     start: id.start,
     end,
     id,
     init,
-  });
+    ...(typeAnnotation !== undefined ? { typeAnnotation } : {}),
+    ...(definite !== undefined ? { definite } : {}),
+  };
+  return Object.freeze(node);
 };
 
-/**
- * Skip a TypeScript type annotation by consuming tokens until we reach
- * a delimiter that ends the type context (=, ;, ,, ), ], }, EOF).
- *
- * This is a simple bracket-balanced skipper that handles nested generics,
- * braces, brackets, and parens.
- */
-const skipTypeAnnotation = (ctx: ParserContext): void => {
-  ctx.next(); // consume ':'
-  let depth = 0;
-
-  while (!ctx.is(TokenType.EOF)) {
-    if (
-      depth === 0 &&
-      (ctx.is(TokenType.Equals) ||
-        ctx.is(TokenType.Semicolon) ||
-        ctx.is(TokenType.Comma) ||
-        ctx.is(TokenType.RightParen) ||
-        ctx.is(TokenType.RightBracket) ||
-        ctx.is(TokenType.RightBrace))
-    ) {
-      return;
-    }
-
-    // Handle ASI
-    if (depth === 0 && ctx.hadLineTerminatorBefore) {
-      // Check if the current token could start a new statement
-      const t = ctx.token.type;
-      if (
-        t === TokenType.Var ||
-        t === TokenType.Let ||
-        t === TokenType.Const ||
-        t === TokenType.Function ||
-        t === TokenType.Class ||
-        t === TokenType.Return ||
-        t === TokenType.If ||
-        t === TokenType.For ||
-        t === TokenType.While ||
-        t === TokenType.Import ||
-        t === TokenType.Export
-      ) {
-        return;
-      }
-    }
-
-    if (
-      ctx.is(TokenType.LessThan) ||
-      ctx.is(TokenType.LeftParen) ||
-      ctx.is(TokenType.LeftBracket) ||
-      ctx.is(TokenType.LeftBrace)
-    ) {
-      depth++;
-    } else if (
-      ctx.is(TokenType.GreaterThan) ||
-      ctx.is(TokenType.RightParen) ||
-      ctx.is(TokenType.RightBracket) ||
-      ctx.is(TokenType.RightBrace)
-    ) {
-      depth--;
-      if (depth < 0) {
-        return;
-      }
-    }
-
-    ctx.next();
-  }
-};
 
 /**
  * Parse an expression statement: expr;

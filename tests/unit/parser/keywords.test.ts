@@ -126,7 +126,8 @@ describe("lookupKeyword", () => {
       ["let", TokenType.Let],
       ["static", TokenType.Static],
       ["implements", TokenType.Identifier],
-      ["interface", TokenType.Identifier],
+      // "interface" is now a TS contextual keyword (TSInterface) with strict-reserved fallback
+      ["interface", TokenType.TSInterface],
       ["package", TokenType.Identifier],
       ["private", TokenType.Identifier],
       ["protected", TokenType.Identifier],

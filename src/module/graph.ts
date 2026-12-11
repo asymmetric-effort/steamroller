@@ -30,6 +30,7 @@ export interface GraphOptions {
   ) => Promise<ResolvedId | string | null>;
   readonly loadModule: (id: string) => Promise<{
     code: string;
+    originalCode?: string;
     ast: unknown;
     meta: Record<string, unknown>;
     moduleSideEffects: boolean | "no-treeshake";
@@ -381,6 +382,7 @@ export const buildModuleGraph = async (
     const loaded = await options.loadModule(resolved.id);
 
     const mod = new Module(resolved.id, loaded.code, item.isEntry);
+    mod.originalCode = loaded.originalCode ?? loaded.code;
     mod.ast = loaded.ast as typeof mod.ast;
     mod.meta["graphMeta"] = loaded.meta;
     mod.moduleSideEffects = loaded.moduleSideEffects;

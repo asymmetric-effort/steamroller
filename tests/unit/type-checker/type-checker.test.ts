@@ -261,3 +261,122 @@ describe("getTypeErrors / getTypeWarnings", () => {
     expect(getTypeWarnings(errors)).toHaveLength(0);
   });
 });
+
+describe("cross-module type resolution", () => {
+  it("detects import of unsound export across modules", () => {
+    const modA = makeModule(
+      "export const x: any = 1;",
+      "src/a.ts",
+    );
+    const modB: ModuleAST = {
+      file: "src/b.ts",
+      ast: parse('import { x } from "./a.ts";\nexport const y = x;', {
+        sourceType: "module",
+        typescript: true,
+      }) as any,
+      code: 'import { x } from "./a.ts";\nexport const y = x;',
+    };
+    const diags = typeCheck([modA, modB], false);
+    expect(diags.some((d) => d.code === "STRICT_UNCHECKED")).toBe(true);
+    const unchecked = diags.find((d) => d.code === "STRICT_UNCHECKED");
+    expect(unchecked!.loc.file).toBe("src/b.ts");
+    expect(unchecked!.message).toContain("x");
+  });
+
+  it("does not flag import of sound export", () => {
+    const modA = makeModule(
+      "export const x: number = 1;",
+      "src/a.ts",
+    );
+    const modB: ModuleAST = {
+      file: "src/b.ts",
+      ast: parse('import { x } from "./a.ts";\nexport const y = x;', {
+        sourceType: "module",
+        typescript: true,
+      }) as any,
+      code: 'import { x } from "./a.ts";\nexport const y = x;',
+    };
+    const diags = typeCheck([modA, modB], false);
+    expect(diags.filter((d) => d.code === "STRICT_UNCHECKED")).toHaveLength(0);
+  });
+
+  it("reports STRICT_UNCHECKED as error in strict mode", () => {
+    const modA = makeModule(
+      "export const x: any = 1;",
+      "src/a.ts",
+    );
+    const modB: ModuleAST = {
+      file: "src/b.ts",
+      ast: parse('import { x } from "./a.ts";\n', {
+        sourceType: "module",
+        typescript: true,
+      }) as any,
+      code: 'import { x } from "./a.ts";\n',
+    };
+    const diags = typeCheck([modA, modB], true);
+    const unchecked = diags.find((d) => d.code === "STRICT_UNCHECKED");
+    expect(unchecked?.severity).toBe("error");
+  });
+});
+
+describe("AST-based type checking", () => {
+  describe("any detection via AST walk", () => {
+    it("detects any in variable type annotation via AST node", () => {
+      const mod = makeModule("const x: any = 1;");
+      const diags = typeCheck([mod], false);
+      const anyDiags = diags.filter((d) => d.code === "STRICT_ANY");
+      expect(anyDiags.length).toBeGreaterThan(0);
+    });
+
+    it("detects any in function parameter type annotation", () => {
+      const mod = makeModule("function foo(x: any): void {}");
+      const diags = typeCheck([mod], false);
+      expect(diags.some((d) => d.code === "STRICT_ANY")).toBe(true);
+    });
+
+    it("detects any in function return type annotation", () => {
+      const mod = makeModule("function foo(): any { return 1; }");
+      const diags = typeCheck([mod], false);
+      expect(diags.some((d) => d.code === "STRICT_ANY")).toBe(true);
+    });
+
+    it("detects any in generic type parameter", () => {
+      const mod = makeModule("const x: Array<any> = [];");
+      const diags = typeCheck([mod], false);
+      expect(diags.some((d) => d.code === "STRICT_ANY")).toBe(true);
+    });
+
+    it("does not flag non-any keyword types", () => {
+      const mod = makeModule(
+        "const x: number = 1;\nconst y: string = '';\nconst z: boolean = true;",
+      );
+      const diags = typeCheck([mod], false);
+      expect(diags.filter((d) => d.code === "STRICT_ANY")).toHaveLength(0);
+    });
+
+    it("detects multiple any annotations in one module", () => {
+      const mod = makeModule(
+        "const x: any = 1;\nfunction f(y: any): any { return y; }",
+      );
+      const diags = typeCheck([mod], false);
+      const anyDiags = diags.filter((d) => d.code === "STRICT_ANY");
+      expect(anyDiags.length).toBeGreaterThanOrEqual(3);
+    });
+
+    it("detects as any via source-text fallback", () => {
+      // `as any` is stripped by the parser, so it's detected via source text
+      const mod = makeSourceModule("const x = value as any;");
+      const diags = typeCheck([mod], false);
+      expect(diags.some((d) => d.code === "STRICT_ANY")).toBe(true);
+    });
+  });
+
+  describe("fallback for ASTs without type annotations", () => {
+    it("uses source-text regex when AST lacks type nodes", () => {
+      // Create a module with a minimal AST that has no type annotation nodes
+      const mod = makeSourceModule("const x: any = 1;");
+      const diags = typeCheck([mod], false);
+      expect(diags.some((d) => d.code === "STRICT_ANY")).toBe(true);
+    });
+  });
+});

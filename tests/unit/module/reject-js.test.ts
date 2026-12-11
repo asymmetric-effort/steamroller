@@ -75,6 +75,18 @@ describe("rejectJavaScriptFile", () => {
         rejectJavaScriptFile("/project/node_modules/a/node_modules/b/index.js"),
       ).not.toThrow();
     });
+
+    // E2.2 AC4: .js file under node_modules/ with 'type': 'module' in package.json
+    // is NOT rejected. The exemption is path-based (any file under node_modules/),
+    // so a package declaring "type": "module" still gets through — the caller is
+    // responsible for routing ESM vs CJS, but rejection never fires.
+    it("E2.2 AC4 — .js file in node_modules with package.json type:module is NOT rejected", () => {
+      // Simulate: node_modules/my-esm-pkg/ has {"type":"module"} in package.json
+      // and contains index.js. The path is what matters for the rejection check.
+      expect(() =>
+        rejectJavaScriptFile("/project/node_modules/my-esm-pkg/index.js"),
+      ).not.toThrow();
+    });
   });
 
   describe("sad path — rejected files", () => {

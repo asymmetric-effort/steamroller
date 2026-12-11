@@ -16,6 +16,7 @@ import type * as AST from "../ast/types.js";
 import type { Lexer } from "./lexer.js";
 import { TokenType } from "./token-types.js";
 import { tokenTypeName } from "./token-types.js";
+import { parseType as tsParseType } from "./typescript.js";
 import {
   parseBinaryExpression,
   parseUnaryExpression,
@@ -54,6 +55,14 @@ let parseBlockStatementFn: (lexer: Lexer) => AST.BlockStatement;
 let parseJSXFn: ((lexer: Lexer) => AST.Expression) | null = null;
 
 /**
+ * Internal TypeScript context factory, set by parser.ts when TypeScript mode
+ * is enabled. Used by buildExprContext to give function/arrow parsers
+ * access to type annotation parsing.
+ */
+let tsContextFactory: (() => import("./typescript.js").TSParserContext) | null =
+  null;
+
+/**
  * Register the block statement parser function.
  * Called by parser.ts during initialization to break the
  * circular dependency between expressions and statements modules.
@@ -79,6 +88,17 @@ export const setJSXParser = (
 };
 
 /**
+ * Register the TypeScript context factory.
+ * Called by parser.ts when TypeScript mode is enabled to provide
+ * type annotation parsing capabilities to function/arrow expressions.
+ */
+export const setTSContextFactory = (
+  fn: (() => import("./typescript.js").TSParserContext) | null,
+): void => {
+  tsContextFactory = fn;
+};
+
+/**
  * Build an ExprContext for the function-class-expr module.
  *
  * @param lexer - The lexer instance.
@@ -89,6 +109,12 @@ const buildExprContext = (lexer: Lexer): ExprContext => ({
   parseAssignmentExpression: (lex: Lexer, allowIn: boolean) =>
     parseAssignmentExpression(lex, allowIn),
   parseBlockStatementFromLexer: (lex: Lexer) => parseBlockStatementFn(lex),
+  ...(tsContextFactory
+    ? {
+        typescriptEnabled: true,
+        buildTSContext: tsContextFactory,
+      }
+    : {}),
 });
 
 /**
@@ -250,8 +276,68 @@ export const parseAssignmentExpression = (
   // Parse binary/logical with Pratt precedence
   const binary = parseBinaryExpression(lexer, unary, 1, allowIn);
 
+  // TypeScript: handle `as Type` and `satisfies Type` postfix operations
+  let expr = binary;
+  if (tsContextFactory) {
+    while (true) {
+      if (lexer.is(TokenType.As)) {
+        lexer.next(); // consume 'as'
+        // Check for `as const`
+        if (lexer.is(TokenType.Const)) {
+          const constToken = lexer.next();
+          expr = Object.freeze({
+            type: "TSAsExpression" as const,
+            start: expr.start,
+            end: constToken.end,
+            expression: expr,
+            typeAnnotation: Object.freeze({
+              type: "TSTypeReference" as const,
+              start: constToken.start,
+              end: constToken.end,
+              typeName: Object.freeze({
+                type: "Identifier" as const,
+                start: constToken.start,
+                end: constToken.end,
+                name: "const",
+              }),
+              typeParameters: null,
+            }),
+          }) as unknown as AST.Expression;
+        } else {
+          const tsCtx = tsContextFactory();
+          const typeNode = tsParseType(tsCtx);
+          expr = Object.freeze({
+            type: "TSAsExpression" as const,
+            start: expr.start,
+            end: typeNode.end,
+            expression: expr,
+            typeAnnotation: typeNode,
+          }) as unknown as AST.Expression;
+        }
+        continue;
+      }
+      if (
+        lexer.is(TokenType.Identifier) &&
+        lexer.token.value === "satisfies"
+      ) {
+        lexer.next(); // consume 'satisfies'
+        const tsCtx = tsContextFactory();
+        const typeNode = tsParseType(tsCtx);
+        expr = Object.freeze({
+          type: "TSSatisfiesExpression" as const,
+          start: expr.start,
+          end: typeNode.end,
+          expression: expr,
+          typeAnnotation: typeNode,
+        }) as unknown as AST.Expression;
+        continue;
+      }
+      break;
+    }
+  }
+
   // Parse conditional (ternary)
-  const conditional = parseConditionalExpression(lexer, binary, () =>
+  const conditional = parseConditionalExpression(lexer, expr, () =>
     parseAssignmentExpression(lexer, allowIn),
   );
 
@@ -299,6 +385,18 @@ export const parsePrimaryExpression = (lexer: Lexer): AST.Expression => {
       return parseBigIntLiteral(lexer);
 
     case TokenType.Identifier:
+    // TS contextual keywords can be used as identifiers in expression position
+    case TokenType.TSType:
+    case TokenType.TSInterface:
+    case TokenType.TSEnum:
+    case TokenType.TSNamespace:
+    case TokenType.TSModule:
+    case TokenType.TSDeclare:
+    case TokenType.TSReadonly:
+    case TokenType.TSAbstract:
+    case TokenType.TSKeyof:
+    case TokenType.TSInfer:
+    case TokenType.TSOut:
       return parseIdentifierOrArrowOrAsync(lexer);
 
     case TokenType.Async:
@@ -374,6 +472,7 @@ const parseLeftHandSideExpression = (lexer: Lexer): AST.Expression => {
     // After new, continue with member/call chain
     return parseMemberCallExpression(lexer, newExpr, () =>
       parseAssignmentExpression(lexer),
+      tsContextFactory !== null,
     );
   }
 
@@ -385,6 +484,7 @@ const parseLeftHandSideExpression = (lexer: Lexer): AST.Expression => {
     // After super.prop or super(), continue with member/call chain
     return parseMemberCallExpression(lexer, superExpr, () =>
       parseAssignmentExpression(lexer),
+      tsContextFactory !== null,
     );
   }
 
@@ -421,6 +521,7 @@ const parseLeftHandSideExpression = (lexer: Lexer): AST.Expression => {
         });
         return parseMemberCallExpression(lexer, metaProp, () =>
           parseAssignmentExpression(lexer),
+          tsContextFactory !== null,
         );
       }
       // Not import.meta, restore
@@ -440,6 +541,7 @@ const parseLeftHandSideExpression = (lexer: Lexer): AST.Expression => {
       });
       return parseMemberCallExpression(lexer, importExpr, () =>
         parseAssignmentExpression(lexer),
+        tsContextFactory !== null,
       );
     }
 
@@ -451,6 +553,7 @@ const parseLeftHandSideExpression = (lexer: Lexer): AST.Expression => {
   const primary = parsePrimaryExpression(lexer);
   return parseMemberCallExpression(lexer, primary, () =>
     parseAssignmentExpression(lexer),
+    tsContextFactory !== null,
   );
 };
 

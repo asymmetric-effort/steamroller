@@ -1252,4 +1252,103 @@ describe("Declaration Parsing", () => {
       expect(() => parse("export { 123 };")).toThrow();
     });
   });
+
+  describe("TypeScript class members", () => {
+    const parseTS = (code: string) =>
+      parse(code, { sourceType: "module", typescript: true });
+
+    it("should parse abstract method in abstract class", () => {
+      const program = parseTS(
+        "abstract class Base { abstract greet(): void; }",
+      );
+      const cls = program.body[0] as any;
+      expect(cls.type).toBe("ClassDeclaration");
+      const method = cls.body.body[0];
+      expect(method.type).toBe("MethodDefinition");
+      expect(method.abstract).toBe(true);
+    });
+
+    it("should parse abstract property in abstract class", () => {
+      const program = parseTS(
+        "abstract class Base { abstract name: string; }",
+      );
+      const cls = program.body[0] as any;
+      const prop = cls.body.body[0];
+      expect(prop.type).toBe("PropertyDefinition");
+    });
+
+    it("should parse class method with return type", () => {
+      const program = parseTS(
+        "class Foo { greet(): string { return ''; } }",
+      );
+      const cls = program.body[0] as any;
+      const method = cls.body.body[0];
+      expect(method.type).toBe("MethodDefinition");
+      expect(method.value.returnType).toBeDefined();
+    });
+
+    it("should parse class method with type parameters", () => {
+      const program = parseTS(
+        "class Foo { identity<T>(x: T): T { return x; } }",
+      );
+      const cls = program.body[0] as any;
+      const method = cls.body.body[0];
+      expect(method.value.typeParameters).toBeDefined();
+    });
+
+    it("should parse class property with type annotation", () => {
+      const program = parseTS("class Foo { name: string = ''; }");
+      const cls = program.body[0] as any;
+      const prop = cls.body.body[0];
+      expect(prop.type).toBe("PropertyDefinition");
+      expect(prop.typeAnnotation).toBeDefined();
+    });
+
+    it("should parse class property with definite assignment", () => {
+      const program = parseTS("class Foo { name!: string; }");
+      const cls = program.body[0] as any;
+      const prop = cls.body.body[0];
+      expect(prop.definite).toBe(true);
+      expect(prop.typeAnnotation).toBeDefined();
+    });
+
+    it("should parse optional class property", () => {
+      const program = parseTS("class Foo { name?: string; }");
+      const cls = program.body[0] as any;
+      const prop = cls.body.body[0];
+      expect(prop.type).toBe("PropertyDefinition");
+    });
+
+    it("should parse export interface in TS mode", () => {
+      const program = parseTS("export interface Foo { x: number; }");
+      expect(program.body[0].type).toBe("ExportNamedDeclaration");
+    });
+
+    it("should parse export enum in TS mode", () => {
+      const program = parseTS("export enum Color { Red, Blue }");
+      expect(program.body[0].type).toBe("ExportNamedDeclaration");
+    });
+
+    it("should parse export abstract class in TS mode", () => {
+      const program = parseTS("export abstract class Base {}");
+      expect(program.body[0].type).toBe("ExportNamedDeclaration");
+    });
+
+    it("should parse export declare in TS mode", () => {
+      const program = parseTS("export declare function foo(): void;");
+      expect(program.body[0].type).toBe("ExportNamedDeclaration");
+    });
+
+    it("should parse export namespace in TS mode", () => {
+      const program = parseTS(
+        "export namespace Utils { export const x = 1; }",
+      );
+      expect(program.body[0].type).toBe("ExportNamedDeclaration");
+    });
+
+    it("should parse export const enum in TS mode", () => {
+      const program = parseTS("export const enum Dir { Up, Down }");
+      expect(program.body[0].type).toBe("ExportNamedDeclaration");
+    });
+  });
 });

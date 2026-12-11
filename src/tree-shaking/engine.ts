@@ -8,6 +8,7 @@
 import type { Module } from "../module/Module.js";
 import type { Scope, Binding, Reference } from "./scope.js";
 import type { SideEffectResult } from "./side-effects.js";
+import type { SoundnessMap } from "../type-checker/soundness.js";
 
 // ============================================================
 // Public types
@@ -30,6 +31,7 @@ export interface TreeShakeOptions {
   readonly tryCatchDeoptimization: boolean;
   readonly unknownGlobalSideEffects: boolean;
   readonly manualPureFunctions: ReadonlyArray<string>;
+  readonly soundnessMap?: SoundnessMap;
 }
 
 /**
@@ -42,6 +44,7 @@ export interface ModuleBindingInfo {
   readonly bindings: ReadonlyArray<Binding>;
   readonly sideEffectStatements: ReadonlyArray<StatementInfo>;
   readonly statements: ReadonlyArray<StatementInfo>;
+  readonly code?: string;
 }
 
 /** Simplified statement representation for tree-shaking decisions. */
@@ -78,6 +81,41 @@ const shouldPreserveSideEffects = (
     return !isExternal;
   }
   return config(moduleId, isExternal);
+};
+
+/**
+ * Convert a byte offset in source code to line and column.
+ */
+const offsetToLineColumn = (
+  code: string,
+  offset: number,
+): { line: number; column: number } => {
+  let line = 1;
+  let column = 0;
+  for (let i = 0; i < offset && i < code.length; i++) {
+    if (code[i] === "\n") {
+      line++;
+      column = 0;
+    } else {
+      column++;
+    }
+  }
+  return { line, column };
+};
+
+/**
+ * Check if a binding's declaration is at an unsound location.
+ * If the soundness map marks this location, the binding's type is unreliable
+ * and it should not be removed by tree-shaking.
+ */
+const isBindingUnsound = (
+  binding: Binding,
+  moduleId: string,
+  code: string,
+  soundnessMap: SoundnessMap,
+): boolean => {
+  const { line, column } = offsetToLineColumn(code, binding.node.start);
+  return soundnessMap.has(`${moduleId}:${line}:${column}`);
 };
 
 /**
@@ -283,6 +321,27 @@ export const treeShake = (
 
   // Pass 1: Seed with entry exports
   markEntryExports(moduleInfos, entryExports, worklist);
+
+  // Pass 1b: Force-include bindings at unsound locations.
+  // The soundness map marks locations where type information is unreliable
+  // (any, casts, non-null assertions). Bindings at these locations cannot be
+  // safely eliminated because the tree-shaker can't trust inferred dead-code
+  // status when the types are unsound.
+  if (options.soundnessMap && options.soundnessMap.size > 0) {
+    for (const [, info] of moduleInfos) {
+      const code = info.code ?? info.module.code;
+      if (!code) continue;
+      for (let i = 0; i < info.bindings.length; i++) {
+        const binding = info.bindings[i];
+        if (
+          !binding.isIncluded &&
+          isBindingUnsound(binding, info.module.id, code, options.soundnessMap)
+        ) {
+          includeBinding(binding, worklist);
+        }
+      }
+    }
+  }
 
   // Pass 2: Include side-effectful statements
   includeSideEffects(moduleInfos, options, worklist);

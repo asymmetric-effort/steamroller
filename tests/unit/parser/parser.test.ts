@@ -1,6 +1,7 @@
 import { describe, it, expect } from "bun:test";
 import { Parser, parse } from "../../../src/parser/parser.js";
 import type { ParseOptions } from "../../../src/parser/parser.js";
+import { TokenType } from "../../../src/parser/token-types.js";
 
 describe("Parser", () => {
   describe("constructor", () => {
@@ -273,5 +274,108 @@ describe("parse() function", () => {
       typescript: true,
     });
     expect(program.body.length).toBe(1);
+  });
+});
+
+describe("Parser instance methods", () => {
+  it("eat() returns true when current token matches and advances", () => {
+    // Line 222: eat() is a convenience wrapper for lexer.eat
+    const parser = new Parser("foo");
+    // Lexer is primed at construction; current token is Identifier "foo"
+    const result = parser.eat(TokenType.Identifier);
+    expect(result).toBe(true);
+  });
+
+  it("eat() returns false when current token does not match", () => {
+    const parser = new Parser("foo");
+    // Current token is Identifier, eat(Semicolon) should return false
+    const result = parser.eat(TokenType.Semicolon);
+    expect(result).toBe(false);
+  });
+
+  it("isIdentValue() returns true when current token is identifier with matching value", () => {
+    // Lines 517-518: isIdentValue checks token type and value
+    const parser = new Parser("foo");
+    const result = parser.isIdentValue("foo");
+    expect(result).toBe(true);
+  });
+
+  it("isIdentValue() returns false when value does not match", () => {
+    const parser = new Parser("foo");
+    const result = parser.isIdentValue("bar");
+    expect(result).toBe(false);
+  });
+
+  it("isIdentValue() returns false when current token is not an identifier", () => {
+    const parser = new Parser(";");
+    const result = parser.isIdentValue("foo");
+    expect(result).toBe(false);
+  });
+});
+
+describe("AST source location (loc)", () => {
+  it("populates loc on the Program node", () => {
+    const ast = parse("const x = 1;");
+    expect(ast.loc).toBeDefined();
+    expect(ast.loc!.start.line).toBe(1);
+    expect(ast.loc!.start.column).toBe(0);
+  });
+
+  it("populates loc on statement nodes", () => {
+    const ast = parse("const x = 1;\nconst y = 2;");
+    const stmt1 = ast.body[0];
+    const stmt2 = ast.body[1];
+    expect(stmt1.loc).toBeDefined();
+    expect(stmt1.loc!.start.line).toBe(1);
+    expect(stmt1.loc!.start.column).toBe(0);
+    expect(stmt2.loc).toBeDefined();
+    expect(stmt2.loc!.start.line).toBe(2);
+    expect(stmt2.loc!.start.column).toBe(0);
+  });
+
+  it("populates loc on expression nodes", () => {
+    const ast = parse("const x = 42;");
+    const decl = ast.body[0] as any;
+    const init = decl.declarations[0].init;
+    expect(init.loc).toBeDefined();
+    expect(init.loc.start.line).toBe(1);
+    expect(init.loc.start.column).toBe(10); // "42" starts at column 10
+  });
+
+  it("populates loc on identifier nodes", () => {
+    const ast = parse("const x = 1;");
+    const decl = ast.body[0] as any;
+    const id = decl.declarations[0].id;
+    expect(id.loc).toBeDefined();
+    expect(id.loc.start.line).toBe(1);
+    expect(id.loc.start.column).toBe(6); // "x" starts at column 6
+  });
+
+  it("populates loc on function declarations", () => {
+    const ast = parse("function foo() {\n  return 1;\n}");
+    const fn = ast.body[0] as any;
+    expect(fn.loc).toBeDefined();
+    expect(fn.loc.start.line).toBe(1);
+    expect(fn.loc.end.line).toBe(3);
+    // Body starts on line 1 (opening brace), return on line 2
+    const ret = fn.body.body[0];
+    expect(ret.loc).toBeDefined();
+    expect(ret.loc.start.line).toBe(2);
+  });
+
+  it("computes correct column (0-based) for all lines", () => {
+    const ast = parse("a;\n  b;\n    c;");
+    const stmts = ast.body;
+    expect(stmts[0].loc!.start.column).toBe(0); // 'a' at col 0
+    expect(stmts[1].loc!.start.column).toBe(2); // 'b' at col 2
+    expect(stmts[2].loc!.start.column).toBe(4); // 'c' at col 4
+  });
+
+  it("preserves referential equality for shorthand properties", () => {
+    const ast = parse("({x});");
+    const expr = (ast.body[0] as any).expression;
+    const prop = expr.properties[0];
+    expect(prop.key).toBe(prop.value); // same object reference
+    expect(prop.key.loc).toBeDefined();
   });
 });

@@ -753,4 +753,45 @@ describe("Lexer", () => {
       expect(lexer.token.type).toBe(TokenType.Slash);
     });
   });
+
+  describe("TypeScript keyword tokenization", () => {
+    const tsKeywords: Array<[string, number]> = [
+      ["type", TokenType.TSType],
+      ["interface", TokenType.TSInterface],
+      ["enum", TokenType.TSEnum],
+      ["namespace", TokenType.TSNamespace],
+      ["module", TokenType.TSModule],
+      ["declare", TokenType.TSDeclare],
+      ["readonly", TokenType.TSReadonly],
+      ["abstract", TokenType.TSAbstract],
+      ["keyof", TokenType.TSKeyof],
+      ["infer", TokenType.TSInfer],
+      ["out", TokenType.TSOut],
+    ];
+
+    for (const [keyword, expectedType] of tsKeywords) {
+      it(`produces ${TokenType[expectedType as keyof typeof TokenType] ?? expectedType} for "${keyword}" in TS mode`, () => {
+        const lexer = new Lexer(keyword, true, false, true);
+        expect(lexer.token.type).toBe(expectedType);
+        expect(lexer.token.value).toBe(keyword);
+      });
+
+      it(`produces Identifier for "${keyword}" in non-TS mode`, () => {
+        const lexer = new Lexer(keyword, true, false, false);
+        expect(lexer.token.type).toBe(TokenType.Identifier);
+        expect(lexer.token.value).toBe(keyword);
+      });
+    }
+
+    it("produces TSInterface in TS mode even though interface is strict-reserved", () => {
+      const lexer = new Lexer("interface", true, false, true);
+      expect(lexer.token.type).toBe(TokenType.TSInterface);
+    });
+
+    it("produces Identifier for interface in non-TS strict mode", () => {
+      const lexer = new Lexer("interface", true, false, false);
+      // interface is strict-reserved but maps to Identifier token type
+      expect(lexer.token.type).toBe(TokenType.Identifier);
+    });
+  });
 });

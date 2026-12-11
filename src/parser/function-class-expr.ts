@@ -15,6 +15,11 @@ import type { Lexer } from "./lexer.js";
 import { TokenType } from "./token-types.js";
 import { parseBindingPattern as parseBindingPatternFromModule } from "./patterns.js";
 import { parseDecorators } from "./decorators.js";
+import type { TSParserContext } from "./typescript.js";
+import {
+  tryParseTypeAnnotation as tsParseTypeAnnotation,
+  tryParseTypeParameters as tsParseTypeParameters,
+} from "./typescript.js";
 
 /**
  * Context interface required by function/class expression parsers.
@@ -27,6 +32,8 @@ export interface ExprContext {
     allowIn: boolean,
   ) => AST.Expression;
   readonly parseBlockStatementFromLexer: (lexer: Lexer) => AST.BlockStatement;
+  readonly typescriptEnabled?: boolean;
+  readonly buildTSContext?: () => TSParserContext;
 }
 
 /**
@@ -69,8 +76,26 @@ export const parseFunctionExpression = (
     });
   }
 
+  // In TypeScript mode, parse generic type parameters
+  let typeParameters: AST.TSTypeParameterDeclaration | null | undefined;
+  if (ctx.typescriptEnabled && ctx.lexer.is(TokenType.LessThan)) {
+    const tsCtx = ctx.buildTSContext?.();
+    if (tsCtx) {
+      typeParameters = tsParseTypeParameters(tsCtx);
+    }
+  }
+
   // Parse parameters
   const params = parseParams(ctx);
+
+  // In TypeScript mode, parse return type annotation
+  let returnType: AST.TSTypeAnnotation | null | undefined;
+  if (ctx.typescriptEnabled && ctx.lexer.is(TokenType.Colon)) {
+    const tsCtx = ctx.buildTSContext?.();
+    if (tsCtx) {
+      returnType = tsParseTypeAnnotation(tsCtx);
+    }
+  }
 
   // Save previous context and set async/generator flags for body parsing
   const prevAsync = ctx.lexer.inAsync;
@@ -85,7 +110,7 @@ export const parseFunctionExpression = (
   ctx.lexer.inAsync = prevAsync;
   ctx.lexer.inGenerator = prevGenerator;
 
-  return Object.freeze({
+  const fnNode: AST.FunctionExpression = {
     type: "FunctionExpression" as const,
     id,
     params: Object.freeze(params),
@@ -94,7 +119,10 @@ export const parseFunctionExpression = (
     async: isAsync,
     start,
     end: body.end,
-  });
+    ...(returnType !== undefined ? { returnType } : {}),
+    ...(typeParameters !== undefined ? { typeParameters } : {}),
+  };
+  return Object.freeze(fnNode);
 };
 
 /**
@@ -121,6 +149,15 @@ export const parseArrowFunction = (
   isAsync: boolean,
   start: number,
 ): AST.ArrowFunctionExpression => {
+  // In TypeScript mode, parse return type annotation before '=>'
+  let returnType: AST.TSTypeAnnotation | null | undefined;
+  if (ctx.typescriptEnabled && ctx.lexer.is(TokenType.Colon)) {
+    const tsCtx = ctx.buildTSContext?.();
+    if (tsCtx) {
+      returnType = tsParseTypeAnnotation(tsCtx);
+    }
+  }
+
   // Consume '=>'
   ctx.lexer.expect(TokenType.Arrow);
 
@@ -139,7 +176,7 @@ export const parseArrowFunction = (
     ctx.lexer.inAsync = prevAsync;
     ctx.lexer.inGenerator = prevGenerator;
 
-    return Object.freeze({
+    const blockNode: AST.ArrowFunctionExpression = {
       type: "ArrowFunctionExpression" as const,
       id: null,
       params,
@@ -149,7 +186,9 @@ export const parseArrowFunction = (
       async: isAsync,
       start,
       end: body.end,
-    });
+      ...(returnType !== undefined ? { returnType } : {}),
+    };
+    return Object.freeze(blockNode);
   }
 
   // Concise body: () => expr
@@ -159,7 +198,7 @@ export const parseArrowFunction = (
   ctx.lexer.inAsync = prevAsync;
   ctx.lexer.inGenerator = prevGenerator;
 
-  return Object.freeze({
+  const exprNode: AST.ArrowFunctionExpression = {
     type: "ArrowFunctionExpression" as const,
     id: null,
     params,
@@ -169,7 +208,9 @@ export const parseArrowFunction = (
     async: isAsync,
     start,
     end: body.end,
-  });
+    ...(returnType !== undefined ? { returnType } : {}),
+  };
+  return Object.freeze(exprNode);
 };
 
 /**
@@ -207,6 +248,37 @@ export const isArrowAfterParen = (lexer: Lexer): boolean => {
 
   // Consume the closing ')'
   lexer.next();
+
+  // In TypeScript mode, skip return type annotation ): Type =>
+  if (lexer.is(TokenType.Colon)) {
+    lexer.next(); // consume ':'
+    let typeDepth = 0;
+    while (!lexer.is(TokenType.EOF)) {
+      if (
+        typeDepth === 0 &&
+        (lexer.is(TokenType.Arrow) ||
+          lexer.is(TokenType.LeftBrace) ||
+          lexer.is(TokenType.Semicolon))
+      ) {
+        break;
+      }
+      if (
+        lexer.is(TokenType.LessThan) ||
+        lexer.is(TokenType.LeftParen) ||
+        lexer.is(TokenType.LeftBracket)
+      ) {
+        typeDepth++;
+      } else if (
+        lexer.is(TokenType.GreaterThan) ||
+        lexer.is(TokenType.RightParen) ||
+        lexer.is(TokenType.RightBracket)
+      ) {
+        typeDepth--;
+        if (typeDepth < 0) break;
+      }
+      lexer.next();
+    }
+  }
 
   // Check if next is '=>'
   const isArrow = lexer.is(TokenType.Arrow);
@@ -540,20 +612,55 @@ export const parseParams = (ctx: ExprContext): Array<AST.Pattern> => {
         ctx.lexer,
         parseAssignExpr,
       );
-      params.push(
-        Object.freeze({
-          type: "RestElement" as const,
-          argument,
-          start: restStart,
-          end: argument.end,
-        }),
-      );
+      // In TypeScript mode, parse rest param type annotation
+      let restTypeAnnotation: AST.TSTypeAnnotation | null | undefined;
+      if (ctx.typescriptEnabled && ctx.lexer.is(TokenType.Colon)) {
+        const tsCtx = ctx.buildTSContext?.();
+        if (tsCtx) {
+          restTypeAnnotation = tsParseTypeAnnotation(tsCtx);
+        }
+      }
+      const restNode: AST.RestElement = {
+        type: "RestElement" as const,
+        argument,
+        start: restStart,
+        end: restTypeAnnotation?.end ?? argument.end,
+        ...(restTypeAnnotation !== undefined ? { typeAnnotation: restTypeAnnotation } : {}),
+      };
+      params.push(Object.freeze(restNode));
       // Rest must be last parameter
       break;
     }
 
     // Parse binding pattern (identifier, array pattern, or object pattern)
-    const param = parseBindingPatternFromModule(ctx.lexer, parseAssignExpr);
+    let param: AST.Pattern = parseBindingPatternFromModule(ctx.lexer, parseAssignExpr);
+
+    // In TypeScript mode, parse optional `?` and type annotation
+    if (ctx.typescriptEnabled) {
+      let optional = false;
+      if (ctx.lexer.is(TokenType.QuestionMark)) {
+        ctx.lexer.next();
+        optional = true;
+      }
+      if (ctx.lexer.is(TokenType.Colon)) {
+        const tsCtx = ctx.buildTSContext?.();
+        if (tsCtx) {
+          const typeAnnotation = tsParseTypeAnnotation(tsCtx);
+          if (param.type === "Identifier") {
+            param = Object.freeze({
+              ...param,
+              typeAnnotation,
+              ...(optional ? { optional: true } : {}),
+            });
+          }
+        }
+      } else if (optional && param.type === "Identifier") {
+        param = Object.freeze({
+          ...param,
+          optional: true,
+        });
+      }
+    }
 
     // Check for default value
     if (ctx.lexer.is(TokenType.Equals)) {

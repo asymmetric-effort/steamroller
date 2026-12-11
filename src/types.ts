@@ -350,7 +350,8 @@ export interface InputOptions {
   readonly preserveSymlinks?: boolean;
   readonly shimMissingExports?: boolean;
   readonly strictDeprecations?: boolean;
-  readonly strictTypes?: boolean;
+  readonly strict?: boolean;
+  readonly optimizationSeeds?: number;
   readonly treeshake?: boolean | TreeshakingPreset | TreeshakingOptions;
   /** Whether to use native (Rust) bindings for performance-critical paths.
    *  - `true`: require native bindings (error if unavailable)
@@ -543,6 +544,8 @@ export interface RollupBuild {
   readonly getTimings?: () => SerializedTimings;
   readonly watchFiles: ReadonlyArray<string>;
   readonly write: (outputOptions: OutputOptions) => Promise<RollupOutput>;
+  /** Winning optimization seed from the fixed-point loop, recorded in manifest metadata. */
+  readonly optimizationSeed?: number;
 }
 
 /** Cached build state for incremental rebuilds. */
@@ -882,7 +885,8 @@ export interface NormalizedInputOptions {
   readonly preserveSymlinks: boolean;
   readonly shimMissingExports: boolean;
   readonly strictDeprecations: boolean;
-  readonly strictTypes: boolean;
+  readonly strict: boolean;
+  readonly optimizationSeeds: number;
   readonly treeshake: false | NormalizedTreeshakingOptions;
 }
 

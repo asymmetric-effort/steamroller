@@ -8,7 +8,7 @@
 
 import { parseCli } from "./parse-cli.js";
 import { resolveConfigPath, loadConfigFile } from "./config-loader.js";
-import { rollup } from "../rollup.js";
+import { rollup } from "../steamroller.js";
 import { watch } from "../watch-entry.js";
 import { createDevServer } from "../server/dev-server.js";
 import { VERSION } from "../version.js";
@@ -35,7 +35,7 @@ Options:
   --external <ids>        External module IDs
   --analyze [format]      Analyze bundle (text, json, html)
   --import-map            Generate importmap.json alongside output
-  --strict-types          Treat any/cast/unchecked as errors (strict mode)
+  --strict                Treat any/cast/unchecked as errors (strict mode)
   --silent                Suppress output
   --version               Show version
   --help                  Show help

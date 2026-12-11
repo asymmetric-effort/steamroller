@@ -32,7 +32,8 @@ const KNOWN_INPUT_OPTIONS: ReadonlyArray<string> = [
   "preserveSymlinks",
   "shimMissingExports",
   "strictDeprecations",
-  "strictTypes",
+  "strict",
+  "optimizationSeeds",
   "treeshake",
 ];
 

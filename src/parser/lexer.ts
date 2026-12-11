@@ -139,6 +139,8 @@ export class Lexer {
   private _inAsync: boolean;
   /** Whether the current parsing context is inside a generator function. */
   private _inGenerator: boolean;
+  /** Whether TypeScript mode is enabled (affects keyword tokenization). */
+  readonly typescript: boolean;
 
   /**
    * Create a new Lexer for the given source text.
@@ -147,11 +149,17 @@ export class Lexer {
    * @param strict - Whether strict mode is active (e.g., module mode).
    * @param allowHashBang - Whether to allow a hashbang (#!) at source start.
    */
-  constructor(source: string, strict: boolean, allowHashBang: boolean = false) {
+  constructor(
+    source: string,
+    strict: boolean,
+    allowHashBang: boolean = false,
+    typescript: boolean = false,
+  ) {
     this._source = source;
     this.pos = 0;
     this.hadLineTerminator = false;
     this.strict = strict;
+    this.typescript = typescript;
     this.templateDepth = 0;
     this.previousTokenType = -1;
     this.hashbangProcessed = false;
@@ -259,6 +267,49 @@ export class Lexer {
    */
   is(type: number): boolean {
     return this.currentToken.type === type;
+  }
+
+  /**
+   * Consume a `>` token, even if the lexer produced a compound token like `>=`.
+   * In generic type contexts, `>` can appear before `=` (e.g., `<T>=`), and the
+   * lexer greedily produces `>=`. This method splits the compound token.
+   * Returns the consumed `>` token, or throws if the current token doesn't start with `>`.
+   */
+  expectGreaterThan(): Token {
+    if (this.currentToken.type === TokenType.GreaterThan) {
+      return this.next();
+    }
+    if (this.currentToken.type === TokenType.GreaterThanEquals) {
+      // Split >=  into  >  and  =
+      const gtToken = createToken(
+        TokenType.GreaterThan,
+        this.currentToken.start,
+        this.currentToken.start + 1,
+        ">",
+        ">",
+      );
+      // Replace current token with the remaining `=`
+      this.currentToken = createToken(
+        TokenType.Equals,
+        this.currentToken.start + 1,
+        this.currentToken.end,
+        "=",
+        "=",
+      );
+      return gtToken;
+    }
+    // Fall through to normal expect
+    return this.expect(TokenType.GreaterThan);
+  }
+
+  /**
+   * Check if the current token is an identifier or a TypeScript contextual keyword.
+   * TS keywords (type, interface, enum, etc.) can be used as identifiers in
+   * expression position, so this check is needed wherever a "name" is expected.
+   */
+  isIdentifierOrTSKeyword(): boolean {
+    const t = this.currentToken.type;
+    return t === TokenType.Identifier || (t >= 160 && t <= 174);
   }
 
   /**
@@ -446,6 +497,18 @@ export class Lexer {
     const keywordInfo = lookupKeyword(raw);
 
     if (keywordInfo !== undefined) {
+      // TypeScript contextual keywords: use dedicated token type in TS mode
+      if (keywordInfo.isTSContextual) {
+        if (this.typescript) {
+          return createToken(keywordInfo.tokenType, start, this.pos, raw, raw);
+        }
+        // In non-TS mode, check if it's also strict-reserved (e.g. "interface")
+        if (keywordInfo.isStrictReserved && this.strict) {
+          return createToken(TokenType.Identifier, start, this.pos, raw, raw);
+        }
+        // Otherwise it's a plain identifier
+        return createToken(TokenType.Identifier, start, this.pos, raw, raw);
+      }
       // In strict mode, strict-reserved words use their dedicated token type
       if (keywordInfo.isStrictReserved && this.strict) {
         return createToken(keywordInfo.tokenType, start, this.pos, raw, raw);
