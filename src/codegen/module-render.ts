@@ -7,6 +7,7 @@
 
 import { MagicString } from "../sourcemap/magic-string.js";
 import type * as AST from "../ast/types.js";
+import { generateInteropHelper } from "./interop.js";
 
 /**
  * Options controlling how a module is rendered.
@@ -104,6 +105,21 @@ export const renderModule = (
 
   // 4. Apply variable deconflictions using AST-aware renaming
   applyDeconflictions(ms, source, ast, deconflictions);
+
+  // 4b. Prepend CJS interop helpers when import rewrites reference them
+  const currentCode = ms.toString();
+  if (
+    currentCode.includes("_interopDefault(") ||
+    currentCode.includes("_interopNamespace(")
+  ) {
+    const interopHelper = generateInteropHelper(
+      options.interop as "auto" | "esModule" | "default" | "defaultOnly",
+      true,
+    );
+    if (interopHelper.length > 0) {
+      ms.prepend(interopHelper + "\n");
+    }
+  }
 
   // 5. Apply compact mode if requested
   const code =

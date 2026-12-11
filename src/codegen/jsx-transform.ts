@@ -228,3 +228,106 @@ export const transformJsxFragment = (
 export const getJsxImportSource = (options: JsxTransformOptions): string => {
   return options.importSource ?? DEFAULT_IMPORT_SOURCE;
 };
+
+/**
+ * Walk an AST to find all JSXElement and JSXFragment nodes.
+ * Returns them in reverse source order so replacements don't shift positions.
+ */
+const collectJsxNodes = (
+  node: Record<string, unknown>,
+  results: Array<{
+    start: number;
+    end: number;
+    type: string;
+    node: Record<string, unknown>;
+  }>,
+): void => {
+  if (!node || typeof node !== "object") return;
+
+  if (node.type === "JSXElement" || node.type === "JSXFragment") {
+    results.push({
+      start: node.start as number,
+      end: node.end as number,
+      type: node.type as string,
+      node,
+    });
+    // Don't recurse into children — nested JSX is handled by transformJsxElement
+    return;
+  }
+
+  for (const key of Object.keys(node)) {
+    const value = node[key];
+    if (Array.isArray(value)) {
+      for (const item of value) {
+        if (
+          item &&
+          typeof item === "object" &&
+          (item as Record<string, unknown>).type
+        ) {
+          collectJsxNodes(item as Record<string, unknown>, results);
+        }
+      }
+    } else if (
+      value &&
+      typeof value === "object" &&
+      (value as Record<string, unknown>).type
+    ) {
+      collectJsxNodes(value as Record<string, unknown>, results);
+    }
+  }
+};
+
+/**
+ * Transform all JSX in a source string using the provided AST.
+ * Replaces JSXElement/JSXFragment nodes with function calls.
+ *
+ * @param source - The original source code.
+ * @param ast - The parsed AST with JSX nodes.
+ * @param options - JSX transform options (defaults to classic React mode).
+ * @returns The transformed source code.
+ */
+export const transformJsxSource = (
+  source: string,
+  ast: Record<string, unknown>,
+  options?: Partial<JsxTransformOptions>,
+): string => {
+  const opts: JsxTransformOptions = {
+    mode: options?.mode ?? "react",
+    factory: options?.factory,
+    fragment: options?.fragment,
+    importSource: options?.importSource,
+  };
+
+  const jsxNodes: Array<{
+    start: number;
+    end: number;
+    type: string;
+    node: Record<string, unknown>;
+  }> = [];
+  collectJsxNodes(ast, jsxNodes);
+
+  if (jsxNodes.length === 0) return source;
+
+  // Sort by start position descending so replacements don't shift earlier positions
+  jsxNodes.sort((a, b) => b.start - a.start);
+
+  let result = source;
+  for (const entry of jsxNodes) {
+    let replacement: string;
+    if (entry.type === "JSXElement") {
+      replacement = transformJsxElement(
+        entry.node as unknown as JsxElementNode,
+        opts,
+      );
+    } else {
+      replacement = transformJsxFragment(
+        entry.node as unknown as JsxFragmentNode,
+        opts,
+      );
+    }
+    result =
+      result.slice(0, entry.start) + replacement + result.slice(entry.end);
+  }
+
+  return result;
+};

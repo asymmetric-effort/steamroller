@@ -14,6 +14,7 @@
 import type { Plugin, TransformResult } from "../types.js";
 import { parse } from "../parser/parser.js";
 import { transformTypeScript } from "../transforms/typescript-transform.js";
+import { transformJsxSource } from "../codegen/jsx-transform.js";
 
 /** Unsupported TypeScript features that require a full compiler. */
 const UNSUPPORTED_PATTERNS: ReadonlyArray<{
@@ -629,6 +630,23 @@ export const transformTypescriptAST = (
     // Apply regex-based stripping for inline type annotations
     // that the parser skips without producing AST nodes
     result = stripTypescript(result, id, () => {});
+
+    // Transform JSX to function calls for TSX files
+    if (isTsx) {
+      try {
+        const jsAst = parse(result, {
+          sourceType: "module",
+          jsx: true,
+        });
+        result = transformJsxSource(
+          result,
+          jsAst as unknown as Record<string, unknown>,
+        );
+      } catch {
+        // If JSX transform fails, return the type-stripped result as-is
+      }
+    }
+
     return result;
   } catch {
     // If AST-based transform fails, return null to fall back to regex

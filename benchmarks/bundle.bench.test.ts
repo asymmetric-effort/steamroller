@@ -5,7 +5,7 @@
  */
 
 import { describe, it, beforeAll, afterAll } from "bun:test";
-import { rollup } from "../src/rollup.js";
+import { rollup } from "../src/steamroller.js";
 import type { RollupBuild, OutputOptions } from "../src/types.js";
 import { mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -31,13 +31,13 @@ const generateFixtureModules = (dir: string, moduleCount: number): string => {
       `const internal${i} = ${i * 2};`,
       `export const combined${i} = (x) => compute${i}(x) + internal${i};`,
     ].join("\n");
-    writeFileSync(join(dir, `module${i}.js`), source);
+    writeFileSync(join(dir, `module${i}.ts`), source);
   }
 
   // Generate entry point that imports from all modules
   const imports = Array.from(
     { length: moduleCount },
-    (_, i) => `import { compute${i}, combined${i} } from './module${i}.js';`,
+    (_, i) => `import { compute${i}, combined${i} } from './module${i}.ts';`,
   ).join("\n");
 
   const usages = Array.from(
@@ -53,7 +53,7 @@ const generateFixtureModules = (dir: string, moduleCount: number): string => {
     "export default result;",
   ].join("\n");
 
-  const entryPath = join(dir, "entry.js");
+  const entryPath = join(dir, "entry.ts");
   writeFileSync(entryPath, entry);
   return entryPath;
 };

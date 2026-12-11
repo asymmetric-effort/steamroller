@@ -115,12 +115,14 @@ describe("Asset import end-to-end", () => {
 describe("createBuiltinLoaders", () => {
   it("creates all loaders by default", () => {
     const loaders = createBuiltinLoaders();
-    expect(loaders).toHaveLength(4);
+    expect(loaders).toHaveLength(6);
     const names = loaders.map((l) => l.name);
     expect(names).toContain("steamroller:json");
     expect(names).toContain("steamroller:asset");
     expect(names).toContain("steamroller:text");
     expect(names).toContain("steamroller:wasm");
+    expect(names).toContain("steamroller:yaml");
+    expect(names).toContain("steamroller:csv");
   });
 
   it("can disable individual loaders", () => {
@@ -128,10 +130,12 @@ describe("createBuiltinLoaders", () => {
       json: false,
       wasm: false,
     });
-    expect(loaders).toHaveLength(2);
+    expect(loaders).toHaveLength(4);
     const names = loaders.map((l) => l.name);
     expect(names).toContain("steamroller:asset");
     expect(names).toContain("steamroller:text");
+    expect(names).toContain("steamroller:yaml");
+    expect(names).toContain("steamroller:csv");
   });
 
   it("can pass options to individual loaders", () => {

@@ -12,6 +12,11 @@ import { parseCSS } from "../css/css-parser.js";
 import { printCSS } from "../css/css-printer.js";
 import { processCSSModule, generateJSMapping } from "../css/css-modules.js";
 import { minifyCSS } from "../css/css-minifier.js";
+import {
+  detectPreprocessor,
+  compileSass,
+  compileLess,
+} from "../css/preprocessors.js";
 
 /** Options for the CSS plugin. */
 export interface CSSPluginOptions {
@@ -32,6 +37,20 @@ export const isCSSFile = (id: string): boolean => {
 };
 
 /**
+ * Check whether a file path is a CSS preprocessor file (.scss, .sass, .less).
+ */
+const isPreprocessorFile = (id: string): boolean => {
+  return /\.(scss|sass|less)$/.test(id);
+};
+
+/**
+ * Check whether a file is any style file (CSS or preprocessor).
+ */
+const isStyleFile = (id: string): boolean => {
+  return isCSSFile(id) || isPreprocessorFile(id);
+};
+
+/**
  * Check whether a file path is a CSS Module file.
  *
  * @param id - The module ID / file path.
@@ -39,6 +58,70 @@ export const isCSSFile = (id: string): boolean => {
  */
 export const isCSSModuleFile = (id: string): boolean => {
   return /\.module\.css$/.test(id);
+};
+
+/**
+ * Process CSS source into a transform result.
+ * Shared by both sync (CSS/SCSS) and async (Less) paths.
+ */
+const processCSS = (
+  cssSource: string,
+  id: string,
+  enableModules: boolean,
+  minify: boolean,
+  collectedCSS: Map<string, string>,
+): TransformResult => {
+  const ast = parseCSS(cssSource);
+
+  // CSS Modules: .module.css files
+  if (enableModules && isCSSModuleFile(id)) {
+    const result = processCSSModule(ast, id);
+    let finalAST = result.ast;
+
+    if (minify) {
+      finalAST = minifyCSS(finalAST);
+    }
+
+    const cssOutput = printCSS(finalAST, { minify });
+    collectedCSS.set(id, cssOutput);
+
+    const assetFileName = id
+      .replace(/^.*\//, "")
+      .replace(/\.module\.css$/, ".css");
+
+    const jsMapping = generateJSMapping(result.mapping, result.composes);
+
+    const jsCode = [
+      jsMapping.trim(),
+      `/* CSS Module: ${assetFileName} */`,
+    ].join("\n");
+
+    return {
+      code: jsCode,
+      map: { mappings: "" },
+      meta: {
+        css: cssOutput,
+        cssModuleMapping: result.mapping,
+      },
+    };
+  }
+
+  // Plain CSS: side-effect import
+  let finalAST = ast;
+  if (minify) {
+    finalAST = minifyCSS(finalAST);
+  }
+
+  const cssOutput = printCSS(finalAST, { minify });
+  collectedCSS.set(id, cssOutput);
+
+  return {
+    code: `/* CSS: ${id.replace(/^.*\//, "")} */\nexport default undefined;\n`,
+    map: { mappings: "" },
+    meta: {
+      css: cssOutput,
+    },
+  };
 };
 
 /**
@@ -58,7 +141,7 @@ export const cssPlugin = (options?: CSSPluginOptions): Plugin => {
     name: "steamroller:css",
 
     resolveId(source: string, importer: string | undefined) {
-      if (!isCSSFile(source)) {
+      if (!isStyleFile(source)) {
         return null;
       }
       // Let the default resolver handle path resolution
@@ -66,73 +149,37 @@ export const cssPlugin = (options?: CSSPluginOptions): Plugin => {
     },
 
     load(id: string): LoadResult {
-      if (!isCSSFile(id)) {
+      if (!isStyleFile(id)) {
         return null;
       }
       // Let the default loader read the file; we transform in transform hook
       return null;
     },
 
-    transform(code: string, id: string): TransformResult {
-      if (!isCSSFile(id)) {
+    transform(
+      code: string,
+      id: string,
+    ): TransformResult | Promise<TransformResult> {
+      if (!isStyleFile(id)) {
         return null;
       }
 
-      const ast = parseCSS(code);
-
-      // CSS Modules: .module.css files
-      if (enableModules && isCSSModuleFile(id)) {
-        const result = processCSSModule(ast, id);
-        let finalAST = result.ast;
-
-        if (minify) {
-          finalAST = minifyCSS(finalAST);
-        }
-
-        const cssOutput = printCSS(finalAST, { minify });
-        collectedCSS.set(id, cssOutput);
-
-        // Emit the CSS as an asset
-        const assetFileName = id
-          .replace(/^.*\//, "")
-          .replace(/\.module\.css$/, ".css");
-
-        // Generate JS module with class name mapping
-        const jsMapping = generateJSMapping(result.mapping, result.composes);
-
-        // Return JS code that the bundler can process
-        const jsCode = [
-          jsMapping.trim(),
-          `/* CSS Module: ${assetFileName} */`,
-        ].join("\n");
-
-        return {
-          code: jsCode,
-          map: { mappings: "" },
-          meta: {
-            css: cssOutput,
-            cssModuleMapping: result.mapping,
-          },
-        };
+      // Preprocess SCSS/Less to plain CSS before parsing
+      const preprocessorType = detectPreprocessor(id);
+      if (preprocessorType === "less") {
+        // Less compilation is async — return a promise
+        return compileLess(code, id).then((lessResult) =>
+          processCSS(lessResult.css, id, enableModules, minify, collectedCSS),
+        );
       }
 
-      // Plain CSS: side-effect import
-      let finalAST = ast;
-      if (minify) {
-        finalAST = minifyCSS(finalAST);
+      let cssSource = code;
+      if (preprocessorType === "scss") {
+        const result = compileSass(code, id);
+        cssSource = result.css;
       }
 
-      const cssOutput = printCSS(finalAST, { minify });
-      collectedCSS.set(id, cssOutput);
-
-      // Return an empty JS module - CSS is collected as a side effect
-      return {
-        code: `/* CSS: ${id.replace(/^.*\//, "")} */\nexport default undefined;\n`,
-        map: { mappings: "" },
-        meta: {
-          css: cssOutput,
-        },
-      };
+      return processCSS(cssSource, id, enableModules, minify, collectedCSS);
     },
 
     generateBundle() {
