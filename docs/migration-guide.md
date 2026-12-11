@@ -1,6 +1,6 @@
 # Migration Guide
 
-This guide covers migrating to Steamroller from Rollup or esbuild. Steamroller is a zero-dependency TypeScript reimplementation of Rollup with 100% API compatibility, plus additional features like an esbuild-compatible `build()` API, built-in minification, built-in TypeScript type stripping, and post-bundle validation.
+This guide covers migrating to Steamroller from esbuild, Rollup, or Vite. Steamroller is a TypeScript-only optimizer and bundler for SpecifyJS with esbuild/Rollup/Vite parity, single-stream zstd delivery, safety guards, and strict mode.
 
 ## Table of Contents
 
