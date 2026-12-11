@@ -6,7 +6,7 @@
  */
 
 import { resolve } from "node:path";
-import { rollup } from "./rollup.js";
+import { rollup } from "./steamroller.js";
 import type {
   InputOptions,
   OutputOptions,

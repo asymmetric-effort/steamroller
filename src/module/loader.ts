@@ -99,6 +99,7 @@ export interface TransformResult {
 /** Fully loaded and parsed module data. */
 export interface LoadedModule {
   readonly code: string;
+  readonly originalCode: string;
   readonly ast: unknown;
   readonly meta: Record<string, unknown>;
   readonly moduleSideEffects: boolean | "no-treeshake";
@@ -195,6 +196,9 @@ export class ModuleLoader {
       code = await this.readFromFilesystem(normalizedId);
     }
 
+    // Save original code before transforms (used by type checker)
+    const originalCode = code;
+
     // Stage 3: Run transform hooks sequentially
     const transformState = await this.runTransformHooks(
       code,
@@ -218,6 +222,7 @@ export class ModuleLoader {
     // Stage 5: Fire moduleParsed hooks in parallel
     const moduleInfo: LoadedModule = Object.freeze({
       code,
+      originalCode,
       ast,
       meta: Object.freeze({ ...meta }),
       moduleSideEffects,

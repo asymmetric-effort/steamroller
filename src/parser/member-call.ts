@@ -188,6 +188,7 @@ export const parseMemberCallExpression = (
   lexer: Lexer,
   object: AST.Expression,
   parseExpr: () => AST.Expression,
+  tsEnabled: boolean = false,
 ): AST.Expression => {
   let result = object;
   let inOptionalChain = false;
@@ -282,6 +283,19 @@ export const parseMemberCallExpression = (
     ) {
       // Tagged template: tag`...`
       result = parseTaggedTemplate(lexer, result);
+    } else if (
+      tsEnabled &&
+      lexer.is(TokenType.Exclamation) &&
+      !lexer.hadLineTerminatorBefore
+    ) {
+      // TypeScript non-null assertion: expr!
+      const bangToken = lexer.next();
+      result = Object.freeze({
+        type: "TSNonNullExpression" as const,
+        start: result.start,
+        end: bangToken.end,
+        expression: result,
+      }) as unknown as AST.Expression;
     } else {
       break;
     }

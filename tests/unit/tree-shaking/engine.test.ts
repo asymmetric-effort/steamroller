@@ -771,4 +771,210 @@ describe("tree-shaking engine", () => {
       expect(binding.isIncluded).toBe(true);
     });
   });
+
+  describe("soundness map integration", () => {
+    it("force-includes binding at an unsound location", () => {
+      // Binding at line 1, column 6 (offset 6 in "const x: any = 1;\n")
+      const mod = createModule("test.ts", true);
+      const scope = createScope();
+      const safeBinding = createBinding(scope, "safe");
+      const unsoundBinding = createBinding(scope, "unsafe");
+      // Set the unsound binding's node start to byte offset 6
+      // which maps to line 1, column 6 in "const x: any = 1;\n"
+      Object.defineProperty(unsoundBinding.node, "start", { value: 6 });
+
+      const stmt1 = createStatement(0, "none", [safeBinding]);
+      const stmt2 = createStatement(1, "none", [unsoundBinding]);
+
+      const info: ModuleBindingInfo = {
+        module: mod,
+        scope,
+        bindings: [safeBinding, unsoundBinding],
+        statements: [stmt1, stmt2],
+        sideEffectStatements: [],
+        code: "const x: any = 1;\n",
+      };
+
+      const moduleInfos = new Map<Module, ModuleBindingInfo>([[mod, info]]);
+      // Entry exports only "safe" — normally "unsafe" would be removed
+      const entryExports = new Map<Module, ReadonlyArray<string>>([
+        [mod, ["safe"]],
+      ]);
+
+      // Soundness map marks line 1, column 6 as unsound
+      const soundnessMap = new Map([
+        [
+          "test.ts:1:6",
+          {
+            file: "test.ts",
+            line: 1,
+            column: 6,
+            reason: "STRICT_ANY",
+            direct: true,
+          },
+        ],
+      ]);
+
+      const result = treeShake(
+        [mod],
+        entryExports,
+        createOptions({ soundnessMap }),
+        moduleInfos,
+      );
+
+      // Both bindings should be included: safe (entry export) and unsafe (unsound)
+      expect(safeBinding.isIncluded).toBe(true);
+      expect(unsoundBinding.isIncluded).toBe(true);
+      expect(result.removedBindings).not.toContain("unsafe");
+    });
+
+    it("does not force-include bindings at sound locations", () => {
+      const mod = createModule("test.ts", true);
+      const scope = createScope();
+      const usedBinding = createBinding(scope, "used");
+      const unusedBinding = createBinding(scope, "unused");
+
+      const stmt1 = createStatement(0, "none", [usedBinding]);
+      const stmt2 = createStatement(1, "none", [unusedBinding]);
+
+      const info: ModuleBindingInfo = {
+        module: mod,
+        scope,
+        bindings: [usedBinding, unusedBinding],
+        statements: [stmt1, stmt2],
+        sideEffectStatements: [],
+        code: "const used = 1;\nconst unused = 2;\n",
+      };
+
+      const moduleInfos = new Map<Module, ModuleBindingInfo>([[mod, info]]);
+      const entryExports = new Map<Module, ReadonlyArray<string>>([
+        [mod, ["used"]],
+      ]);
+
+      // Empty soundness map — no unsound locations
+      const soundnessMap = new Map();
+
+      const result = treeShake(
+        [mod],
+        entryExports,
+        createOptions({ soundnessMap }),
+        moduleInfos,
+      );
+
+      expect(usedBinding.isIncluded).toBe(true);
+      expect(unusedBinding.isIncluded).toBe(false);
+      expect(result.removedBindings).toContain("unused");
+    });
+
+    it("works without a soundness map (backward compatibility)", () => {
+      const mod = createModule("test.ts", true);
+      const scope = createScope();
+      const usedBinding = createBinding(scope, "used");
+      const unusedBinding = createBinding(scope, "unused");
+
+      const stmt1 = createStatement(0, "none", [usedBinding]);
+      const stmt2 = createStatement(1, "none", [unusedBinding]);
+
+      const info = buildModuleInfo(
+        mod,
+        scope,
+        [usedBinding, unusedBinding],
+        [stmt1, stmt2],
+      );
+
+      const moduleInfos = new Map<Module, ModuleBindingInfo>([[mod, info]]);
+      const entryExports = new Map<Module, ReadonlyArray<string>>([
+        [mod, ["used"]],
+      ]);
+
+      // No soundnessMap in options
+      const result = treeShake(
+        [mod],
+        entryExports,
+        createOptions(),
+        moduleInfos,
+      );
+
+      expect(usedBinding.isIncluded).toBe(true);
+      expect(unusedBinding.isIncluded).toBe(false);
+    });
+
+    it("force-includes multiple unsound bindings across modules", () => {
+      const mod1 = createModule("a.ts", true);
+      const mod2 = createModule("b.ts", false);
+      const scope1 = createScope();
+      const scope2 = createScope();
+
+      const exportedBinding = createBinding(scope1, "exported");
+      const unsound1 = createBinding(scope1, "unsound1");
+      Object.defineProperty(unsound1.node, "start", { value: 0 });
+
+      const unsound2 = createBinding(scope2, "unsound2");
+      Object.defineProperty(unsound2.node, "start", { value: 4 });
+
+      const info1: ModuleBindingInfo = {
+        module: mod1,
+        scope: scope1,
+        bindings: [exportedBinding, unsound1],
+        statements: [
+          createStatement(0, "none", [exportedBinding]),
+          createStatement(1, "none", [unsound1]),
+        ],
+        sideEffectStatements: [],
+        code: "const exported = 1;\nconst unsound1: any = 2;\n",
+      };
+
+      const info2: ModuleBindingInfo = {
+        module: mod2,
+        scope: scope2,
+        bindings: [unsound2],
+        statements: [createStatement(0, "none", [unsound2])],
+        sideEffectStatements: [],
+        code: "let unsound2: any = 3;\n",
+      };
+
+      const moduleInfos = new Map<Module, ModuleBindingInfo>([
+        [mod1, info1],
+        [mod2, info2],
+      ]);
+      const entryExports = new Map<Module, ReadonlyArray<string>>([
+        [mod1, ["exported"]],
+      ]);
+
+      const soundnessMap = new Map([
+        [
+          "a.ts:1:0",
+          {
+            file: "a.ts",
+            line: 1,
+            column: 0,
+            reason: "STRICT_ANY",
+            direct: true,
+          },
+        ],
+        [
+          "b.ts:1:4",
+          {
+            file: "b.ts",
+            line: 1,
+            column: 4,
+            reason: "STRICT_ANY",
+            direct: true,
+          },
+        ],
+      ]);
+
+      const result = treeShake(
+        [mod1, mod2],
+        entryExports,
+        createOptions({ soundnessMap }),
+        moduleInfos,
+      );
+
+      expect(unsound1.isIncluded).toBe(true);
+      expect(unsound2.isIncluded).toBe(true);
+      expect(result.removedBindings).not.toContain("unsound1");
+      expect(result.removedBindings).not.toContain("unsound2");
+    });
+  });
 });

@@ -214,6 +214,8 @@ export interface VariableDeclarator extends BaseNode {
   readonly type: "VariableDeclarator";
   readonly id: Pattern;
   readonly init: Expression | null;
+  readonly typeAnnotation?: TSTypeAnnotation | null;
+  readonly definite?: boolean;
 }
 
 /** A function declaration. */
@@ -224,6 +226,8 @@ export interface FunctionDeclaration extends BaseNode {
   readonly body: BlockStatement;
   readonly generator: boolean;
   readonly async: boolean;
+  readonly returnType?: TSTypeAnnotation | null;
+  readonly typeParameters?: TSTypeParameterDeclaration | null;
 }
 
 /** A decorator annotation (@expression). */
@@ -258,6 +262,7 @@ export interface MethodDefinition extends BaseNode {
   readonly computed: boolean;
   readonly static: boolean;
   readonly decorators: ReadonlyArray<Decorator>;
+  readonly abstract?: boolean;
 }
 
 /** A property definition (class field) within a class body. */
@@ -268,6 +273,8 @@ export interface PropertyDefinition extends BaseNode {
   readonly computed: boolean;
   readonly static: boolean;
   readonly decorators: ReadonlyArray<Decorator>;
+  readonly typeAnnotation?: TSTypeAnnotation | null;
+  readonly definite?: boolean;
 }
 
 /** A static initialization block within a class body. */
@@ -284,6 +291,8 @@ export interface StaticBlock extends BaseNode {
 export interface Identifier extends BaseNode {
   readonly type: "Identifier";
   readonly name: string;
+  readonly typeAnnotation?: TSTypeAnnotation | null;
+  readonly optional?: boolean;
 }
 
 /** Regular expression literal value container. */
@@ -367,6 +376,8 @@ export interface FunctionExpression extends BaseNode {
   readonly body: BlockStatement;
   readonly generator: boolean;
   readonly async: boolean;
+  readonly returnType?: TSTypeAnnotation | null;
+  readonly typeParameters?: TSTypeParameterDeclaration | null;
 }
 
 /** An arrow function expression. */
@@ -378,6 +389,8 @@ export interface ArrowFunctionExpression extends BaseNode {
   readonly expression: boolean;
   readonly generator: false;
   readonly async: boolean;
+  readonly returnType?: TSTypeAnnotation | null;
+  readonly typeParameters?: TSTypeParameterDeclaration | null;
 }
 
 /** A class expression. */
@@ -578,6 +591,7 @@ export interface ArrayPattern extends BaseNode {
 export interface RestElement extends BaseNode {
   readonly type: "RestElement";
   readonly argument: Pattern;
+  readonly typeAnnotation?: TSTypeAnnotation | null;
 }
 
 /** A default value assignment within a destructuring pattern. */

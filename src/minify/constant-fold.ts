@@ -18,7 +18,15 @@ import type {
   ModuleDeclaration,
   Declaration,
   BlockStatement,
+  EmptyStatement,
 } from "../ast/types.js";
+
+/** An EmptyStatement node used as a placeholder when a dead branch is removed. */
+const emptyStatement: EmptyStatement = Object.freeze({
+  type: "EmptyStatement" as const,
+  start: 0,
+  end: 0,
+});
 
 /** Helper to create a Literal AST node from a primitive value. */
 const makeLiteral = (value: string | number | boolean | null): Literal => ({
@@ -29,6 +37,42 @@ const makeLiteral = (value: string | number | boolean | null): Literal => ({
   end: 0,
 });
 
+/**
+ * Map of compile-time constant definitions.
+ * Keys are dot-separated member expressions (e.g., "process.env.NODE_ENV").
+ * Values are the constant values to substitute.
+ */
+let defineMap: ReadonlyMap<string, string | number | boolean | null> =
+  new Map();
+
+/**
+ * Set the define map for compile-time constants.
+ * Called by the build pipeline to inject environment variables.
+ */
+export const setDefineMap = (
+  defines: ReadonlyMap<string, string | number | boolean | null>,
+): void => {
+  defineMap = defines;
+};
+
+/**
+ * Convert a member expression to a dotted string key (e.g., "process.env.NODE_ENV").
+ */
+const memberExpressionToKey = (expr: Expression): string | null => {
+  if (expr.type === "Identifier") {
+    return (expr as import("../ast/types.js").Identifier).name;
+  }
+  if (expr.type === "MemberExpression" && !expr.computed) {
+    const obj = memberExpressionToKey(expr.object as Expression);
+    const prop =
+      expr.property.type === "Identifier"
+        ? (expr.property as import("../ast/types.js").Identifier).name
+        : null;
+    if (obj && prop) return `${obj}.${prop}`;
+  }
+  return null;
+};
+
 /** Try to extract a constant JS value from a Literal node. */
 const getConstantValue = (
   expr: Expression,
@@ -38,6 +82,13 @@ const getConstantValue = (
   }
   if (expr.type === "Identifier" && expr.name === "undefined") {
     return { value: undefined as unknown as null };
+  }
+  // Check define map for member expressions
+  if (expr.type === "MemberExpression" || expr.type === "Identifier") {
+    const key = memberExpressionToKey(expr);
+    if (key && defineMap.has(key)) {
+      return { value: defineMap.get(key)! };
+    }
   }
   return undefined;
 };
@@ -68,10 +119,15 @@ const foldBinary = (node: BinaryExpression): Expression => {
         result = (l as number) * (r as number);
         break;
       case "/":
-        if (r !== 0) result = (l as number) / (r as number);
+        // IEEE 754: 0/0 → NaN, n/0 → ±Infinity — fold all division
+        if (typeof l === "number" && typeof r === "number") {
+          result = l / r;
+        }
         break;
       case "%":
-        if (r !== 0) result = (l as number) % (r as number);
+        if (typeof l === "number" && typeof r === "number" && r !== 0) {
+          result = l % r;
+        }
         break;
       case "**":
         result = (l as number) ** (r as number);
@@ -122,8 +178,52 @@ const foldBinary = (node: BinaryExpression): Expression => {
         break;
     }
 
-    if (result !== undefined && isFinite(result as number)) {
-      return makeLiteral(result as string | number | boolean | null);
+    if (result !== undefined) {
+      if (typeof result === "number") {
+        if (isFinite(result)) {
+          return makeLiteral(result);
+        }
+        // Handle NaN → 0/0, Infinity → 1/0, -Infinity → -1/0
+        // These are represented as expressions, not literals
+        if (Number.isNaN(result)) {
+          return Object.freeze({
+            type: "Identifier" as const,
+            name: "NaN",
+            start: 0,
+            end: 0,
+          }) as unknown as Expression;
+        }
+        if (result === Infinity) {
+          return Object.freeze({
+            type: "Identifier" as const,
+            name: "Infinity",
+            start: 0,
+            end: 0,
+          }) as unknown as Expression;
+        }
+        if (result === -Infinity) {
+          return Object.freeze({
+            type: "UnaryExpression" as const,
+            operator: "-",
+            prefix: true,
+            argument: Object.freeze({
+              type: "Identifier" as const,
+              name: "Infinity",
+              start: 0,
+              end: 0,
+            }) as unknown as Expression,
+            start: 0,
+            end: 0,
+          }) as unknown as Expression;
+        }
+      }
+      if (
+        typeof result === "string" ||
+        typeof result === "boolean" ||
+        result === null
+      ) {
+        return makeLiteral(result);
+      }
     }
     // For string concatenation, the result is always valid
     if (
@@ -250,6 +350,14 @@ const foldConditional = (node: ConditionalExpression): Expression => {
  * Recursively fold constant expressions.
  */
 const foldExpression = (expr: Expression): Expression => {
+  // Check define map for compile-time constants (e.g., process.env.NODE_ENV)
+  if (expr.type === "MemberExpression" || expr.type === "Identifier") {
+    const defined = getConstantValue(expr);
+    if (defined !== undefined) {
+      return makeLiteral(defined.value);
+    }
+  }
+
   switch (expr.type) {
     case "BinaryExpression":
       return foldBinary(expr);
@@ -360,6 +468,13 @@ const foldStatement = (stmt: Statement): Statement => {
     }
     case "IfStatement": {
       const test = foldExpression(stmt.test);
+      // Dead branch elimination: if the test is a constant, keep only the live branch
+      if (test.type === "Literal" && test.value === true) {
+        return foldStatement(stmt.consequent);
+      }
+      if (test.type === "Literal" && test.value === false) {
+        return stmt.alternate ? foldStatement(stmt.alternate) : emptyStatement;
+      }
       const consequent = foldStatement(stmt.consequent);
       const alternate = stmt.alternate ? foldStatement(stmt.alternate) : null;
       return { ...stmt, test, consequent, alternate };
@@ -411,6 +526,15 @@ const foldStatement = (stmt: Statement): Statement => {
  * @param ast - The parsed Program AST
  * @returns A new Program with constants folded
  */
+/**
+ * Create an OptimizationPass for the fixed-point loop.
+ */
+export const createConstantFoldPass =
+  (): import("../optimize/fixed-point-loop.js").OptimizationPass => ({
+    name: "constant-fold",
+    transform: foldConstants,
+  });
+
 export const foldConstants = (ast: Program): Program => {
   const body = ast.body.map((stmt) => {
     if (stmt.type === "ExportNamedDeclaration") {

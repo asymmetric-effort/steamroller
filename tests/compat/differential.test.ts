@@ -16,7 +16,7 @@ import { mkdtemp, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as vm from "node:vm";
-import { rollup } from "../../src/rollup.js";
+import { rollup } from "../../src/steamroller.js";
 import type {
   OutputChunk,
   InputOptions,

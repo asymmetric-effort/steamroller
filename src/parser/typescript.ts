@@ -14,15 +14,39 @@ import type { Token } from "./token.js";
 import { TokenType } from "./token-types.js";
 
 /**
- * Check if the current token is an identifier with a specific value.
- * Used for TypeScript contextual keywords that are just identifiers in JS.
+ * Map from TypeScript keyword strings to their dedicated token types.
+ * Used by isIdent/expectIdent to recognize both Identifier tokens with
+ * matching values (non-TS mode) and dedicated TS token types (TS mode).
+ */
+const TS_KEYWORD_TOKENS: ReadonlyMap<string, number> = new Map([
+  ["type", TokenType.TSType],
+  ["interface", TokenType.TSInterface],
+  ["enum", TokenType.TSEnum],
+  ["namespace", TokenType.TSNamespace],
+  ["module", TokenType.TSModule],
+  ["declare", TokenType.TSDeclare],
+  ["readonly", TokenType.TSReadonly],
+  ["abstract", TokenType.TSAbstract],
+  ["keyof", TokenType.TSKeyof],
+  ["infer", TokenType.TSInfer],
+  ["out", TokenType.TSOut],
+]);
+
+/**
+ * Check if the current token is an identifier with a specific value,
+ * or is the corresponding TypeScript keyword token type.
  */
 const isIdent = (lexer: Lexer, value: string): boolean => {
+  const tsType = TS_KEYWORD_TOKENS.get(value);
+  if (tsType !== undefined && lexer.is(tsType)) {
+    return true;
+  }
   return lexer.is(TokenType.Identifier) && lexer.token.value === value;
 };
 
 /**
- * Expect and consume an identifier with a specific value.
+ * Expect and consume an identifier with a specific value,
+ * or the corresponding TypeScript keyword token type.
  */
 const expectIdent = (lexer: Lexer, value: string): Token => {
   if (!isIdent(lexer, value)) {
@@ -97,7 +121,11 @@ export const tryParseTypeParameters = (
 
   const params: AST.TSTypeParameter[] = [];
 
-  while (!ctx.lexer.is(TokenType.GreaterThan) && !ctx.lexer.is(TokenType.EOF)) {
+  while (
+    !ctx.lexer.is(TokenType.GreaterThan) &&
+    !ctx.lexer.is(TokenType.GreaterThanEquals) &&
+    !ctx.lexer.is(TokenType.EOF)
+  ) {
     if (params.length > 0) {
       ctx.lexer.expect(TokenType.Comma);
     }
@@ -142,7 +170,7 @@ export const tryParseTypeParameters = (
   }
 
   const end = ctx.lexer.token.end;
-  ctx.lexer.expect(TokenType.GreaterThan);
+  ctx.lexer.expectGreaterThan();
 
   return Object.freeze({
     type: "TSTypeParameterDeclaration" as const,
@@ -419,9 +447,9 @@ const parsePrimaryType = (ctx: TSParserContext): AST.TSType => {
     return parseKeywordType(ctx);
   }
 
-  // Type reference (identifier or contextual keyword)
+  // Type reference (identifier or contextual keyword, including TS keywords as type names)
   if (
-    ctx.lexer.is(TokenType.Identifier) ||
+    ctx.lexer.isIdentifierOrTSKeyword() ||
     ctx.lexer.is(TokenType.Async) ||
     ctx.lexer.is(TokenType.Await) ||
     ctx.lexer.is(TokenType.From) ||
@@ -1505,8 +1533,8 @@ export const isTypeAliasStart = (lexer: Lexer): boolean => {
   const saved = lexer.saveState();
   lexer.next(); // consume 'type'
 
-  // The next token must be an identifier (TS contextual keywords are identifiers)
-  if (!lexer.is(TokenType.Identifier)) {
+  // The next token must be an identifier (or TS keyword used as name)
+  if (!lexer.isIdentifierOrTSKeyword()) {
     lexer.restoreState(saved);
     return false;
   }
@@ -1526,7 +1554,7 @@ export const isTypeAliasStart = (lexer: Lexer): boolean => {
 export const isInterfaceStart = (lexer: Lexer): boolean => {
   const saved = lexer.saveState();
   lexer.next(); // consume 'interface'
-  const result = lexer.is(TokenType.Identifier);
+  const result = lexer.isIdentifierOrTSKeyword();
   lexer.restoreState(saved);
   return result;
 };
@@ -1579,25 +1607,124 @@ export const parseDeclareStatement = (
   }
 
   if (isIdent(ctx.lexer, "namespace") || isIdent(ctx.lexer, "module")) {
-    // For declare namespace/module, skip the body entirely since it's ambient
-    const nsStart = ctx.lexer.token.start;
+    // Parse namespace/module name, then skip the body for ambient declarations
     ctx.lexer.next(); // consume 'namespace'/'module'
-    ctx.lexer.next(); // consume name
+    let nsId: AST.Identifier | AST.Literal;
+    if (ctx.lexer.is(TokenType.StringLiteral)) {
+      const strToken = ctx.lexer.next();
+      nsId = Object.freeze({
+        type: "Literal" as const,
+        start: strToken.start,
+        end: strToken.end,
+        value: strToken.value as string,
+        raw: strToken.raw,
+      });
+    } else {
+      const nameToken = ctx.lexer.next();
+      nsId = Object.freeze({
+        type: "Identifier" as const,
+        start: nameToken.start,
+        end: nameToken.end,
+        name: nameToken.value as string,
+      });
+    }
+    // Skip the body (ambient context — contents are type-only)
     skipToStatementEnd(ctx);
-    return makeDummyTypeAlias(start, ctx.lexer.token.start);
+    const nsEnd = ctx.lexer.token.start;
+    return Object.freeze({
+      type: "TSModuleDeclaration" as const,
+      start,
+      end: nsEnd,
+      id: nsId,
+      body: Object.freeze({
+        type: "TSModuleBlock" as const,
+        start: nsEnd,
+        end: nsEnd,
+        body: Object.freeze([]),
+      }),
+      declare: true,
+      global: false,
+    }) as unknown as AST.Statement;
   }
 
-  // For function, class, var, let, const - parse normally but wrap as declare
-  // For simplicity, skip to end of statement (these are ambient declarations)
-  // We need to produce AST nodes the transform can strip
+  // For function — parse the signature but not the body (ambient declarations
+  // end with `;`, they don't have a body block).
   if (ctx.lexer.is(TokenType.Function)) {
-    skipToStatementEnd(ctx);
-    return makeDummyTypeAlias(start, ctx.lexer.token.start);
+    const fnStart = ctx.lexer.token.start;
+    ctx.lexer.next(); // consume 'function'
+
+    // Parse optional generator star
+    let generator = false;
+    if (ctx.lexer.is(TokenType.Star)) {
+      generator = true;
+      ctx.lexer.next();
+    }
+
+    // Parse function name
+    let fnId: AST.Identifier | null = null;
+    if (ctx.lexer.isIdentifierOrTSKeyword()) {
+      const nameToken = ctx.lexer.next();
+      fnId = Object.freeze({
+        type: "Identifier" as const,
+        name: nameToken.value as string,
+        start: nameToken.start,
+        end: nameToken.end,
+      });
+    }
+
+    // Skip type parameters
+    if (ctx.lexer.is(TokenType.LessThan)) {
+      tryParseTypeParameters(ctx);
+    }
+
+    // Skip parameter list
+    if (ctx.lexer.is(TokenType.LeftParen)) {
+      let depth = 1;
+      ctx.lexer.next(); // consume '('
+      while (depth > 0 && !ctx.lexer.is(TokenType.EOF)) {
+        if (ctx.lexer.is(TokenType.LeftParen)) depth++;
+        else if (ctx.lexer.is(TokenType.RightParen)) depth--;
+        if (depth > 0) ctx.lexer.next();
+      }
+      if (ctx.lexer.is(TokenType.RightParen)) ctx.lexer.next();
+    }
+
+    // Skip return type annotation
+    if (ctx.lexer.is(TokenType.Colon)) {
+      tryParseTypeAnnotation(ctx);
+    }
+
+    // Consume optional semicolon
+    if (ctx.lexer.is(TokenType.Semicolon)) {
+      ctx.lexer.next();
+    }
+
+    const fnEnd = ctx.lexer.token.start;
+    return Object.freeze({
+      type: "FunctionDeclaration" as const,
+      id: fnId,
+      params: Object.freeze([]),
+      body: Object.freeze({
+        type: "BlockStatement" as const,
+        body: Object.freeze([]),
+        start: fnEnd,
+        end: fnEnd,
+      }),
+      generator,
+      async: false,
+      start,
+      end: fnEnd,
+      declare: true,
+    }) as unknown as AST.Statement;
   }
 
   if (ctx.lexer.is(TokenType.Class)) {
-    skipToStatementEnd(ctx);
-    return makeDummyTypeAlias(start, ctx.lexer.token.start);
+    const decl = ctx.parseStatement() as AST.ClassDeclaration;
+    return Object.freeze({
+      ...decl,
+      start,
+      declare: true,
+    }) as unknown as AST.Statement;
   }
 
   if (
@@ -1605,8 +1732,13 @@ export const parseDeclareStatement = (
     ctx.lexer.is(TokenType.Let) ||
     ctx.lexer.is(TokenType.Const)
   ) {
-    skipToStatementEnd(ctx);
-    return makeDummyTypeAlias(start, ctx.lexer.token.start);
+    // Parse as a variable declaration and mark as ambient
+    const decl = ctx.parseStatement() as AST.VariableDeclaration;
+    return Object.freeze({
+      ...decl,
+      start,
+      declare: true,
+    }) as unknown as AST.Statement;
   }
 
   if (isIdent(ctx.lexer, "abstract")) {

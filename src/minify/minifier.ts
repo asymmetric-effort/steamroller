@@ -16,6 +16,11 @@ import { foldConstants } from "./constant-fold.js";
 import { simplifyExpressions } from "./simplify.js";
 import { mangleNames } from "./mangle.js";
 import { compressCode } from "./compress.js";
+import { foldCode } from "./code-fold.js";
+import { foldClasses } from "./class-fold.js";
+import { convertRecursion } from "../transforms/recursion-convert.js";
+import { foldTypeChecks } from "./typecheck-fold.js";
+import { lightFold } from "./light-fold.js";
 import { emitMinified } from "./emit.js";
 import type { MangleOptions } from "./mangle.js";
 import { MagicString } from "../sourcemap/magic-string.js";
@@ -36,6 +41,16 @@ export interface MinifyOptions {
   readonly mangle?: boolean;
   /** Mangle properties matching pattern (opt-in). Default: false */
   readonly mangleProperties?: boolean;
+  /** Run code folding pass (extract repeated code into helpers). Default: true */
+  readonly codeFold?: boolean;
+  /** Run class folding pass (merge linear inheritance chains). Default: true */
+  readonly classFold?: boolean;
+  /** Run recursion conversion pass. Default: true */
+  readonly recursionConvert?: boolean;
+  /** Run type-check folding pass. Default: true */
+  readonly typecheckFold?: boolean;
+  /** Run light constant fold after structural rewrites. Default: true */
+  readonly lightFold?: boolean;
   /** Run code compression pass. Default: true */
   readonly compress?: boolean;
   /** Names that must never be renamed by the mangler. */
@@ -60,6 +75,11 @@ const DEFAULT_OPTIONS: Required<Omit<MinifyOptions, "sourceMapSource">> & {
   deadCode: true,
   constantFold: true,
   simplify: true,
+  codeFold: true,
+  classFold: true,
+  recursionConvert: true,
+  typecheckFold: true,
+  lightFold: true,
   mangle: true,
   mangleProperties: false,
   compress: true,
@@ -256,12 +276,38 @@ export function minify(
     }
   }
 
-  // Pass 3: Expression Simplification
+  // Pass 3: Structural Rewrites
+  // 3a: Code Folding (extract repeated code into shared helpers)
+  if (opts.codeFold) {
+    ast = foldCode(ast);
+  }
+
+  // 3b: Class Folding (merge linear inheritance chains)
+  if (opts.classFold) {
+    ast = foldClasses(ast);
+  }
+
+  // 3c: Recursion Conversion
+  if (opts.recursionConvert) {
+    ast = convertRecursion(ast);
+  }
+
+  // 3d: Type-Check Folding
+  if (opts.typecheckFold) {
+    ast = foldTypeChecks(ast);
+  }
+
+  // 3e: Light Constant Fold (re-fold constants introduced by structural rewrites)
+  if (opts.lightFold && opts.constantFold) {
+    ast = lightFold(ast);
+  }
+
+  // Pass 4: Expression Simplification (after all folding, before mangling)
   if (opts.simplify) {
     ast = simplifyExpressions(ast);
   }
 
-  // Pass 4: Scope-Aware Name Mangling
+  // Pass 6: Scope-Aware Name Mangling
   if (opts.mangle) {
     ast = mangleNames(ast, {
       reserved: opts.reserved,

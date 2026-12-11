@@ -6,7 +6,7 @@
 import { describe, it, expect, beforeEach, afterEach } from "bun:test";
 import { vi } from "../vi-compat.js";
 import { build, mapFormat } from "../../src/build-api.js";
-import * as rollupModule from "../../src/rollup.js";
+import * as rollupModule from "../../src/steamroller.js";
 
 describe("build", () => {
   describe("mapFormat", () => {

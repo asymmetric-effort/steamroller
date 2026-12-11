@@ -695,4 +695,205 @@ describe("Expression Parser", () => {
       expect(tmpl.quasis.length).toBe(4);
     });
   });
+
+  describe("new expression member/call chaining", () => {
+    it("should parse new Foo().bar as MemberExpression", () => {
+      // Line 412: parseMemberCallExpression is called after parseNewExpression
+      const expr = parseExpr("new Foo().bar;");
+      expect(expr.type).toBe("MemberExpression");
+      const mem = expr as AST.MemberExpression;
+      expect((mem.property as AST.Identifier).name).toBe("bar");
+      expect(mem.object.type).toBe("NewExpression");
+    });
+
+    it("should parse new Foo().bar(x) triggering parseExpr callback", () => {
+      // The parseExpr callback (line 413) is invoked when parsing call arguments
+      const expr = parseExpr("new Foo().bar(42);");
+      expect(expr.type).toBe("CallExpression");
+      const call = expr as AST.CallExpression;
+      expect(call.arguments.length).toBe(1);
+      expect((call.arguments[0] as AST.Literal).value).toBe(42);
+    });
+
+    it("should parse new Foo().bar() as CallExpression", () => {
+      const expr = parseExpr("new Foo().bar();");
+      expect(expr.type).toBe("CallExpression");
+      const call = expr as AST.CallExpression;
+      expect((call.callee as AST.MemberExpression).type).toBe(
+        "MemberExpression",
+      );
+    });
+
+    it("should parse new Foo()() as CallExpression chained from new", () => {
+      const expr = parseExpr("new Foo()();");
+      expect(expr.type).toBe("CallExpression");
+    });
+
+    it("should parse new Foo()[key] with computed member access", () => {
+      // Computed member access triggers parseExpr callback for the key
+      const expr = parseExpr("new Foo()[key];");
+      expect(expr.type).toBe("MemberExpression");
+      const mem = expr as AST.MemberExpression;
+      expect(mem.computed).toBe(true);
+      expect((mem.property as AST.Identifier).name).toBe("key");
+    });
+  });
+
+  describe("super expression member/call chaining", () => {
+    it("should parse super.method(arg) triggering parseExpr callback", () => {
+      // Line 423: parseMemberCallExpression is called after parseSuperExpression
+      // The parseExpr callback (line 424) is invoked when parsing call arguments
+      const program = parse("class A extends B { foo() { super.bar(42); } }", {
+        sourceType: "module",
+      });
+      const cls = program.body[0] as AST.ClassDeclaration;
+      const method = cls.body.body[0] as AST.MethodDefinition;
+      const body = (method.value as AST.FunctionExpression).body;
+      const stmt = body.body[0] as AST.ExpressionStatement;
+      expect(stmt.expression.type).toBe("CallExpression");
+      const call = stmt.expression as AST.CallExpression;
+      expect(call.arguments.length).toBe(1);
+      expect((call.arguments[0] as AST.Literal).value).toBe(42);
+    });
+
+    it("should parse super.method().then() chaining in class method", () => {
+      const program = parse(
+        "class A extends B { foo() { super.bar().baz(); } }",
+        { sourceType: "module" },
+      );
+      const cls = program.body[0] as AST.ClassDeclaration;
+      const method = cls.body.body[0] as AST.MethodDefinition;
+      const body = (method.value as AST.FunctionExpression).body;
+      const stmt = body.body[0] as AST.ExpressionStatement;
+      expect(stmt.expression.type).toBe("CallExpression");
+      const call = stmt.expression as AST.CallExpression;
+      expect(call.callee.type).toBe("MemberExpression");
+    });
+
+    it("should parse super().then() chaining in class constructor", () => {
+      const program = parse(
+        "class A extends B { constructor() { super().foo(); } }",
+        { sourceType: "module" },
+      );
+      const cls = program.body[0] as AST.ClassDeclaration;
+      const ctor = cls.body.body[0] as AST.MethodDefinition;
+      const body = (ctor.value as AST.FunctionExpression).body;
+      const stmt = body.body[0] as AST.ExpressionStatement;
+      expect(stmt.expression.type).toBe("CallExpression");
+    });
+
+    it("should parse super[key](arg) with computed access and argument", () => {
+      // Computed member access on super triggers parseExpr for the key
+      const program = parse(
+        "class A extends B { foo() { super[method](x); } }",
+        { sourceType: "module" },
+      );
+      const cls = program.body[0] as AST.ClassDeclaration;
+      const fooMethod = cls.body.body[0] as AST.MethodDefinition;
+      const body = (fooMethod.value as AST.FunctionExpression).body;
+      const stmt = body.body[0] as AST.ExpressionStatement;
+      expect(stmt.expression.type).toBe("CallExpression");
+    });
+  });
+
+  describe("new expression chaining", () => {
+    it("should parse new Foo().bar as MemberExpression", () => {
+      const program = parse("new Foo().bar;");
+      const stmt = program.body[0] as AST.ExpressionStatement;
+      expect(stmt.expression.type).toBe("MemberExpression");
+      const member = stmt.expression as AST.MemberExpression;
+      expect(member.object.type).toBe("NewExpression");
+    });
+
+    it("should parse new Foo().bar(42) as CallExpression", () => {
+      const program = parse("new Foo().bar(42);");
+      const stmt = program.body[0] as AST.ExpressionStatement;
+      expect(stmt.expression.type).toBe("CallExpression");
+    });
+
+    it("should parse new Foo()[key] as computed MemberExpression", () => {
+      const program = parse("new Foo()[key];");
+      const stmt = program.body[0] as AST.ExpressionStatement;
+      expect(stmt.expression.type).toBe("MemberExpression");
+      const member = stmt.expression as AST.MemberExpression;
+      expect(member.computed).toBe(true);
+      expect(member.object.type).toBe("NewExpression");
+    });
+  });
+
+  describe("super expression chaining", () => {
+    it("should parse super.method() chaining in class method", () => {
+      const program = parse(
+        "class Foo extends Bar { foo() { super.bar(42); } }",
+      );
+      const cls = program.body[0] as AST.ClassDeclaration;
+      const method = cls.body.body[0] as AST.MethodDefinition;
+      const body = (method.value as AST.FunctionExpression).body;
+      const stmt = body.body[0] as AST.ExpressionStatement;
+      expect(stmt.expression.type).toBe("CallExpression");
+    });
+
+    it("should parse super().foo() chaining in constructor", () => {
+      const program = parse(
+        "class Foo extends Bar { constructor() { super().foo(); } }",
+      );
+      const cls = program.body[0] as AST.ClassDeclaration;
+      const ctor = cls.body.body[0] as AST.MethodDefinition;
+      const body = (ctor.value as AST.FunctionExpression).body;
+      const stmt = body.body[0] as AST.ExpressionStatement;
+      expect(stmt.expression.type).toBe("CallExpression");
+    });
+  });
+
+  describe("TypeScript expression operators", () => {
+    const parseTS = (code: string) =>
+      parse(code, { sourceType: "module", typescript: true });
+
+    it("should parse as Type expression", () => {
+      const program = parseTS("const x = value as string;");
+      const decl = (program.body[0] as AST.VariableDeclaration).declarations[0];
+      expect(decl.init?.type).toBe("TSAsExpression");
+    });
+
+    it("should parse as const expression", () => {
+      const program = parseTS("const x = [1, 2] as const;");
+      const decl = (program.body[0] as AST.VariableDeclaration).declarations[0];
+      expect(decl.init?.type).toBe("TSAsExpression");
+    });
+
+    it("should parse chained as expressions", () => {
+      const program = parseTS("const x = value as unknown as string;");
+      const decl = (program.body[0] as AST.VariableDeclaration).declarations[0];
+      expect(decl.init?.type).toBe("TSAsExpression");
+    });
+
+    it("should parse satisfies expression", () => {
+      const program = parseTS(
+        "const x = {} satisfies Record<string, unknown>;",
+      );
+      const decl = (program.body[0] as AST.VariableDeclaration).declarations[0];
+      expect(decl.init?.type).toBe("TSSatisfiesExpression");
+    });
+
+    it("should parse non-null assertion (expr!.prop)", () => {
+      const program = parseTS("const x = foo!.bar;");
+      const decl = (program.body[0] as AST.VariableDeclaration).declarations[0];
+      const init = decl.init as AST.MemberExpression;
+      expect(init.type).toBe("MemberExpression");
+      expect(init.object.type).toBe("TSNonNullExpression");
+    });
+
+    it("should parse standalone non-null assertion (expr!)", () => {
+      const program = parseTS("foo!;");
+      const stmt = program.body[0] as AST.ExpressionStatement;
+      expect(stmt.expression.type).toBe("TSNonNullExpression");
+    });
+
+    it("should parse TS keyword as identifier in expression", () => {
+      const program = parseTS("const x = type;");
+      const decl = (program.body[0] as AST.VariableDeclaration).declarations[0];
+      expect(decl.init?.type).toBe("Identifier");
+      expect((decl.init as AST.Identifier).name).toBe("type");
+    });
+  });
 });

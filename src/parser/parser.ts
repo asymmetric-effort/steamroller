@@ -26,6 +26,7 @@ import {
   parseAssignmentExpression as parseAssignmentExpressionModule,
   setBlockStatementParser,
   setJSXParser,
+  setTSContextFactory,
 } from "./expressions.js";
 import { parseJSXElementOrFragment } from "./jsx.js";
 import type { JSXParserContext } from "./jsx.js";
@@ -57,6 +58,7 @@ import {
 import type { ParseError } from "./diagnostics.js";
 import { positionToLineColumn } from "./diagnostics.js";
 import { generateCodeFrame } from "../utils/errors.js";
+import type { SourceLocation, SourcePosition } from "../ast/types.js";
 import {
   parseInterfaceDeclaration,
   parseTypeAliasDeclaration,
@@ -84,6 +86,8 @@ export interface ParseOptions {
   readonly typescript?: boolean;
   /** Whether to collect errors instead of throwing. Defaults to false. */
   readonly recoverable?: boolean;
+  /** Source filename, attached to parse errors and AST loc.source. */
+  readonly filename?: string;
 }
 
 /**
@@ -131,10 +135,15 @@ export class Parser implements DeclarationsContext, StatementsContext {
 
     this.sourceType = sourceType;
     this.source = source;
-    this.lexer = new Lexer(source, isStrict, allowHashBang);
-    this.allowIn = true;
-    this.jsxEnabled = options?.jsx ?? false;
     this.typescriptEnabled = options?.typescript ?? false;
+    this.jsxEnabled = options?.jsx ?? false;
+    this.lexer = new Lexer(
+      source,
+      isStrict,
+      allowHashBang,
+      this.typescriptEnabled,
+    );
+    this.allowIn = true;
     this.recoverable = options?.recoverable ?? false;
     this.errorCollector = new ErrorCollector();
 
@@ -153,6 +162,13 @@ export class Parser implements DeclarationsContext, StatementsContext {
       });
     } else {
       setJSXParser(null);
+    }
+
+    // Register TypeScript context factory when enabled
+    if (this.typescriptEnabled) {
+      setTSContextFactory(() => this.buildTSContext());
+    } else {
+      setTSContextFactory(null);
     }
   }
 
@@ -379,7 +395,7 @@ export class Parser implements DeclarationsContext, StatementsContext {
           const constStart = this.lexer.token.start;
           const constSaved = this.lexer.saveState();
           this.lexer.next(); // consume 'const'
-          if (this.isIdentValue("enum")) {
+          if (this.lexer.is(TokenType.TSEnum)) {
             return parseEnumDeclaration(
               this.buildTSContext(),
               true,
@@ -391,15 +407,51 @@ export class Parser implements DeclarationsContext, StatementsContext {
         }
         return parseVariableDeclaration(this);
 
-      // Labeled statement check (identifier followed by colon)
-      // Also handles TypeScript contextual keywords
-      case TokenType.Identifier: {
-        if (this.typescriptEnabled) {
-          const tsResult = this.tryParseTypeScriptStatement();
-          if (tsResult !== null) {
-            return tsResult;
-          }
+      // TypeScript statement keywords (only produced in TS mode)
+      case TokenType.TSType:
+        if (isTypeAliasStart(this.lexer)) {
+          return parseTypeAliasDeclaration(
+            this.buildTSContext(),
+          ) as unknown as AST.Statement;
         }
+        return parseExpressionStatement(this);
+
+      case TokenType.TSInterface:
+        if (isInterfaceStart(this.lexer)) {
+          return parseInterfaceDeclaration(
+            this.buildTSContext(),
+          ) as unknown as AST.Statement;
+        }
+        return parseExpressionStatement(this);
+
+      case TokenType.TSEnum:
+        return parseEnumDeclaration(
+          this.buildTSContext(),
+        ) as unknown as AST.Statement;
+
+      case TokenType.TSNamespace:
+      case TokenType.TSModule:
+        return parseNamespaceDeclaration(
+          this.buildTSContext(),
+        ) as unknown as AST.Statement;
+
+      case TokenType.TSDeclare:
+        return parseDeclareStatement(
+          this.buildTSContext(),
+        ) as unknown as AST.Statement;
+
+      case TokenType.TSAbstract: {
+        const saved = this.lexer.saveState();
+        this.lexer.next(); // consume 'abstract'
+        if (this.lexer.is(TokenType.Class)) {
+          return parseClassDeclaration(this);
+        }
+        this.lexer.restoreState(saved);
+        return parseExpressionStatement(this);
+      }
+
+      // Labeled statement check (identifier followed by colon)
+      case TokenType.Identifier: {
         const saved = this.lexer.saveState();
         const identToken = this.lexer.next();
         if (this.lexer.is(TokenType.Colon)) {
@@ -468,60 +520,8 @@ export class Parser implements DeclarationsContext, StatementsContext {
     );
   }
 
-  /**
-   * Try to parse a TypeScript-specific statement.
-   * Returns null if the current token is not a TypeScript statement keyword.
-   */
-  tryParseTypeScriptStatement(): AST.Statement | AST.ModuleDeclaration | null {
-    const val = this.lexer.token.value as string;
-
-    switch (val) {
-      case "type":
-        if (isTypeAliasStart(this.lexer)) {
-          return parseTypeAliasDeclaration(
-            this.buildTSContext(),
-          ) as unknown as AST.Statement;
-        }
-        return null;
-
-      case "interface":
-        if (isInterfaceStart(this.lexer)) {
-          return parseInterfaceDeclaration(
-            this.buildTSContext(),
-          ) as unknown as AST.Statement;
-        }
-        return null;
-
-      case "enum":
-        return parseEnumDeclaration(
-          this.buildTSContext(),
-        ) as unknown as AST.Statement;
-
-      case "namespace":
-      case "module":
-        return parseNamespaceDeclaration(
-          this.buildTSContext(),
-        ) as unknown as AST.Statement;
-
-      case "declare":
-        return parseDeclareStatement(
-          this.buildTSContext(),
-        ) as unknown as AST.Statement;
-
-      case "abstract": {
-        const saved = this.lexer.saveState();
-        this.lexer.next(); // consume 'abstract'
-        if (this.lexer.is(TokenType.Class)) {
-          return parseClassDeclaration(this);
-        }
-        this.lexer.restoreState(saved);
-        return null;
-      }
-
-      default:
-        return null;
-    }
-  }
+  // TypeScript statement dispatch is handled directly in parseStatement's switch
+  // via dedicated token types (TSType, TSInterface, TSEnum, etc.)
 
   /**
    * Build a TypeScript parser context from this Parser instance.
@@ -588,13 +588,140 @@ export class Parser implements DeclarationsContext, StatementsContext {
  * @param options - Optional parse configuration.
  * @returns The root Program AST node.
  */
+/**
+ * Build a table of line start offsets for efficient byte-to-line:column lookups.
+ * lineStarts[i] is the byte offset where line (i+1) begins. Line 1 starts at 0.
+ */
+const buildLineTable = (source: string): ReadonlyArray<number> => {
+  const starts: number[] = [0]; // line 1 starts at offset 0
+  for (let i = 0; i < source.length; i++) {
+    if (source.charCodeAt(i) === 10) {
+      // \n
+      starts.push(i + 1);
+    }
+  }
+  return starts;
+};
+
+/**
+ * Convert a byte offset to a SourcePosition using binary search on the line table.
+ */
+const offsetToPosition = (
+  offset: number,
+  lineStarts: ReadonlyArray<number>,
+): SourcePosition => {
+  // Binary search for the line containing this offset
+  let lo = 0;
+  let hi = lineStarts.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >>> 1;
+    if (lineStarts[mid] <= offset) {
+      lo = mid;
+    } else {
+      hi = mid - 1;
+    }
+  }
+  return { line: lo + 1, column: offset - lineStarts[lo] };
+};
+
+/**
+ * Walk an AST tree and attach `loc` (SourceLocation) to every node.
+ * Creates new frozen objects with loc added, preserving immutability.
+ * The source filename is set via the `source` field of SourceLocation.
+ */
+const attachLoc = (
+  node: Record<string, unknown>,
+  lineStarts: ReadonlyArray<number>,
+  sourceFile: string | null,
+): Record<string, unknown> => {
+  const nodeStart = node.start as number;
+  const nodeEnd = node.end as number;
+
+  const loc: SourceLocation = {
+    start: offsetToPosition(nodeStart, lineStarts),
+    end: offsetToPosition(nodeEnd, lineStarts),
+    ...(sourceFile !== null ? { source: sourceFile } : {}),
+  };
+
+  // Process children: recurse into objects with type+start and arrays.
+  // Track already-processed children to preserve referential equality
+  // (e.g., shorthand property {x} where key === value).
+  const result: Record<string, unknown> = { ...node, loc };
+  const processed = new Map<unknown, unknown>();
+
+  for (const key of Object.keys(node)) {
+    if (key === "loc" || key === "start" || key === "end" || key === "type") {
+      continue;
+    }
+    const value = node[key];
+    if (value && typeof value === "object" && !Array.isArray(value)) {
+      const child = value as Record<string, unknown>;
+      if (typeof child.type === "string" && typeof child.start === "number") {
+        if (processed.has(child)) {
+          result[key] = processed.get(child);
+        } else {
+          const attached = attachLoc(child, lineStarts, sourceFile);
+          processed.set(child, attached);
+          result[key] = attached;
+        }
+      }
+    }
+    if (Array.isArray(value)) {
+      let hasASTNode = false;
+      for (let i = 0; i < value.length; i++) {
+        if (
+          value[i] &&
+          typeof value[i] === "object" &&
+          typeof value[i].type === "string" &&
+          typeof value[i].start === "number"
+        ) {
+          hasASTNode = true;
+          break;
+        }
+      }
+      if (hasASTNode) {
+        result[key] = Object.freeze(
+          value.map((item: unknown) => {
+            if (
+              item &&
+              typeof item === "object" &&
+              typeof (item as Record<string, unknown>).type === "string" &&
+              typeof (item as Record<string, unknown>).start === "number"
+            ) {
+              const child = item as Record<string, unknown>;
+              if (processed.has(child)) {
+                return processed.get(child);
+              }
+              const attached = attachLoc(child, lineStarts, sourceFile);
+              processed.set(child, attached);
+              return attached;
+            }
+            return item;
+          }),
+        );
+      }
+    }
+  }
+
+  return Object.freeze(result);
+};
+
 export const parse = (source: string, options?: ParseOptions): AST.Program => {
   const parser = new Parser(source, options);
+  const filename = options?.filename ?? null;
   try {
-    return parser.parseProgram();
+    const program = parser.parseProgram();
+
+    // Attach loc (line/column) to every AST node
+    const lineStarts = buildLineTable(source);
+    return attachLoc(
+      program as unknown as Record<string, unknown>,
+      lineStarts,
+      filename,
+    ) as unknown as AST.Program;
   } catch (e) {
     if (e instanceof SyntaxError && !(e as any).loc) {
-      // Augment plain SyntaxErrors with structured loc/pos/frame
+      // Augment plain SyntaxErrors with structured loc/pos/frame/file
       const posMatch = e.message.match(/position (\d+)/);
       if (posMatch) {
         const pos = parseInt(posMatch[1], 10);
@@ -612,6 +739,12 @@ export const parse = (source: string, options?: ParseOptions): AST.Program => {
           value: frame,
           enumerable: true,
         });
+        if (filename !== null) {
+          Object.defineProperty(e, "file", {
+            value: filename,
+            enumerable: true,
+          });
+        }
       }
     }
     throw e;

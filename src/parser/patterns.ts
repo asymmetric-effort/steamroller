@@ -47,7 +47,7 @@ export const parseBindingPattern = (
  * @throws {SyntaxError} If the current token is not an identifier.
  */
 const parseBindingIdentifier = (lexer: Lexer): AST.Identifier => {
-  if (!lexer.is(TokenType.Identifier)) {
+  if (!lexer.isIdentifierOrTSKeyword()) {
     const typeName = tokenTypeName(lexer.token.type);
     throw new SyntaxError(
       `Expected binding pattern but found ${typeName} at position ${lexer.token.start}`,

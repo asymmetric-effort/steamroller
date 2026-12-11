@@ -9,7 +9,7 @@ import { describe, it, expect, beforeEach, afterEach } from "bun:test";
 import { mkdtemp, writeFile, rm, readFile, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { rollup } from "../../src/rollup.js";
+import { rollup } from "../../src/steamroller.js";
 import type { Plugin } from "../../src/types.js";
 
 describe("emitted files in generate/write pipeline", () => {

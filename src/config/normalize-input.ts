@@ -254,7 +254,8 @@ export const normalizeInputOptions = (
     preserveSymlinks: options.preserveSymlinks ?? false,
     shimMissingExports: options.shimMissingExports ?? false,
     strictDeprecations: options.strictDeprecations ?? false,
-    strictTypes: options.strictTypes ?? false,
+    strict: options.strict ?? false,
+    optimizationSeeds: options.optimizationSeeds ?? 1,
     treeshake,
   };
 };

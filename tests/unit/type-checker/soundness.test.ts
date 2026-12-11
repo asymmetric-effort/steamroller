@@ -130,3 +130,58 @@ describe("getUnsoundEntry", () => {
     expect(getUnsoundEntry(map, "a.ts", 1, 0)).toBeUndefined();
   });
 });
+
+describe("transitive propagation", () => {
+  it("marks variable initialized from unsound binding as transitively unsound", () => {
+    const code = "const x: any = 1;\nconst y = x;\n";
+    const { parse } = require("../../../src/parser/parser.ts");
+    const ast = parse(code, { sourceType: "module", typescript: true });
+
+    const diags: TypeCheckDiagnostic[] = [
+      makeDiag("STRICT_ANY", "test.ts", 1, 9),
+    ];
+
+    const map = buildSoundnessMap(diags, [{ file: "test.ts", code, ast }]);
+
+    // x is directly unsound
+    expect(isUnsound(map, "test.ts", 1, 9)).toBe(true);
+    // y should be transitively unsound (initialized from x)
+    expect(getUnsoundCount(map)).toBeGreaterThan(1);
+
+    // Find the entry for y
+    let yEntry: ReturnType<typeof getUnsoundEntry> = undefined;
+    for (const [, entry] of map) {
+      if (!entry.direct) {
+        yEntry = entry;
+      }
+    }
+    expect(yEntry).toBeDefined();
+    expect(yEntry!.direct).toBe(false);
+    expect(yEntry!.reason).toBe("STRICT_UNCHECKED");
+  });
+
+  it("propagates through chains: x→y→z", () => {
+    const code = "const x: any = 1;\nconst y = x;\nconst z = y;\n";
+    const { parse } = require("../../../src/parser/parser.ts");
+    const ast = parse(code, { sourceType: "module", typescript: true });
+
+    const diags: TypeCheckDiagnostic[] = [
+      makeDiag("STRICT_ANY", "test.ts", 1, 9),
+    ];
+
+    const map = buildSoundnessMap(diags, [{ file: "test.ts", code, ast }]);
+
+    // x direct, y and z transitive
+    const transitiveEntries = [...map.values()].filter((e) => !e.direct);
+    expect(transitiveEntries.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("does not propagate from sound bindings", () => {
+    const code = "const x: number = 1;\nconst y = x;\n";
+    const { parse } = require("../../../src/parser/parser.ts");
+    const ast = parse(code, { sourceType: "module", typescript: true });
+
+    const map = buildSoundnessMap([], [{ file: "test.ts", code, ast }]);
+    expect(getUnsoundCount(map)).toBe(0);
+  });
+});

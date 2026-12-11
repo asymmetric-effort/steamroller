@@ -4,7 +4,7 @@
  */
 
 import { describe, it, expect } from "bun:test";
-import { rollup } from "../../src/rollup.js";
+import { rollup } from "../../src/steamroller.js";
 import type { Plugin } from "../../src/types.js";
 
 /**

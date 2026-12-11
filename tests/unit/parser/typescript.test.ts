@@ -2627,3 +2627,326 @@ describe("TypeScript Transform", () => {
     });
   });
 });
+
+// ============================================================
+// Type Annotation Preservation in AST
+// ============================================================
+
+describe("TypeScript type annotation preservation", () => {
+  describe("variable declarations", () => {
+    it("preserves type annotation on const declaration", () => {
+      const ast = parseTS("const x: number = 42;");
+      const decl = ast.body[0] as AST.VariableDeclaration;
+      const declarator = decl.declarations[0];
+      expect(declarator.typeAnnotation).toBeDefined();
+      expect(declarator.typeAnnotation!.type).toBe("TSTypeAnnotation");
+    });
+
+    it("preserves type annotation on let declaration", () => {
+      const ast = parseTS("let name: string;");
+      const decl = ast.body[0] as AST.VariableDeclaration;
+      const declarator = decl.declarations[0];
+      expect(declarator.typeAnnotation).toBeDefined();
+      expect(declarator.typeAnnotation!.type).toBe("TSTypeAnnotation");
+    });
+
+    it("preserves definite assignment assertion", () => {
+      const ast = parseTS("let x!: number;");
+      const decl = ast.body[0] as AST.VariableDeclaration;
+      const declarator = decl.declarations[0];
+      expect(declarator.definite).toBe(true);
+      expect(declarator.typeAnnotation).toBeDefined();
+    });
+
+    it("preserves type annotation with initializer", () => {
+      const ast = parseTS('const greeting: string = "hello";');
+      const decl = ast.body[0] as AST.VariableDeclaration;
+      const declarator = decl.declarations[0];
+      expect(declarator.typeAnnotation).toBeDefined();
+      expect(declarator.init).not.toBeNull();
+    });
+
+    it("does not add typeAnnotation when none present", () => {
+      const ast = parseTS("const x = 42;");
+      const decl = ast.body[0] as AST.VariableDeclaration;
+      const declarator = decl.declarations[0];
+      expect(declarator.typeAnnotation).toBeUndefined();
+    });
+
+    it("preserves complex type annotation", () => {
+      const ast = parseTS("const data: Map<string, number[]> = new Map();");
+      const decl = ast.body[0] as AST.VariableDeclaration;
+      const declarator = decl.declarations[0];
+      expect(declarator.typeAnnotation).toBeDefined();
+      expect(declarator.typeAnnotation!.type).toBe("TSTypeAnnotation");
+    });
+
+    it("preserves union type annotation", () => {
+      const ast = parseTS("let value: string | number;");
+      const decl = ast.body[0] as AST.VariableDeclaration;
+      const declarator = decl.declarations[0];
+      expect(declarator.typeAnnotation).toBeDefined();
+    });
+  });
+
+  describe("function declarations", () => {
+    it("preserves return type annotation", () => {
+      const ast = parseTS("function foo(): number { return 1; }");
+      const fn = ast.body[0] as AST.FunctionDeclaration;
+      expect(fn.returnType).toBeDefined();
+      expect(fn.returnType!.type).toBe("TSTypeAnnotation");
+    });
+
+    it("preserves type parameters", () => {
+      const ast = parseTS("function identity<T>(x: T): T { return x; }");
+      const fn = ast.body[0] as AST.FunctionDeclaration;
+      expect(fn.typeParameters).toBeDefined();
+      expect(fn.typeParameters!.type).toBe("TSTypeParameterDeclaration");
+      expect(fn.returnType).toBeDefined();
+    });
+
+    it("preserves parameter type annotations", () => {
+      const ast = parseTS(
+        "function add(a: number, b: number): number { return a + b; }",
+      );
+      const fn = ast.body[0] as AST.FunctionDeclaration;
+      expect(fn.returnType).toBeDefined();
+      const paramA = fn.params[0] as AST.Identifier;
+      expect(paramA.typeAnnotation).toBeDefined();
+      expect(paramA.typeAnnotation!.type).toBe("TSTypeAnnotation");
+      const paramB = fn.params[1] as AST.Identifier;
+      expect(paramB.typeAnnotation).toBeDefined();
+    });
+
+    it("does not add returnType when none present", () => {
+      const ast = parseTS("function foo() { return 1; }");
+      const fn = ast.body[0] as AST.FunctionDeclaration;
+      expect(fn.returnType).toBeUndefined();
+    });
+
+    it("preserves void return type", () => {
+      const ast = parseTS("function log(msg: string): void { }");
+      const fn = ast.body[0] as AST.FunctionDeclaration;
+      expect(fn.returnType).toBeDefined();
+    });
+
+    it("preserves async function return type", () => {
+      const ast = parseTS(
+        "async function fetch(): Promise<string> { return ''; }",
+      );
+      const fn = ast.body[0] as AST.FunctionDeclaration;
+      expect(fn.async).toBe(true);
+      expect(fn.returnType).toBeDefined();
+    });
+  });
+
+  describe("function expressions", () => {
+    it("preserves return type on function expression", () => {
+      const ast = parseTS("const fn = function(): number { return 1; };");
+      const decl = ast.body[0] as AST.VariableDeclaration;
+      const init = decl.declarations[0].init as AST.FunctionExpression;
+      expect(init.returnType).toBeDefined();
+      expect(init.returnType!.type).toBe("TSTypeAnnotation");
+    });
+
+    it("preserves type parameters on function expression", () => {
+      const ast = parseTS("const fn = function<T>(x: T): T { return x; };");
+      const decl = ast.body[0] as AST.VariableDeclaration;
+      const init = decl.declarations[0].init as AST.FunctionExpression;
+      expect(init.typeParameters).toBeDefined();
+      expect(init.returnType).toBeDefined();
+    });
+  });
+
+  describe("arrow functions", () => {
+    it("preserves return type on arrow function with block body", () => {
+      const ast = parseTS(
+        "const fn = (x: number): string => { return String(x); };",
+      );
+      const decl = ast.body[0] as AST.VariableDeclaration;
+      const init = decl.declarations[0].init as AST.ArrowFunctionExpression;
+      expect(init.returnType).toBeDefined();
+      expect(init.returnType!.type).toBe("TSTypeAnnotation");
+    });
+
+    it("preserves return type on arrow function with concise body", () => {
+      const ast = parseTS("const fn = (x: number): number => x * 2;");
+      const decl = ast.body[0] as AST.VariableDeclaration;
+      const init = decl.declarations[0].init as AST.ArrowFunctionExpression;
+      expect(init.returnType).toBeDefined();
+    });
+  });
+
+  describe("class member type annotations", () => {
+    it("preserves type annotation on class property", () => {
+      const ast = parseTS("class Foo { bar: string = 'hello'; }");
+      const cls = ast.body[0] as any;
+      const prop = cls.body.body[0];
+      expect(prop.type).toBe("PropertyDefinition");
+      expect(prop.typeAnnotation).toBeDefined();
+      expect(prop.typeAnnotation.type).toBe("TSTypeAnnotation");
+    });
+
+    it("preserves optional marker on class property", () => {
+      const ast = parseTS("class Foo { bar?: string; }");
+      const cls = ast.body[0] as any;
+      const prop = cls.body.body[0];
+      expect(prop.type).toBe("PropertyDefinition");
+    });
+
+    it("preserves definite assignment on class property", () => {
+      const ast = parseTS("class Foo { bar!: string; }");
+      const cls = ast.body[0] as any;
+      const prop = cls.body.body[0];
+      expect(prop.type).toBe("PropertyDefinition");
+      expect(prop.definite).toBe(true);
+      expect(prop.typeAnnotation).toBeDefined();
+    });
+
+    it("preserves return type on class method", () => {
+      const ast = parseTS("class Foo { greet(): string { return ''; } }");
+      const cls = ast.body[0] as any;
+      const method = cls.body.body[0];
+      expect(method.type).toBe("MethodDefinition");
+      expect(method.value.returnType).toBeDefined();
+      expect(method.value.returnType.type).toBe("TSTypeAnnotation");
+    });
+
+    it("preserves type parameters on class method", () => {
+      const ast = parseTS("class Foo { identity<T>(x: T): T { return x; } }");
+      const cls = ast.body[0] as any;
+      const method = cls.body.body[0];
+      expect(method.value.typeParameters).toBeDefined();
+      expect(method.value.returnType).toBeDefined();
+    });
+  });
+
+  describe("function parameter edge cases", () => {
+    it("preserves optional parameter without type annotation", () => {
+      const ast = parseTS("function f(x?) { }");
+      const fn = ast.body[0] as AST.FunctionDeclaration;
+      const param = fn.params[0] as AST.Identifier;
+      expect(param.optional).toBe(true);
+    });
+
+    it("preserves rest parameter with type annotation", () => {
+      const ast = parseTS("function f(...args: number[]) { }");
+      const fn = ast.body[0] as AST.FunctionDeclaration;
+      const rest = fn.params[0] as AST.RestElement;
+      expect(rest.type).toBe("RestElement");
+      expect(rest.typeAnnotation).toBeDefined();
+    });
+
+    it("preserves parameter property modifiers", () => {
+      const ast = parseTS("class Foo { constructor(readonly x: number) {} }");
+      const cls = ast.body[0] as any;
+      expect(cls.body.body[0].type).toBe("MethodDefinition");
+    });
+
+    it("preserves rest param type in function expression", () => {
+      const ast = parseTS("const f = function(...args: string[]) {};");
+      const decl = ast.body[0] as AST.VariableDeclaration;
+      const fn = decl.declarations[0].init as AST.FunctionExpression;
+      const rest = fn.params[0] as AST.RestElement;
+      expect(rest.type).toBe("RestElement");
+      expect(rest.typeAnnotation).toBeDefined();
+    });
+
+    it("preserves optional param in function expression", () => {
+      const ast = parseTS("const f = function(x?: number) {};");
+      const decl = ast.body[0] as AST.VariableDeclaration;
+      const fn = decl.declarations[0].init as AST.FunctionExpression;
+      const param = fn.params[0] as AST.Identifier;
+      expect(param.optional).toBe(true);
+      expect(param.typeAnnotation).toBeDefined();
+    });
+
+    it("preserves optional param without type in function expression", () => {
+      const ast = parseTS("const f = function(x?) {};");
+      const decl = ast.body[0] as AST.VariableDeclaration;
+      const fn = decl.declarations[0].init as AST.FunctionExpression;
+      const param = fn.params[0] as AST.Identifier;
+      expect(param.optional).toBe(true);
+    });
+
+    it("arrow function with generic return type", () => {
+      const ast = parseTS("const f = (x: number): Array<number> => x;");
+      const decl = ast.body[0] as AST.VariableDeclaration;
+      const fn = decl.declarations[0].init as AST.ArrowFunctionExpression;
+      expect(fn.returnType).toBeDefined();
+    });
+  });
+
+  describe("export with TS declarations", () => {
+    it("parses export const with type annotation", () => {
+      const ast = parseTS("export const x: number = 1;");
+      const decl = ast.body[0] as any;
+      expect(decl.type).toBe("ExportNamedDeclaration");
+      expect(decl.declaration.declarations[0].typeAnnotation).toBeDefined();
+    });
+
+    it("parses export interface", () => {
+      const ast = parseTS("export interface Foo { bar: string; }");
+      expect(ast.body[0].type).toBe("ExportNamedDeclaration");
+    });
+
+    it("parses export enum", () => {
+      const ast = parseTS("export enum Color { Red, Green, Blue }");
+      expect(ast.body[0].type).toBe("ExportNamedDeclaration");
+    });
+
+    it("parses export abstract class", () => {
+      const ast = parseTS("export abstract class Base { }");
+      expect(ast.body[0].type).toBe("ExportNamedDeclaration");
+    });
+
+    it("parses export namespace", () => {
+      const ast = parseTS("export namespace Utils { export const x = 1; }");
+      expect(ast.body[0].type).toBe("ExportNamedDeclaration");
+    });
+
+    it("parses export declare", () => {
+      const ast = parseTS("export declare function foo(): void;");
+      expect(ast.body[0].type).toBe("ExportNamedDeclaration");
+    });
+
+    it("parses export const enum", () => {
+      const ast = parseTS("export const enum Dir { Up, Down }");
+      expect(ast.body[0].type).toBe("ExportNamedDeclaration");
+    });
+  });
+
+  describe("computed property keys in TypeScript interfaces and classes", () => {
+    it("parses interface with computed index signature", () => {
+      // Exercises ctx.parseExpression() in buildTSContext (parser.ts line 534)
+      const ast = parseTS("interface Foo { [key: string]: number; }");
+      expect(ast.body[0].type).toBe("TSInterfaceDeclaration");
+    });
+
+    it("parses class with computed property key and type annotation", () => {
+      const ast = parseTS('class Foo { ["method"](): void {} }');
+      expect(ast.body[0].type).toBe("ClassDeclaration");
+    });
+  });
+
+  describe("TypeScript context parseBlockStatement and parseBindingPattern coverage", () => {
+    it("parses TypeScript function with block statement body", () => {
+      // Exercises parseBlockStatement through normal function parsing with TS
+      const ast = parseTS("function foo(): void { const x = 1; }");
+      expect(ast.body[0].type).toBe("FunctionDeclaration");
+    });
+
+    it("parses TypeScript namespace with block body", () => {
+      const ast = parseTS("namespace N { const x: number = 1; }");
+      expect(ast.body[0].type).toBe("TSModuleDeclaration");
+    });
+
+    it("parses TypeScript function with destructured parameter with type annotation", () => {
+      // Exercises parseBindingPattern in TS parsing paths
+      const ast = parseTS(
+        "function foo({ x, y }: { x: number; y: number }): void {}",
+      );
+      expect(ast.body[0].type).toBe("FunctionDeclaration");
+    });
+  });
+});

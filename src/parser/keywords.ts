@@ -23,6 +23,8 @@ export interface KeywordInfo {
   readonly isStrictReserved: boolean;
   /** Whether the word is a contextual keyword. */
   readonly isContextual: boolean;
+  /** Whether the word is a TypeScript contextual keyword (only active in TS mode). */
+  readonly isTSContextual: boolean;
 }
 
 /**
@@ -33,6 +35,7 @@ const reserved = (tokenType: number): KeywordInfo => ({
   isReserved: true,
   isStrictReserved: false,
   isContextual: false,
+  isTSContextual: false,
 });
 
 /**
@@ -43,6 +46,7 @@ const contextual = (tokenType: number): KeywordInfo => ({
   isReserved: false,
   isStrictReserved: false,
   isContextual: true,
+  isTSContextual: false,
 });
 
 /**
@@ -54,6 +58,20 @@ const strictReserved = (tokenType: number): KeywordInfo => ({
   isReserved: false,
   isStrictReserved: true,
   isContextual: false,
+  isTSContextual: false,
+});
+
+/**
+ * Helper to create a TypeScript contextual keyword entry.
+ * These only produce their dedicated token type when TypeScript mode is enabled;
+ * otherwise they tokenize as plain Identifier.
+ */
+const tsContextual = (tokenType: number): KeywordInfo => ({
+  tokenType,
+  isReserved: false,
+  isStrictReserved: false,
+  isContextual: false,
+  isTSContextual: true,
 });
 
 /**
@@ -120,11 +138,36 @@ const keywordMap: ReadonlyMap<string, KeywordInfo> = new Map<
   ["let", strictReserved(TokenType.Let)],
   ["static", strictReserved(TokenType.Static)],
   ["implements", strictReserved(TokenType.Identifier)],
-  ["interface", strictReserved(TokenType.Identifier)],
+  // "interface" is handled below as a TS contextual keyword with strict-reserved fallback
   ["package", strictReserved(TokenType.Identifier)],
   ["private", strictReserved(TokenType.Identifier)],
   ["protected", strictReserved(TokenType.Identifier)],
   ["public", strictReserved(TokenType.Identifier)],
+
+  // TypeScript contextual keywords — only produce dedicated token types
+  // when the lexer is in TypeScript mode; otherwise they are Identifiers.
+  ["type", tsContextual(TokenType.TSType)],
+  // "interface" is both a strict-reserved word and a TS keyword.
+  // In TS mode: TSInterface. In non-TS strict mode: strict-reserved Identifier.
+  [
+    "interface",
+    {
+      tokenType: TokenType.TSInterface,
+      isReserved: false,
+      isStrictReserved: true,
+      isContextual: false,
+      isTSContextual: true,
+    },
+  ],
+  ["enum", tsContextual(TokenType.TSEnum)],
+  ["namespace", tsContextual(TokenType.TSNamespace)],
+  ["module", tsContextual(TokenType.TSModule)],
+  ["declare", tsContextual(TokenType.TSDeclare)],
+  ["readonly", tsContextual(TokenType.TSReadonly)],
+  ["abstract", tsContextual(TokenType.TSAbstract)],
+  ["keyof", tsContextual(TokenType.TSKeyof)],
+  ["infer", tsContextual(TokenType.TSInfer)],
+  ["out", tsContextual(TokenType.TSOut)],
 ]);
 
 /**

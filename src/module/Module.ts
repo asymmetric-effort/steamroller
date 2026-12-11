@@ -57,6 +57,9 @@ export class Module {
   /** The module source code. Mutated during transform phase. */
   code: string;
 
+  /** The original source code before transforms (used by type checker). */
+  originalCode: string;
+
   /** Parsed AST. Set after parsing, null before. */
   ast: ProgramNode | null;
 
@@ -99,6 +102,7 @@ export class Module {
   constructor(id: string, code: string, isEntry: boolean) {
     this.id = id;
     this.code = code;
+    this.originalCode = code;
     this.ast = null;
     this.dependencies = new Set();
     this.importers = new Set();
