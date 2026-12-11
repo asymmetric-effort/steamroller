@@ -40,6 +40,7 @@ Build-time detection of error handling anti-patterns:
 ## Proof Context
 
 The `ProofContext` framework tracks proven-safe patterns:
+
 - For-loop bounds are automatically proven safe
 - Array.prototype callbacks (map, filter, forEach) have proven indices
 - Literal division with non-zero divisor is proven safe

@@ -5,19 +5,19 @@ and configurable budget thresholds.
 
 ## Priority Tiers
 
-| Tier | Priority | Description |
-|------|----------|-------------|
-| Hot-path | `u=1` | Critical rendering path, loaded first |
-| Shared | `u=3` | Dependencies shared across multiple chunks |
-| Applets | `u=5` | Lazy-loaded features, loaded on demand |
+| Tier     | Priority | Description                                |
+| -------- | -------- | ------------------------------------------ |
+| Hot-path | `u=1`    | Critical rendering path, loaded first      |
+| Shared   | `u=3`    | Dependencies shared across multiple chunks |
+| Applets  | `u=5`    | Lazy-loaded features, loaded on demand     |
 
 ## Budget Marks
 
-| Mark | Threshold | Timing Target |
-|------|-----------|---------------|
-| Visible | 8 KB | First meaningful paint |
-| Interactive | 40 KB | First user interaction |
-| Lazy | 80 KB | Background loading complete |
+| Mark        | Threshold | Timing Target               |
+| ----------- | --------- | --------------------------- |
+| Visible     | 8 KB      | First meaningful paint      |
+| Interactive | 40 KB     | First user interaction      |
+| Lazy        | 80 KB     | Background loading complete |
 
 ## Hint Syntax
 
@@ -25,11 +25,11 @@ Hints are configured via `manualChunks` in the output options:
 
 ```ts
 await bundle.write({
-  format: 'es',
-  dir: 'dist',
+  format: "es",
+  dir: "dist",
   manualChunks: {
-    'vendor': ['react', 'react-dom'],
-    'charts': ['chart.js'],
+    vendor: ["react", "react-dom"],
+    charts: ["chart.js"],
   },
 });
 ```
@@ -48,18 +48,18 @@ requests when high-priority requests are in flight:
 ## Examples
 
 ```ts
-import { rollup } from '@asymmetric-effort/steamroller';
+import { rollup } from "@asymmetric-effort/steamroller";
 
 const bundle = await rollup({
-  input: 'src/main.ts',
+  input: "src/main.ts",
 });
 
 await bundle.write({
-  dir: 'dist',
-  format: 'es',
+  dir: "dist",
+  format: "es",
   manualChunks: {
-    'critical': ['./src/app.ts', './src/router.ts'],
-    'vendor': ['react'],
+    critical: ["./src/app.ts", "./src/router.ts"],
+    vendor: ["react"],
   },
 });
 ```

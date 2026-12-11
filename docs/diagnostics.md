@@ -15,25 +15,25 @@ Every diagnostic includes:
 
 ## Diagnostic Codes
 
-| Code | Name | Description |
-|------|------|-------------|
-| SR001 | EVAL | Use of `eval()` |
-| SR002 | FUNCTION_CONSTRUCTOR | Use of `new Function()` |
-| SR003 | WITH_STATEMENT | Use of `with` statement |
-| SR004 | DYNAMIC_IMPORT | Non-literal `import()` argument |
-| SR005 | DYNAMIC_REQUIRE | Non-literal `require()` argument |
-| SR006 | COMPUTED_EXPORTS | Computed property on `exports` |
-| SR007 | TOP_LEVEL_SIDE_EFFECT | Side effect at module top level |
-| SR008 | CIRCULAR_DEPENDENCY | Circular import chain |
-| SR009 | MISSING_EXPORT | Referenced export not found |
-| SR010 | UNRESOLVED_IMPORT | Module could not be resolved |
+| Code  | Name                  | Description                      |
+| ----- | --------------------- | -------------------------------- |
+| SR001 | EVAL                  | Use of `eval()`                  |
+| SR002 | FUNCTION_CONSTRUCTOR  | Use of `new Function()`          |
+| SR003 | WITH_STATEMENT        | Use of `with` statement          |
+| SR004 | DYNAMIC_IMPORT        | Non-literal `import()` argument  |
+| SR005 | DYNAMIC_REQUIRE       | Non-literal `require()` argument |
+| SR006 | COMPUTED_EXPORTS      | Computed property on `exports`   |
+| SR007 | TOP_LEVEL_SIDE_EFFECT | Side effect at module top level  |
+| SR008 | CIRCULAR_DEPENDENCY   | Circular import chain            |
+| SR009 | MISSING_EXPORT        | Referenced export not found      |
+| SR010 | UNRESOLVED_IMPORT     | Module could not be resolved     |
 
 ## Verbosity Levels
 
-| Flag | Level | Shows |
-|------|-------|-------|
-| `--quiet` | quiet | Errors only |
-| (default) | normal | Errors + warnings |
+| Flag        | Level   | Shows                    |
+| ----------- | ------- | ------------------------ |
+| `--quiet`   | quiet   | Errors only              |
+| (default)   | normal  | Errors + warnings        |
 | `--verbose` | verbose | Errors + warnings + info |
 
 ## Suppressing Warnings
@@ -42,8 +42,8 @@ Dynamic code warnings can be suppressed per-file or per-package:
 
 ```ts
 await rollup({
-  input: 'src/main.ts',
-  suppressDynamicWarnings: ['legacy-pkg', 'node_modules/old-lib'],
+  input: "src/main.ts",
+  suppressDynamicWarnings: ["legacy-pkg", "node_modules/old-lib"],
 });
 ```
 

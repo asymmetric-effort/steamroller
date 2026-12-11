@@ -6,10 +6,10 @@ that could lead to runtime errors or unexpected behavior.
 ## Enabling Strict Mode
 
 ```ts
-import { rollup } from '@asymmetric-effort/steamroller';
+import { rollup } from "@asymmetric-effort/steamroller";
 
 const bundle = await rollup({
-  input: 'src/main.ts',
+  input: "src/main.ts",
   strict: true,
 });
 ```
@@ -35,6 +35,7 @@ When `strictDeprecations` is enabled, deprecated options throw errors instead of
 ## Error Messages
 
 Each strict mode violation includes:
+
 - **What**: The pattern that was detected
 - **Where**: File path, line, and column
 - **Why**: The safety risk
