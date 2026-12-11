@@ -73,6 +73,9 @@ const makeResult = (
   },
   totalSize: overrides.totalSize ?? 1500,
   totalModules: overrides.totalModules ?? 2,
+  assets: overrides.assets ?? [],
+  warnings: overrides.warnings ?? {},
+  totalAssets: overrides.totalAssets ?? 0,
 });
 
 describe("formatText", () => {

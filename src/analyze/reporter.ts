@@ -154,6 +154,44 @@ export const formatText = (result: AnalysisResult): string => {
     lines.push("");
   }
 
+  // Assets
+  if (result.assets && result.assets.length > 0) {
+    lines.push(bold("Assets"));
+    lines.push(dim("─".repeat(60)));
+    for (let i = 0; i < result.assets.length; i++) {
+      const asset = result.assets[i];
+      lines.push(
+        `  ${padRight(asset.fileName, 47)} ${padLeft(formatSize(asset.size), 10)} ${dim(asset.type)}`,
+      );
+    }
+    lines.push("");
+  }
+
+  // Build warnings
+  if (result.warnings && Object.keys(result.warnings).length > 0) {
+    lines.push(bold(yellow("Build Warnings")));
+    lines.push(dim("─".repeat(60)));
+    for (const [file, warns] of Object.entries(result.warnings)) {
+      lines.push(`  ${cyan(shortenId(file))}`);
+      for (const w of warns) {
+        lines.push(`    ${yellow("⚠")} ${w}`);
+      }
+    }
+    lines.push("");
+  }
+
+  // Summary line
+  const assetCount = result.assets?.length ?? 0;
+  const warnCount = Object.values(result.warnings ?? {}).reduce(
+    (sum, w) => sum + w.length,
+    0,
+  );
+  lines.push(dim("─".repeat(60)));
+  lines.push(
+    `${bold("Done:")} ${result.chunks.length} chunks, ${result.totalModules} modules, ${assetCount} assets, ${formatSize(result.totalSize)} total${warnCount > 0 ? `, ${yellow(String(warnCount))} warnings` : ""}`,
+  );
+  lines.push("");
+
   return lines.join("\n");
 };
 

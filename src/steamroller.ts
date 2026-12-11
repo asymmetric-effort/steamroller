@@ -384,9 +384,14 @@ export const rollup = async (
   });
 
   // Step 6a2: Detect dynamic code patterns and emit diagnostics
+  const suppressDynamic = (rawOptions as Record<string, unknown>)
+    .suppressDynamicWarnings as string[] | undefined;
+  const dynamicConfig = suppressDynamic
+    ? { suppress: suppressDynamic }
+    : undefined;
   for (const mod of graph.modules) {
     if (mod.code) {
-      detectDynamicCode(mod.code, mod.id);
+      detectDynamicCode(mod.code, mod.id, dynamicConfig);
     }
   }
 

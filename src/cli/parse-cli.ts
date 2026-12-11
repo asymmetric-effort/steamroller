@@ -30,6 +30,9 @@ export interface ParsedCommand {
   readonly validate: boolean;
   readonly analyze: boolean | "json" | "html" | "text";
   readonly importMap: boolean;
+  readonly quiet: boolean;
+  readonly verbose: boolean;
+  readonly warnDynamicCode: boolean;
 }
 
 /** Short flag aliases mapping to their full names. */
@@ -150,6 +153,9 @@ export const parseCli = (args: ReadonlyArray<string>): ParseCliResult => {
     validate: parsed["validate"] as boolean,
     analyze,
     importMap: parsed["import-map"] === true,
+    quiet: parsed["quiet"] === true,
+    verbose: parsed["verbose"] === true,
+    warnDynamicCode: parsed["warn-dynamic-code"] !== false,
   };
 
   const inputOptions: Partial<InputOptions> = {};

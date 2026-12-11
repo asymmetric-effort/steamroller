@@ -97,4 +97,20 @@ describe("diagnostics/dynamic-code", () => {
     const collected = getCollectedDiagnostics();
     expect(collected.length).toBeGreaterThanOrEqual(1);
   });
+
+  it("detects top-level side effects (SR007)", () => {
+    const source = "initApp();\nconst x = 1;\nsetupRouter();";
+    const diags = detectDynamicCode(source, "test.ts");
+    const sideEffects = diags.filter((d) => d.code === "SR007");
+    expect(sideEffects.length).toBeGreaterThanOrEqual(1);
+    expect(sideEffects[0].what).toContain("side effect");
+  });
+
+  it("does not flag declarations as top-level side effects", () => {
+    const source =
+      'import { foo } from "./bar";\nconst x = 1;\nexport const y = 2;\nfunction z() {}';
+    const diags = detectDynamicCode(source, "test.ts");
+    const sideEffects = diags.filter((d) => d.code === "SR007");
+    expect(sideEffects).toHaveLength(0);
+  });
 });
