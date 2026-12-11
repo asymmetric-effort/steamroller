@@ -2,7 +2,6 @@
 
 This page documents all input and output configuration options for Steamroller.
 
-> **Note:** Steamroller is pre-implementation. Detailed documentation will be added as features are
 > implemented.
 
 ## Input Options

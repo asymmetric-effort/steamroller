@@ -2,7 +2,6 @@
 
 This guide covers migrating an existing Rollup project to Steamroller.
 
-> **Note:** Steamroller is pre-implementation. This guide will be updated as features are
 > implemented and compatibility details are finalized.
 
 ## Overview
@@ -17,10 +16,10 @@ import paths. Existing configuration files and plugins should work with minimal 
 
 ```bash
 # Remove Rollup
-npm uninstall rollup
+bun remove rollup
 
 # Install Steamroller
-npm install --save-dev steamroller
+bun add @asymmetric-effort/steamroller
 ```
 
 ### Config File
@@ -88,7 +87,6 @@ The following categories of plugins are expected to be compatible:
 ## Known Differences
 
 This section documents intentional deviations from Rollup behavior. As Steamroller is
-pre-implementation, this list will be updated as development progresses.
 
 ### Planned Differences
 

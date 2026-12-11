@@ -3,7 +3,6 @@
 Steamroller plugins follow the Rollup plugin interface. A plugin is an object with a `name`
 property and one or more hook functions.
 
-> **Note:** Steamroller is pre-implementation. Detailed documentation will be added as features are
 > implemented.
 
 ## Plugin Structure

@@ -37,13 +37,13 @@ This guide covers migrating to Steamroller from esbuild, Rollup, or Vite. Steamr
 
 ## Migrating from Rollup
 
-Steamroller targets 100% feature parity with Rollup v4.60.4. In most cases, migration is a drop-in replacement: swap the package, update import paths, and your existing config and plugins continue to work.
+Steamroller targets 100% feature parity with Rollup v4.60.4. In most cases, migration is a TypeScript-only optimizer with Rollup API compatibility: swap the package, update import paths, and your existing config and plugins continue to work.
 
 ### Step 1: Install Steamroller
 
 ```bash
-npm uninstall rollup
-npm install --save-dev steamroller
+bun remove rollup
+bun add @asymmetric-effort/steamroller
 ```
 
 ### Step 2: Update Imports
@@ -659,8 +659,8 @@ Use this checklist to track your migration progress:
 
 ### Package Setup
 
-- [ ] Uninstall Rollup: `npm uninstall rollup`
-- [ ] Install Steamroller: `npm install --save-dev steamroller`
+- [ ] Uninstall Rollup: `bun remove rollup`
+- [ ] Install Steamroller: `bun add @asymmetric-effort/steamroller`
 - [ ] Update `package.json` scripts (replace `rollup` with `steamroller`)
 
 ### Code Changes
