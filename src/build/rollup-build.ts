@@ -637,7 +637,14 @@ const generateSplitOutput = async (
             `import\\(\\s*(['"])${escapedSource}\\1\\s*\\)`,
             "g",
           );
-          code = code.replace(importPattern, `import("./${targetFileName}")`);
+          const base =
+            ((options as Record<string, unknown>).base as string | undefined) ??
+            "/";
+          const prefix = base === "/" ? "./" : base;
+          code = code.replace(
+            importPattern,
+            `import("${prefix}${targetFileName}")`,
+          );
         }
       }
     }

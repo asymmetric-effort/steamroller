@@ -6,6 +6,11 @@
  */
 
 import { createServer, type Server as HttpServer } from "node:http";
+import {
+  createServer as createHttpsServer,
+  type Server as HttpsServer,
+} from "node:https";
+import { readFileSync } from "node:fs";
 import { resolve, join } from "node:path";
 import { WsServer } from "./ws-server.js";
 import { ModuleGraph } from "./module-graph.js";
@@ -15,6 +20,8 @@ import {
   createTransformMiddleware,
   createHtmlFallbackMiddleware,
   createProxyMiddleware,
+  createCorsMiddleware,
+  createSourceMapMiddleware,
   composeMiddleware,
   type Middleware,
   type TransformFn,
@@ -35,6 +42,8 @@ export interface DevServerConfig {
   readonly proxy?: ReadonlyArray<ProxyOptions>;
   /** Whether to inject HMR runtime (default: true). */
   readonly hmr?: boolean;
+  /** HTTPS configuration. Cert/key paths resolved relative to project root. */
+  readonly https?: { readonly cert: string; readonly key: string };
 }
 
 /** Event types emitted by the dev server. */
@@ -47,14 +56,14 @@ type EventListener = (...args: ReadonlyArray<unknown>) => void;
  * Development server instance with HMR support.
  */
 export class DevServer {
-  readonly port: number;
+  port: number;
   readonly host: string;
   readonly root: string;
   readonly moduleGraph: ModuleGraph;
   readonly fileStore: Map<string, string | Buffer>;
 
-  private readonly httpServer: HttpServer;
-  private readonly wsServer: WsServer;
+  private httpServer!: HttpServer;
+  private wsServer!: WsServer;
   private readonly listeners: Map<DevServerEventType, EventListener[]> =
     new Map();
   private readonly transform: TransformFn;
@@ -73,7 +82,18 @@ export class DevServer {
     // Build middleware stack
     const middlewares: Middleware[] = [];
 
-    // Transform middleware first (for JS/TS/CSS)
+    // CORS middleware first
+    middlewares.push(createCorsMiddleware());
+
+    // Source map serving
+    middlewares.push(
+      createSourceMapMiddleware({
+        root: this.root,
+        fileStore: this.fileStore,
+      }),
+    );
+
+    // Transform middleware (for JS/TS/CSS)
     middlewares.push(
       createTransformMiddleware({
         root: this.root,
@@ -107,7 +127,10 @@ export class DevServer {
 
     const handler = composeMiddleware(middlewares);
 
-    this.httpServer = createServer((req, res) => {
+    const requestHandler = (
+      req: import("node:http").IncomingMessage,
+      res: import("node:http").ServerResponse,
+    ): void => {
       // Inject HMR runtime into HTML responses
       if (
         enableHmr &&
@@ -129,7 +152,23 @@ export class DevServer {
       }
 
       handler(req, res);
-    });
+    };
+
+    // Create HTTP or HTTPS server
+    if (config.https) {
+      const projectRoot = this.root;
+      const certPath = resolve(projectRoot, config.https.cert);
+      const keyPath = resolve(projectRoot, config.https.key);
+      this.httpServer = createHttpsServer(
+        {
+          cert: readFileSync(certPath),
+          key: readFileSync(keyPath),
+        },
+        requestHandler,
+      ) as unknown as HttpServer;
+    } else {
+      this.httpServer = createServer(requestHandler);
+    }
 
     this.wsServer = new WsServer(this.httpServer);
 
@@ -178,16 +217,30 @@ export class DevServer {
         return;
       }
 
-      this.httpServer.on("error", (err) => {
-        this.emit("error", err);
-        reject(err);
-      });
+      const maxRetries = 10;
+      let attempts = 0;
 
-      this.httpServer.listen(this.port, this.host, () => {
-        this.isListening = true;
-        this.emit("listening");
-        resolvePromise();
-      });
+      const tryListen = (): void => {
+        this.httpServer.once("error", (err: NodeJS.ErrnoException) => {
+          if (err.code === "EADDRINUSE" && attempts < maxRetries) {
+            attempts++;
+            this.port++;
+            process.stdout.write(`Port in use, trying ${this.port}...\n`);
+            this.httpServer.listen(this.port, this.host);
+          } else {
+            this.emit("error", err);
+            reject(err);
+          }
+        });
+
+        this.httpServer.listen(this.port, this.host, () => {
+          this.isListening = true;
+          this.emit("listening");
+          resolvePromise();
+        });
+      };
+
+      tryListen();
     });
   }
 

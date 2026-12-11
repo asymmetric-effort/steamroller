@@ -50,6 +50,66 @@ export type Middleware = (
   next: () => void,
 ) => void | Promise<void>;
 
+/**
+ * Create a CORS middleware that sets permissive cross-origin headers.
+ * Used by the dev server to allow cross-origin requests during development.
+ */
+export const createCorsMiddleware = (): Middleware => {
+  return (req, res, next) => {
+    res.setHeader("Access-Control-Allow-Origin", "*");
+    res.setHeader(
+      "Access-Control-Allow-Methods",
+      "GET, POST, PUT, DELETE, OPTIONS",
+    );
+    res.setHeader(
+      "Access-Control-Allow-Headers",
+      "Content-Type, Authorization",
+    );
+
+    if (req.method === "OPTIONS") {
+      res.writeHead(204);
+      res.end();
+      return;
+    }
+
+    next();
+  };
+};
+
+/**
+ * Create a source map serving middleware.
+ * Serves .map files with appropriate headers when requested.
+ */
+export const createSourceMapMiddleware = (
+  options: StaticMiddlewareOptions,
+): Middleware => {
+  const { root, fileStore } = options;
+
+  return (req, res, next) => {
+    const url = req.url ?? "/";
+    if (!url.endsWith(".map")) {
+      next();
+      return;
+    }
+
+    const pathname = decodeURIComponent(url.split("?")[0]);
+    const filePath = resolve(join(root, pathname));
+    const content = fileStore.get(filePath) ?? fileStore.get(pathname);
+
+    if (content !== undefined) {
+      res.writeHead(200, {
+        "Content-Type": "application/json; charset=utf-8",
+        "Access-Control-Allow-Origin": "*",
+        "Cache-Control": "no-cache",
+      });
+      res.end(content);
+      return;
+    }
+
+    next();
+  };
+};
+
 /** Transform function for module code. */
 export type TransformFn = (
   code: string,

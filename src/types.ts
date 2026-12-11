@@ -461,6 +461,12 @@ export interface OutputOptions {
   readonly target?: string;
   readonly validate?: boolean;
   readonly virtualDirname?: string;
+  /** Base public path for all assets (e.g., "./" or "/app/"). Default: "/" */
+  readonly base?: string;
+  /** Subdirectory for asset files. Default: "assets" */
+  readonly assetsDir?: string;
+  /** Warn when a chunk exceeds this size in KB. Default: 500 */
+  readonly chunkSizeWarningLimit?: number;
   readonly analyze?: boolean | "json" | "html" | "text";
   readonly importMap?:
     | boolean
@@ -952,6 +958,9 @@ export interface NormalizedOutputOptions {
   readonly strict: boolean;
   readonly validate: boolean;
   readonly virtualDirname: string;
+  readonly base: string;
+  readonly assetsDir: string;
+  readonly chunkSizeWarningLimit: number;
 }
 
 /** Normalized generated code options. */

@@ -87,6 +87,9 @@ const KNOWN_OUTPUT_OPTIONS: ReadonlyArray<string> = [
   "strict",
   "validate",
   "virtualDirname",
+  "base",
+  "assetsDir",
+  "chunkSizeWarningLimit",
 ];
 
 /** Deprecated input option mappings: key -> migration message. */
