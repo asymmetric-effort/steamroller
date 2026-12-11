@@ -6,7 +6,7 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach } from "bun:test";
-import { rollup } from "../../src/rollup.js";
+import { rollup } from "../../src/steamroller.js";
 import type { OutputChunk } from "../../src/types.js";
 import { mkdtemp, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";

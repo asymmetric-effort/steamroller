@@ -8,7 +8,7 @@ import { describe, it, expect, beforeEach, afterEach } from "bun:test";
 import { mkdtemp, writeFile, rm, mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { rollup } from "../../src/rollup.js";
+import { rollup } from "../../src/steamroller.js";
 
 /** Normalize Windows backslashes to forward slashes for cross-platform comparison. */
 const norm = (p: string): string => p.replace(/\\/g, "/");

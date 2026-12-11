@@ -84,6 +84,8 @@ export interface BuildState {
   >;
   /** File emitter for collecting assets/chunks emitted by plugins. */
   readonly fileEmitter?: FileEmitter;
+  /** Winning optimization seed from the fixed-point loop. */
+  readonly optimizationSeed?: number;
 }
 
 /**
@@ -1675,6 +1677,10 @@ export const createRollupBuild = (state: BuildState): RollupBuild => {
 
     get getTimings(): (() => SerializedTimings) | undefined {
       return state.getTimings;
+    },
+
+    get optimizationSeed(): number | undefined {
+      return state.optimizationSeed;
     },
 
     async generate(outputOptions: OutputOptions): Promise<RollupOutput> {

@@ -20,7 +20,7 @@ export {
   validateInputOptions,
   validateOutputOptions,
 } from "./config/validate.js";
-export { rollup } from "./rollup.js";
+export { rollup } from "./steamroller.js";
 export { build } from "./build-api.js";
 export type {
   BuildOptions,

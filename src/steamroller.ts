@@ -1,8 +1,8 @@
 /**
- * @module rollup
- * @description Main rollup() entry function that orchestrates the full build.
- * Normalizes options, creates the plugin driver, runs hooks,
- * builds the module graph, applies tree-shaking, and returns a RollupBuild.
+ * @module steamroller
+ * @description Main build pipeline orchestrator. Normalizes options, creates
+ * the plugin driver, runs hooks, builds the module graph, runs the type
+ * checker, applies tree-shaking and optimization, and returns a RollupBuild.
  */
 
 import type {
@@ -42,8 +42,19 @@ import type {
 } from "./tree-shaking/engine.js";
 import { Module } from "./module/Module.js";
 import { typeCheck as typeCheckModules } from "./type-checker/index.js";
+import { buildSoundnessMap } from "./type-checker/soundness.js";
+import type { SoundnessMap } from "./type-checker/soundness.js";
 import type * as AST from "./ast/types.js";
 import { FileEmitter } from "./plugins/plugin-context-emit.js";
+import {
+  runFixedPointLoop,
+  type OptimizationPass,
+} from "./optimize/fixed-point-loop.js";
+import { createAggressiveShakePass } from "./optimize/aggressive-shake.js";
+import { createConstantFoldPass } from "./minify/constant-fold.js";
+import { createDevirtualizePass } from "./optimize/devirtualize.js";
+import { createInlinePass } from "./optimize/inline.js";
+import { createByteReorderPass } from "./optimize/byte-reorder.js";
 import { maybeCreateTypescriptPlugin } from "./plugins/typescript-plugin.js";
 import { maybeCreateCSSPlugin } from "./plugins/css-plugin.js";
 import { createBuiltinLoaders } from "./loaders/index.js";
@@ -328,6 +339,7 @@ export const rollup = async (
       const loaded = await moduleLoader.loadModule(id);
       return {
         code: loaded.code,
+        originalCode: loaded.originalCode,
         ast: loaded.ast,
         meta: { ...(loaded.meta as Record<string, unknown>) },
         moduleSideEffects: loaded.moduleSideEffects,
@@ -341,24 +353,42 @@ export const rollup = async (
   });
 
   // Step 6b: Type checking (runs before any optimization)
-  if (finalOptions.strictTypes) {
+  // Always run the type checker to build the soundness map for tree-shaking,
+  // but only enforce strict-mode errors when strict is enabled.
+  let soundnessMap: SoundnessMap = new Map();
+  {
+    // Use original source code for type checking. If no AST is available
+    // (e.g., the TS plugin transformed the code and didn't produce an AST),
+    // provide a minimal AST — the type checker falls back to source-text analysis.
     const moduleASTs = graph.modules
       .filter((m): m is Module => m instanceof Module)
-      .filter((m) => m.code !== null && m.ast !== null)
+      .filter((m) => m.originalCode !== null)
       .map((m) => ({
         file: m.id,
-        ast: m.ast as import("./type-checker/index.js").ModuleAST["ast"],
-        code: m.code as string,
+        ast: (m.ast ?? {
+          type: "Program",
+          start: 0,
+          end: m.originalCode.length,
+          body: [],
+        }) as import("./type-checker/index.js").ModuleAST["ast"],
+        code: m.originalCode as string,
       }));
 
-    const typeCheckDiagnostics = typeCheckModules(moduleASTs, true);
+    const isStrict = finalOptions.strict === true;
+    const typeCheckDiagnostics = typeCheckModules(moduleASTs, isStrict);
+
+    // Build soundness map from all diagnostics with transitive propagation
+    soundnessMap = buildSoundnessMap(typeCheckDiagnostics, moduleASTs);
+
     for (const diag of typeCheckDiagnostics) {
       if (diag.severity === "error") {
         throw new Error(
           `Type error in ${diag.loc.file}:${diag.loc.line}:${diag.loc.column}: ${diag.message} [${diag.code}]`,
         );
       }
-      warnings.push({ code: diag.code, message: diag.message });
+      if (diag.severity === "warning") {
+        warnings.push({ code: diag.code, message: diag.message });
+      }
     }
   }
 
@@ -475,6 +505,7 @@ export const rollup = async (
         bindings: allBindings,
         sideEffectStatements,
         statements,
+        code: mod.code ?? undefined,
       });
     }
 
@@ -584,7 +615,7 @@ export const rollup = async (
       }
     }
 
-    // Run tree-shaking engine
+    // Run tree-shaking engine with soundness map
     treeShakeResult = treeShake(
       modules,
       entryExports,
@@ -595,6 +626,7 @@ export const rollup = async (
         tryCatchDeoptimization: tsOpts.tryCatchDeoptimization,
         unknownGlobalSideEffects: tsOpts.unknownGlobalSideEffects,
         manualPureFunctions: tsOpts.manualPureFunctions,
+        soundnessMap,
       },
       moduleInfos,
     );
@@ -615,6 +647,62 @@ export const rollup = async (
       const mod = graph.modules[i];
       if (mod instanceof Module) {
         mod.isIncluded = true;
+      }
+    }
+  }
+
+  // Step 7b: Optimization loop (seeded fixed-point)
+  // Runs registered optimization passes iteratively until convergence.
+  // The loop tries multiple seeds and selects the one producing the
+  // smallest output. Each pass must be pure and deterministic.
+  let optimizationSeed: number | undefined;
+  {
+    const passes: OptimizationPass[] = [
+      createAggressiveShakePass(),
+      createConstantFoldPass(),
+      createDevirtualizePass(),
+      createInlinePass(),
+    ];
+
+    const modules = graph.modules.filter(
+      (m): m is Module => m instanceof Module,
+    );
+
+    // Run the loop on each module's AST independently
+    for (const mod of modules) {
+      if (!mod.ast) continue;
+
+      const result = runFixedPointLoop(
+        mod.ast as AST.Program,
+        passes,
+        {
+          seeds: finalOptions.optimizationSeeds,
+          maxIterations: 100,
+        },
+      );
+
+      if (result.program !== mod.ast) {
+        mod.ast = result.program as typeof mod.ast;
+      }
+      if (optimizationSeed === undefined) {
+        optimizationSeed = result.winningSeed;
+      }
+    }
+  }
+
+  // Step 7c: Byte-pattern reordering (after optimization loop, before output)
+  // Reorders hoisted declarations to group similar byte patterns,
+  // improving compression ratios.
+  {
+    const reorderPass = createByteReorderPass();
+    const modules = graph.modules.filter(
+      (m): m is Module => m instanceof Module,
+    );
+    for (const mod of modules) {
+      if (!mod.ast) continue;
+      const reordered = reorderPass.transform(mod.ast as AST.Program);
+      if (reordered !== mod.ast) {
+        mod.ast = reordered as typeof mod.ast;
       }
     }
   }
@@ -655,6 +743,7 @@ export const rollup = async (
     outputHookExecutor,
     inputOptions: finalOptions,
     fileEmitter,
+    optimizationSeed,
   };
 
   return createRollupBuild(buildState);

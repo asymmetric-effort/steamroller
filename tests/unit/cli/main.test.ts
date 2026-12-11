@@ -169,7 +169,7 @@ describe("cli/main", () => {
       process.argv = ["node", "steamroller", "-i", "src/index.ts"];
       vi.spyOn(process.stdout, "write").mockImplementation(() => true);
 
-      const rollupModule = await import("../../../src/rollup.js");
+      const rollupModule = await import("../../../src/steamroller.js");
       const mockBuild = {
         cache: undefined,
         closed: false,
@@ -205,7 +205,7 @@ describe("cli/main", () => {
         { input: "src/index.ts", output: { file: "dist/bundle.js" } },
       ]);
 
-      const rollupModule = await import("../../../src/rollup.js");
+      const rollupModule = await import("../../../src/steamroller.js");
       const mockBuild = {
         cache: undefined,
         closed: false,
@@ -235,7 +235,7 @@ describe("cli/main", () => {
         .mockImplementation(() => true);
       vi.spyOn(process.stdout, "write").mockImplementation(() => true);
 
-      const rollupModule = await import("../../../src/rollup.js");
+      const rollupModule = await import("../../../src/steamroller.js");
       vi.spyOn(rollupModule, "rollup").mockRejectedValue(
         new Error("File not found"),
       );
@@ -251,7 +251,7 @@ describe("cli/main", () => {
       process.argv = ["node", "steamroller", "-i", "src/index.ts"];
       vi.spyOn(process.stdout, "write").mockImplementation(() => true);
 
-      const rollupModule = await import("../../../src/rollup.js");
+      const rollupModule = await import("../../../src/steamroller.js");
       const mockBuild = {
         cache: undefined,
         closed: false,
@@ -288,7 +288,7 @@ describe("cli/main", () => {
         },
       ]);
 
-      const rollupModule = await import("../../../src/rollup.js");
+      const rollupModule = await import("../../../src/steamroller.js");
       const mockBuild = {
         cache: undefined,
         closed: false,
@@ -322,7 +322,7 @@ describe("cli/main", () => {
         { input: "src/index.ts" },
       ]);
 
-      const rollupModule = await import("../../../src/rollup.js");
+      const rollupModule = await import("../../../src/steamroller.js");
       const mockBuild = {
         cache: undefined,
         closed: false,
@@ -347,7 +347,7 @@ describe("cli/main", () => {
         .spyOn(process.stdout, "write")
         .mockImplementation(() => true);
 
-      const rollupModule = await import("../../../src/rollup.js");
+      const rollupModule = await import("../../../src/steamroller.js");
       const mockBuild = {
         cache: undefined,
         closed: false,
