@@ -29,9 +29,16 @@ describe("mangleNames", () => {
     expect(result).not.toContain("value");
   });
 
-  it("does not rename top-level variables", () => {
+  it("mangles top-level non-exported variables", () => {
     const result = transform("var topLevel = 42;");
-    expect(result).toContain("topLevel");
+    // Top-level bindings are now mangled (E7.1 AC4)
+    expect(result).not.toContain("topLevel");
+  });
+
+  it("preserves exported top-level names", () => {
+    const result = transform("export const publicApi = 1; const internal = 2;");
+    expect(result).toContain("publicApi");
+    expect(result).not.toContain("internal");
   });
 
   it("does not rename reserved words", () => {
@@ -737,7 +744,8 @@ describe("mangleNames", () => {
 
   // --- No renames needed ---
   it("returns original AST when no renames needed", () => {
-    const result = transform("var x = 1;");
+    // Export-only: no bindings to mangle
+    const result = transform("export var x = 1;");
     expect(result).toContain("var x=1");
   });
 

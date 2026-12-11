@@ -16,7 +16,8 @@ describe("minify", () => {
 
     it("minifies a simple variable declaration", () => {
       const result = minify("var x = 1;");
-      expect(result).toContain("var x=1");
+      // Top-level x gets mangled; the declaration is still present
+      expect(result).toMatch(/var \w+=1/);
     });
 
     it("removes comments", () => {
@@ -108,9 +109,10 @@ describe("minify", () => {
       expect(result).not.toContain("longVariable");
     });
 
-    it("does not rename top-level variables", () => {
+    it("mangles top-level non-exported variables", () => {
       const result = minify("var topLevel = 42;");
-      expect(result).toContain("topLevel");
+      // Top-level bindings are now mangled (E7.1 AC4)
+      expect(result).not.toContain("topLevel");
     });
 
     it("preserves reserved names", () => {

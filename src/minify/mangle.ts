@@ -1205,11 +1205,15 @@ export const mangleNames = (ast: Program, options?: MangleOptions): Program => {
   // descendant scope (eval can reference outer variables by name).
   propagateEvalFlag(globalScope);
 
-  // We only mangle non-global scopes (function/block scopes)
-  // The global scope bindings in a module are also local, but we treat
-  // top-level differently for safety
   const allUsedNames = new Set<string>();
   const renameMap = new Map<string, string>();
+
+  // Process the global (module) scope: mangle non-exported top-level bindings.
+  // Exported names are part of the public API and must be preserved.
+  if (!globalScope.hasEval) {
+    const globalMap = buildRenameMap(globalScope, reserved, allUsedNames);
+    for (const [k, v] of globalMap) renameMap.set(k, v);
+  }
 
   // Process child scopes (functions, blocks) for renaming
   for (const child of globalScope.children) {
