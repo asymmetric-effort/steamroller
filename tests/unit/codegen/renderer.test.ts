@@ -2463,4 +2463,69 @@ describe("codegen/renderer", () => {
       expect(result).toContain("c");
     });
   });
+
+  // ============================================================
+  // E7.2 test plan
+  // ============================================================
+
+  describe("E7.2 acceptance criteria", () => {
+    const render = (code: string) => {
+      const { parse } = require("../../../src/parser/parser.ts");
+      return renderNode(parse(code));
+    };
+
+    it("AC3: arrow functions preserved", () => {
+      expect(render("const f = (x) => x + 1;")).toContain("=>");
+    });
+
+    it("AC4: const/let preserved (not downleveled to var)", () => {
+      const r = render("const a = 1; let b = 2;");
+      expect(r).toContain("const");
+      expect(r).toContain("let");
+      expect(r).not.toMatch(/var a|var b/);
+    });
+
+    it("AC5: template literals preserved", () => {
+      expect(render("const s = `hello ${name}`;")).toContain("`");
+    });
+
+    it("AC6: async/await preserved", () => {
+      const r = render("async function f() { await p; }");
+      expect(r).toContain("async");
+      expect(r).toContain("await");
+    });
+
+    it("AC7: optional chaining preserved", () => {
+      expect(render("const x = a?.b?.c;")).toContain("?.");
+    });
+
+    it("AC8: nullish coalescing preserved", () => {
+      expect(render("const x = a ?? b;")).toContain("??");
+    });
+
+    it("AC9: dynamic import preserved", () => {
+      expect(render('const m = import("./mod.js");')).toContain("import(");
+    });
+
+    it("AC10: import.meta preserved", () => {
+      expect(render("const u = import.meta.url;")).toContain("import.meta");
+    });
+
+    it("AC11: output is re-parseable", () => {
+      const { parse } = require("../../../src/parser/parser.ts");
+      const output = render(
+        "const x = 1; function f() { return x; } export { f };",
+      );
+      expect(() => parse(output)).not.toThrow();
+    });
+
+    it("AC: empty module handled", () => {
+      expect(() => render("")).not.toThrow();
+    });
+
+    it("AC: class fields preserved", () => {
+      const r = render("class C { pub = 2; }");
+      expect(r).toContain("pub");
+    });
+  });
 });

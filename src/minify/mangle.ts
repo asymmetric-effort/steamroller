@@ -1215,12 +1215,14 @@ export const mangleNames = (ast: Program, options?: MangleOptions): Program => {
     for (const [k, v] of globalMap) renameMap.set(k, v);
   }
 
-  // Process child scopes (functions, blocks) for renaming
+  // Process child scopes (functions, blocks) for renaming.
+  // Sibling scopes can independently reuse the same short names (AC3).
+  // Each child starts with only the parent scope's used names, not siblings'.
   for (const child of globalScope.children) {
     const childUsed = new Set(allUsedNames);
     const childMap = buildRenameMap(child, reserved, childUsed);
     for (const [k, v] of childMap) renameMap.set(k, v);
-    for (const n of childUsed) allUsedNames.add(n);
+    // Don't propagate child names to allUsedNames — siblings are independent
   }
 
   // Property mangling
