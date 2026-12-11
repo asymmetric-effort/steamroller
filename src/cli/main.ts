@@ -178,6 +178,36 @@ const runServe = async (args: ReadonlyArray<string>): Promise<void> => {
     }
   }
 
+  // Load config file for server settings (server.https, server.port, server.host)
+  const configPath = await resolveConfigPath(
+    { configFile: true },
+    process.cwd(),
+  );
+  if (configPath) {
+    try {
+      const configs = await loadConfigFile(configPath);
+      const config = configs[0];
+      const serverConfig = (config as Record<string, unknown>).server as
+        | {
+            port?: number;
+            host?: string;
+            https?: { cert: string; key: string };
+          }
+        | undefined;
+      if (serverConfig) {
+        if (serverConfig.port && port === 3000) port = serverConfig.port;
+        if (serverConfig.host && host === "localhost") host = serverConfig.host;
+        if (serverConfig.https && !cert && !key) {
+          cert = serverConfig.https.cert;
+          key = serverConfig.https.key;
+          https = true;
+        }
+      }
+    } catch {
+      // Config file not found or invalid — use CLI args only
+    }
+  }
+
   const httpsConfig = https && cert && key ? { cert, key } : undefined;
 
   const server = createDevServer({ port, host, https: httpsConfig });

@@ -222,7 +222,9 @@ export const normalizeOutputOptions = (
   const generatedCode = normalizeGeneratedCode(options.generatedCode);
 
   return {
-    assetFileNames: options.assetFileNames ?? "assets/[name]-[hash][extname]",
+    assetFileNames:
+      options.assetFileNames ??
+      `${options.assetsDir ?? "assets"}/[name]-[hash][extname]`,
     banner: normalizeAddon(options.banner),
     chunkFileNames: options.chunkFileNames ?? "[name]-[hash].js",
     compact: options.compact ?? false,
@@ -282,5 +284,6 @@ export const normalizeOutputOptions = (
     base: options.base ?? "/",
     assetsDir: options.assetsDir ?? "assets",
     chunkSizeWarningLimit: options.chunkSizeWarningLimit ?? 500,
+    hashLength: options.hashLength ?? 8,
   };
 };

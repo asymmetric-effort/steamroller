@@ -467,6 +467,8 @@ export interface OutputOptions {
   readonly assetsDir?: string;
   /** Warn when a chunk exceeds this size in KB. Default: 500 */
   readonly chunkSizeWarningLimit?: number;
+  /** Length of content hash in file names. Default: 8 */
+  readonly hashLength?: number;
   readonly analyze?: boolean | "json" | "html" | "text";
   readonly importMap?:
     | boolean
@@ -529,9 +531,24 @@ export type OutputPluginOption = MaybePromise<
 // RollupOptions (combined input + output)
 // ============================================================
 
+/** Dev server configuration in the config file. */
+export interface ServerConfig {
+  /** Port to listen on. */
+  readonly port?: number;
+  /** Host to bind to. */
+  readonly host?: string;
+  /** HTTPS configuration with cert/key paths relative to project root. */
+  readonly https?: {
+    readonly cert: string;
+    readonly key: string;
+  };
+}
+
 /** Combined input and output options for a complete build configuration. */
 export interface RollupOptions extends InputOptions {
   readonly output?: OutputOptions | ReadonlyArray<OutputOptions>;
+  /** Dev server configuration. */
+  readonly server?: ServerConfig;
 }
 
 // ============================================================
@@ -961,6 +978,7 @@ export interface NormalizedOutputOptions {
   readonly base: string;
   readonly assetsDir: string;
   readonly chunkSizeWarningLimit: number;
+  readonly hashLength: number;
 }
 
 /** Normalized generated code options. */
