@@ -187,21 +187,14 @@ const rewriteVirtualCalls = (
         const impl = singleImplMethods.get(methodName);
 
         if (className && impl && impl.className === className) {
-          // This call can be devirtualized — the receiver is a known type
-          // and the method has exactly one implementation in that class.
-          // In JavaScript prototype dispatch, the call structure stays the
-          // same (obj.method(args) already dispatches directly for single-impl
-          // cases). The value here is enabling the inliner (E5.5) to treat
-          // this as a direct call candidate. We annotate the call node with
-          // a devirtualization hint so the inliner can identify it.
-          return Object.freeze({
-            ...n,
-            _devirt: Object.freeze({
-              className,
-              methodName,
-              resolvedClass: impl.className,
-            }),
+          // Devirtualize: annotate with _devirt hint for the inliner
+          const devirtHint = Object.freeze({
+            className,
+            methodName,
+            resolvedClass: impl.className,
           });
+          const annotated = Object.freeze({ ...n, _devirt: devirtHint });
+          return annotated;
         }
       }
     }

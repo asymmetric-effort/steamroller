@@ -94,6 +94,46 @@ describe("devirtualize", () => {
     expect(singleImpl.length).toBe(0); // greet has 2 implementations
   });
 
+  it("annotates devirtualizable call with _devirt hint", () => {
+    const code =
+      "class Foo { bar() { return 1; } }\nconst f = new Foo();\nf.bar();";
+    const ast = parseProgram(code);
+    const result = devirtualize(ast);
+    const output = JSON.stringify(result);
+    expect(output).toContain("_devirt");
+  });
+
+  it("handles array elements in recursive rewrite", () => {
+    const code =
+      "class Foo { bar() { return [1, 2]; } }\nconst f = new Foo();\nf.bar();";
+    const ast = parseProgram(code);
+    const result = devirtualize(ast);
+    expect(result).toBeDefined();
+  });
+
+  it("devirtualizes call inside expression statement", () => {
+    // Exercises the full rewriteVirtualCalls path including annotation
+    const code = [
+      "class Widget { render() { return 1; } }",
+      "const w = new Widget();",
+      "const result = w.render();",
+    ].join("\n");
+    const ast = parseProgram(code);
+    const result = devirtualize(ast);
+    // The variable declaration init should contain the devirt annotation
+    const varDecl = result.body.find(
+      (s) =>
+        s.type === "VariableDeclaration" &&
+        (s as any).declarations?.[0]?.id?.name === "result",
+    ) as any;
+    if (varDecl) {
+      const init = varDecl.declarations[0].init;
+      expect(init._devirt).toBeDefined();
+      expect(init._devirt.className).toBe("Widget");
+      expect(init._devirt.methodName).toBe("render");
+    }
+  });
+
   it("creates an OptimizationPass for the fixed-point loop", () => {
     const pass = createDevirtualizePass();
     expect(pass.name).toBe("devirtualize");

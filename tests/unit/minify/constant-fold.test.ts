@@ -656,9 +656,23 @@ describe("foldConstants", () => {
     expect(result).toContain("var x=y");
   });
 
-  // --- Arrow function with non-expression, non-block body (edge) ---
-  it("handles arrow function expression body correctly", () => {
-    const result = transform("var f = (x) => x + 1;");
-    expect(result).toContain("=>");
+  // --- Arrow function with expression body (non-block) ---
+  it("handles arrow function expression body (hits line 429)", () => {
+    const result = transform("var f = (x) => 2 + 3;");
+    expect(result).toContain("5"); // constant fold inside arrow expr body
+  });
+
+  // --- Nullish coalescing with non-null left ---
+  it("folds ?? with non-null non-undefined left operand (hits line 317)", () => {
+    const result = transform("var x = 1 ?? y;");
+    expect(result).toContain("var x=1");
+  });
+
+  // --- String result from binary (hits lines 233-234) ---
+  it("folds string + string directly (hits string concat path)", () => {
+    // This needs to go through a path where result is computed but not finite
+    // String concat: "a" + "b" goes through the string concat special case
+    const result = transform('var x = "foo" + "bar";');
+    expect(result).toContain("foobar");
   });
 });
