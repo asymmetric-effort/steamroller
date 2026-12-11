@@ -50,6 +50,13 @@ export const buildDefineMap = (
   // process.env.NODE_ENV compatibility
   map.set("process.env.NODE_ENV", mode);
 
+  // Vite-compatible env vars
+  map.set(
+    "import.meta.env.BASE_URL",
+    config?.define?.["import.meta.env.BASE_URL"] ?? "/",
+  );
+  map.set("import.meta.env.SSR", false);
+
   // HMR: import.meta.hot is undefined in production (enables DCE of HMR code)
   if (isProd) {
     map.set("import.meta.hot", null);
