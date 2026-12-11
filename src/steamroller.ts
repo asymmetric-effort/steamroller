@@ -58,6 +58,7 @@ import { createByteReorderPass } from "./optimize/byte-reorder.js";
 import { detectBuildTimeNumberErrors } from "./transforms/number-guards.js";
 import { detectBuildTimeBoundsErrors } from "./transforms/array-bounds.js";
 import { detectErrorHandlingIssues } from "./validation/error-handling-diagnostics.js";
+import { checkLoadBudget } from "./build/load-budget.js";
 import { maybeCreateTypescriptPlugin } from "./plugins/typescript-plugin.js";
 import { maybeCreateCSSPlugin } from "./plugins/css-plugin.js";
 import { createBuiltinLoaders } from "./loaders/index.js";
@@ -765,6 +766,24 @@ export const rollup = async (
       if (reordered !== mod.ast) {
         mod.ast = reordered as typeof mod.ast;
       }
+    }
+  }
+
+  // Step 7d: Load budget verification
+  // Check cumulative module sizes against budget marks (8KB/40KB/80KB at 8KB/s)
+  {
+    const modules = graph.modules.filter(
+      (m): m is Module => m instanceof Module,
+    );
+    const sizes = modules.map(
+      (m) => new TextEncoder().encode(m.code ?? "").length,
+    );
+    const budgetResult = checkLoadBudget(sizes);
+    for (const violation of budgetResult.violations) {
+      warnings.push({
+        code: "LOAD_BUDGET",
+        message: violation.message,
+      });
     }
   }
 
