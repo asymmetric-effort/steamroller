@@ -256,6 +256,7 @@ export const normalizeInputOptions = (
     strictDeprecations: options.strictDeprecations ?? false,
     strict: options.strict ?? false,
     optimizationSeeds: options.optimizationSeeds ?? 1,
+    manifestPath: options.manifestPath ?? "build-manifest.json",
     treeshake,
   };
 };

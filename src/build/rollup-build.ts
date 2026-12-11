@@ -6,7 +6,7 @@
  */
 
 import { mkdir, writeFile } from "node:fs/promises";
-import { dirname, join, extname, posix } from "node:path";
+import { dirname, join, extname, posix, resolve } from "node:path";
 import type {
   RollupBuild,
   RollupOutput,
@@ -57,6 +57,8 @@ import {
   serializeImportMap,
 } from "../importmap/generate-importmap.js";
 import type { ImportMapOptions } from "../importmap/types.js";
+import { writeBuildManifest } from "./manifest.js";
+import { VERSION } from "../version.js";
 
 /**
  * Immutable state describing the result of a build phase.
@@ -86,6 +88,8 @@ export interface BuildState {
   readonly fileEmitter?: FileEmitter;
   /** Winning optimization seed from the fixed-point loop. */
   readonly optimizationSeed?: number;
+  /** Path for the build manifest (false to disable). */
+  readonly manifestPath?: string | false;
 }
 
 /**
@@ -1727,6 +1731,28 @@ export const createRollupBuild = (state: BuildState): RollupBuild => {
         runAnalysis(output, outputOptions.analyze);
       }
       await writeOutput(output, outputOptions, state);
+
+      // Write build manifest if enabled
+      if (state.manifestPath !== false && state.manifestPath) {
+        const outputDir =
+          outputOptions.dir ??
+          (outputOptions.file ? dirname(outputOptions.file) : ".");
+        const manifestFullPath = resolve(outputDir, state.manifestPath);
+        const outputs = output.output
+          .filter((o): o is OutputChunk => o.type === "chunk")
+          .map((chunk) => ({
+            path: resolve(outputDir, chunk.fileName),
+            content: chunk.code,
+          }));
+        writeBuildManifest(
+          manifestFullPath,
+          state.optimizationSeed ?? 0,
+          VERSION,
+          outputs,
+          outputDir,
+        );
+      }
+
       return output;
     },
 
