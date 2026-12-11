@@ -39,14 +39,14 @@ const generateTreeShakeFixtures = (
       `export const unused_c${i} = (x) => x / (${i} + 1);`,
       `export const unused_d${i} = { value: ${i}, label: 'item${i}' };`,
     ];
-    writeFileSync(join(dir, `mod${i}.js`), lines.join("\n"));
+    writeFileSync(join(dir, `mod${i}.ts`), lines.join("\n"));
   }
 
   // Entry imports only a subset of the modules
   const usedCount = Math.max(1, Math.floor(moduleCount * usedFraction));
   const imports = Array.from(
     { length: usedCount },
-    (_, i) => `import { used${i} } from './mod${i}.js';`,
+    (_, i) => `import { used${i} } from './mod${i}.ts';`,
   ).join("\n");
 
   const usages = Array.from(
@@ -58,7 +58,7 @@ const generateTreeShakeFixtures = (
     "\n",
   );
 
-  const entryPath = join(dir, "entry.js");
+  const entryPath = join(dir, "entry.ts");
   writeFileSync(entryPath, entry);
   return entryPath;
 };
