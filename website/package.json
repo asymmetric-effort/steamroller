@@ -4,9 +4,9 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "bun run steamroller dev",
-    "build": "bun run tsc && bun run steamroller -c rollup.config.ts",
-    "preview": "bun run steamroller preview",
+    "dev": "bun run ../dist/cli/main.js dev",
+    "build": "bun run tsc && bun run ../dist/cli/main.js -c rollup.config.ts",
+    "preview": "bun run ../dist/cli/main.js preview",
     "test:e2e": "bun run playwright test"
   },
   "dependencies": {

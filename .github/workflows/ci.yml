@@ -79,13 +79,8 @@ jobs:
         run: bun run test
       - name: Run test harnesses (golden-output, reproducibility, size-meter)
         run: bun test --isolate tests/unit/harnesses/
-      # Placeholder: load-budget and throttled-browser tests will be added when E8 delivers them
-      # - name: Run load-budget tests
-      #   run: bun test --isolate tests/unit/harnesses/load-budget.test.ts
 
   # ── Stage 3b: Benchmarks (parallel with test, non-blocking) ─────────
-  # Runs performance benchmarks. continue-on-error so a regression warns
-  # but does not block the release.
   benchmark:
     name: Benchmarks
     needs: build
@@ -106,8 +101,6 @@ jobs:
         run: bun test benchmarks/
 
   # ── Stage 3c: Dist Validation ───────────────────────────────────────
-  # Verifies the built dist/ artifact is importable, the CLI works, and
-  # all entry points are present.
   dist-validation:
     name: Dist Validation
     needs: build
@@ -151,8 +144,6 @@ jobs:
         run: bun run dist/cli/main.js --version
 
   # ── Stage 3d: Bundle Size Budget ────────────────────────────────────
-  # Checks that the total dist size and gzipped index.js stay within the
-  # thresholds defined in ci/thresholds.json.
   bundle-size:
     name: Bundle Size Budget
     needs: build
@@ -190,18 +181,49 @@ jobs:
           fi
           echo "Bundle size within budget"
 
+  # ── Stage 3e: E2E PDV Tests ─────────────────────────────────────────
+  # Builds the SpecifyJS test application with Vite (baseline) and runs
+  # 34 Playwright PDV tests to verify behavioral correctness.
+  # Must pass before website build and npm publish.
+  e2e-pdv:
+    name: E2E PDV Tests
+    needs: [test, dist-validation]
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - uses: asymmetric-effort/actions/actions/setup-bun@b9346f850c6159e6c7d5121f1b54bb378b8220c7 # main (broken-pipe fix)
+        with:
+          bun-version: latest
+      - name: Install test app dependencies
+        run: cd tests/e2e-app && bun install
+      - name: Install Playwright browsers
+        run: cd tests/e2e-app && bun run playwright install --with-deps chromium
+      - name: Build test app with Vite (baseline)
+        run: cd tests/e2e-app && bun run build:vite
+      - name: Run PDV tests against Vite build
+        run: |
+          cd tests/e2e-app
+          # Start preview server in background
+          bun run preview:vite &
+          SERVER_PID=$!
+          sleep 3
+          # Run Playwright tests
+          BASE_URL=http://localhost:4200 bun run playwright test --config=playwright.config.ts || EXIT=$?
+          # Cleanup
+          kill $SERVER_PID 2>/dev/null || true
+          exit ${EXIT:-0}
+
   # ── Stage 4: Publish to npm (tags only, after all stage 3 jobs) ─────
-  # Only runs on version tags (v*). Requires all validation jobs to pass.
-  # Uses Node 24 for npm publish (the only place Node is used).
   publish:
     name: Publish to npm
-    needs: [test, dist-validation, bundle-size, benchmark]
+    needs: [test, dist-validation, bundle-size, benchmark, e2e-pdv]
     if: |
       always() &&
       startsWith(github.ref, 'refs/tags/v') &&
       needs.test.result == 'success' &&
       needs.dist-validation.result == 'success' &&
       needs.bundle-size.result == 'success' &&
+      needs.e2e-pdv.result == 'success' &&
       !contains(needs.benchmark.result, 'failure')
     runs-on: ubuntu-26.04
     environment: npm
@@ -246,11 +268,12 @@ jobs:
           done
           echo "WARNING: npm may still be propagating"
 
-  # ── Stage 4b: Build Website (main push only, not PRs or tags) ───────
+  # ── Stage 4b: Build Website (main push only, after e2e-pdv) ─────────
   # Builds the SpecifyJS website and uploads the artifact.
+  # Uses Vite for now — steamroller self-build is a future milestone.
   build-site:
     name: Build Website
-    needs: [test, dist-validation]
+    needs: [test, dist-validation, e2e-pdv]
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     steps:
@@ -265,7 +288,7 @@ jobs:
       - name: Install website dependencies
         run: cd website && bun install
       - name: Build website
-        run: cd website && bun run build
+        run: cd website && bun run tsc && bun run ../dist/cli/main.js -c rollup.config.ts
       - name: Upload site build
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -299,8 +322,3 @@ jobs:
           git add -A
           git diff --cached --quiet && echo "No changes" || git commit -m "Deploy staging from ${{ github.sha }}"
           git push origin gh-pages
-
-  # PDV (staging → promote → production) stages removed temporarily.
-  # The website needs to be rebuilt with relative base paths for /staging/
-  # to work correctly. This will be implemented in E15.4/E15.5.
-  # See: https://github.com/asymmetric-effort/steamroller/issues/450
