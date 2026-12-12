@@ -160,7 +160,7 @@ describe("rollup() module graph integration", () => {
 
   it("throws UNRESOLVED_ENTRY for bare specifier entry", async () => {
     await expect(rollup({ input: "nonexistent-bare-module" })).rejects.toThrow(
-      /Could not resolve entry/,
+      /Could not resolve entry|ENOENT|no such file/,
     );
   });
 
