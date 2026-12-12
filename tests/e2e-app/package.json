@@ -1,0 +1,25 @@
+{
+  "name": "specifyjs-e2e-test-app",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev:vite": "bun run vite",
+    "build:vite": "bun run vite build",
+    "preview:vite": "bun run vite preview --port 4200",
+    "build:steamroller": "bun run steamroller -c rollup.config.ts",
+    "preview:steamroller": "bun run steamroller preview --port 4200",
+    "test:pdv": "bun run playwright test",
+    "test:pdv:vite": "BASE_URL=http://localhost:4200 bun run playwright test",
+    "test:pdv:steamroller": "BASE_URL=http://localhost:4200 bun run playwright test"
+  },
+  "dependencies": {
+    "@asymmetric-effort/specifyjs": "^0.2.151"
+  },
+  "devDependencies": {
+    "@asymmetric-effort/steamroller": "link:../../",
+    "@playwright/test": "^1.60.0",
+    "typescript": "^6.0.3",
+    "vite": "^8.0.14"
+  }
+}
