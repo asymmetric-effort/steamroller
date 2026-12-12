@@ -287,8 +287,11 @@ jobs:
         run: bun run build
       - name: Install website dependencies
         run: cd website && bun install
+      # Website currently built with Vite — steamroller self-build requires
+      # the parser to handle compiled SpecifyJS runtime JS from node_modules.
+      # Tracked as a future milestone.
       - name: Build website
-        run: cd website && bun run tsc && bun run ../dist/cli/main.js -c rollup.config.ts
+        run: cd website && bun run tsc && bun run vite build --outDir dist
       - name: Upload site build
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

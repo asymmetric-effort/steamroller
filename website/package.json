@@ -4,9 +4,9 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "bun run ../dist/cli/main.js dev",
-    "build": "bun run tsc && bun run ../dist/cli/main.js -c rollup.config.ts",
-    "preview": "bun run ../dist/cli/main.js preview",
+    "dev": "bun run vite",
+    "build": "bun run tsc && bun run vite build",
+    "preview": "bun run vite preview",
     "test:e2e": "bun run playwright test"
   },
   "dependencies": {
@@ -15,6 +15,7 @@
   "devDependencies": {
     "@asymmetric-effort/steamroller": "link:../",
     "@playwright/test": "^1.60.0",
-    "typescript": "^6.0.3"
+    "typescript": "^6.0.3",
+    "vite": "^8.0.14"
   }
 }
