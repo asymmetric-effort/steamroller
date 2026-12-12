@@ -115,7 +115,7 @@ If your project only uses erasable TypeScript features (type annotations, interf
 you can remove the plugin entirely once Steamroller's built-in type stripping is available:
 
 ```bash
-npm uninstall @rollup/plugin-typescript tslib
+bun remove @rollup/plugin-typescript tslib
 ```
 
 ```javascript

@@ -258,14 +258,10 @@ jobs:
       - uses: asymmetric-effort/actions/actions/setup-bun@b9346f850c6159e6c7d5121f1b54bb378b8220c7 # main (broken-pipe fix)
         with:
           bun-version: latest
-      # Node needed for Vite (until E15.5 replaces it with Steamroller)
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: "24"
       - name: Install website dependencies
-        run: cd website && npm install
+        run: cd website && bun install --frozen-lockfile
       - name: Build website
-        run: cd website && npx vite build
+        run: cd website && bun run build
       - name: Upload site build
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

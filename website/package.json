@@ -4,10 +4,10 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc && vite build",
-    "preview": "vite preview",
-    "test:e2e": "npx playwright test"
+    "dev": "bun run vite",
+    "build": "bun run tsc && bun run vite build",
+    "preview": "bun run vite preview",
+    "test:e2e": "bun run playwright test"
   },
   "dependencies": {
     "@asymmetric-effort/specifyjs": "^0.2.151"
