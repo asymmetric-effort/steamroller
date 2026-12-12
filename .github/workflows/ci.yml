@@ -258,8 +258,12 @@ jobs:
       - uses: asymmetric-effort/actions/actions/setup-bun@b9346f850c6159e6c7d5121f1b54bb378b8220c7 # main (broken-pipe fix)
         with:
           bun-version: latest
+      - name: Install root dependencies
+        run: bun install --frozen-lockfile
+      - name: Build steamroller
+        run: bun run build
       - name: Install website dependencies
-        run: cd website && bun install --frozen-lockfile
+        run: cd website && bun install
       - name: Build website
         run: cd website && bun run build
       - name: Upload site build

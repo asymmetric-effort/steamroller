@@ -1,4 +1,5 @@
-/// <reference types="vite/client" />
+// Type declarations for the Steamroller website build.
+// Replaces vite-env.d.ts — no Vite dependency needed.
 
 // Type declarations for @asymmetric-effort/specifyjs
 // The package exports .d.ts files but the package.json exports map
@@ -41,27 +42,8 @@ declare module "@asymmetric-effort/specifyjs/dom" {
   export function render(element: any, container: HTMLElement): void;
 }
 
-declare module "@asymmetric-effort/specifyjs/build" {
-  import type { Plugin } from "vite";
-  export function specifyJsSeoPlugin(config: {
-    siteUrl: string;
-    title?: string;
-    description?: string;
-    routes?: string[];
-    docsDir?: string;
-    npmPackage?: string;
-    author?: string;
-    license?: string;
-    robotsRules?: string[];
-    repository?: string;
-    jsonLd?: Record<string, unknown> | Record<string, unknown>[];
-  }): Plugin;
-  export function specifyJsNoscriptPlugin(config: {
-    title?: string;
-    description?: string;
-    sections: Array<{ id: string; title: string; html: string }>;
-    copyright?: string;
-    classPrefix?: string;
-    maxContentSize?: number;
-  }): Plugin;
+// CSS module imports
+declare module "*.css" {
+  const content: string;
+  export default content;
 }
