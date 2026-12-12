@@ -400,19 +400,51 @@ ol li {
   transition: all 0.15s;
   min-width: 60px;
 }
-.btn:hover { background: var(--color-border); }
-.btn:disabled { opacity: 0.5; cursor: not-allowed; }
-.btn-primary { background: var(--color-primary); color: #fff; border-color: var(--color-primary); }
-.btn-primary:hover { background: var(--color-primary-dark); }
-.btn-secondary { background: transparent; border-color: var(--color-primary); color: var(--color-primary); }
+.btn:hover {
+  background: var(--color-border);
+}
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.btn-primary {
+  background: var(--color-primary);
+  color: #fff;
+  border-color: var(--color-primary);
+}
+.btn-primary:hover {
+  background: var(--color-primary-dark);
+}
+.btn-secondary {
+  background: transparent;
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
 
 /* Badge variants */
-.badge-success { background: #22c55e; border-color: #22c55e; color: #fff; }
-.badge-warning { background: #f59e0b; border-color: #f59e0b; color: #fff; }
-.badge-danger { background: #ef4444; border-color: #ef4444; color: #fff; }
+.badge-success {
+  background: #22c55e;
+  border-color: #22c55e;
+  color: #fff;
+}
+.badge-warning {
+  background: #f59e0b;
+  border-color: #f59e0b;
+  color: #fff;
+}
+.badge-danger {
+  background: #ef4444;
+  border-color: #ef4444;
+  color: #fff;
+}
 
 /* Gallery row */
-.gallery-row { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 12px; }
+.gallery-row {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
 
 /* Counter */
 .counter-display {

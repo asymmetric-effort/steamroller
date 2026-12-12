@@ -4,7 +4,8 @@ import appConfig from "../data/config.json";
 export function DataPage(): ReturnType<typeof createElement> {
   useHead({
     title: "Data \u2014 SpecifyJS Test App",
-    description: "Tests data imports, environment variables, and build-time constants.",
+    description:
+      "Tests data imports, environment variables, and build-time constants.",
   });
 
   const mode = import.meta.env?.MODE ?? "unknown";
@@ -41,9 +42,21 @@ export function DataPage(): ReturnType<typeof createElement> {
         createElement(
           "tbody",
           null,
-          dataRow("name", (appConfig as Record<string, unknown>).name as string),
-          dataRow("version", (appConfig as Record<string, unknown>).version as string),
-          dataRow("features count", String(((appConfig as Record<string, unknown>).features as string[])?.length ?? 0)),
+          dataRow(
+            "name",
+            (appConfig as Record<string, unknown>).name as string,
+          ),
+          dataRow(
+            "version",
+            (appConfig as Record<string, unknown>).version as string,
+          ),
+          dataRow(
+            "features count",
+            String(
+              ((appConfig as Record<string, unknown>).features as string[])
+                ?.length ?? 0,
+            ),
+          ),
         ),
       ),
     ),
@@ -82,6 +95,10 @@ function dataRow(key: string, value: string): ReturnType<typeof createElement> {
     "tr",
     null,
     createElement("td", null, createElement("code", null, key)),
-    createElement("td", { "data-testid": `data-${key.replace(/[.\s]/g, "-")}` }, value),
+    createElement(
+      "td",
+      { "data-testid": `data-${key.replace(/[.\s]/g, "-")}` },
+      value,
+    ),
   );
 }

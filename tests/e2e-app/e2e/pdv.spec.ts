@@ -137,31 +137,23 @@ test.describe("Counter (stateful)", () => {
 
   test("increment button increases count", async ({ page }) => {
     await page.click('[data-testid="btn-increment"]');
-    await expect(page.locator('[data-testid="counter-value"]')).toHaveText(
-      "1",
-    );
+    await expect(page.locator('[data-testid="counter-value"]')).toHaveText("1");
     await page.click('[data-testid="btn-increment"]');
-    await expect(page.locator('[data-testid="counter-value"]')).toHaveText(
-      "2",
-    );
+    await expect(page.locator('[data-testid="counter-value"]')).toHaveText("2");
   });
 
   test("decrement button decreases count", async ({ page }) => {
     await page.click('[data-testid="btn-increment"]');
     await page.click('[data-testid="btn-increment"]');
     await page.click('[data-testid="btn-decrement"]');
-    await expect(page.locator('[data-testid="counter-value"]')).toHaveText(
-      "1",
-    );
+    await expect(page.locator('[data-testid="counter-value"]')).toHaveText("1");
   });
 
   test("reset button returns to 0", async ({ page }) => {
     await page.click('[data-testid="btn-increment"]');
     await page.click('[data-testid="btn-increment"]');
     await page.click('[data-testid="btn-reset"]');
-    await expect(page.locator('[data-testid="counter-value"]')).toHaveText(
-      "0",
-    );
+    await expect(page.locator('[data-testid="counter-value"]')).toHaveText("0");
   });
 
   test("effect log updates on count change", async ({ page }) => {

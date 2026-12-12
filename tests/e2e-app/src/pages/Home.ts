@@ -23,7 +23,11 @@ export function Home(): ReturnType<typeof createElement> {
         "div",
         { className: "hero-badges" },
         createElement("span", { className: "badge" }, "SpecifyJS"),
-        createElement("span", { className: "badge badge-primary" }, "Steamroller"),
+        createElement(
+          "span",
+          { className: "badge badge-primary" },
+          "Steamroller",
+        ),
         createElement("span", { className: "badge" }, "E2E Tests"),
       ),
     ),
@@ -34,18 +38,39 @@ export function Home(): ReturnType<typeof createElement> {
       createElement(
         "div",
         { className: "feature-grid" },
-        featureCard("Routing", "Hash-based routing with 4 pages, active link highlighting, and direct URL access."),
-        featureCard("Components", "Gallery page showcases buttons, cards, tables, code blocks, lists, and badges."),
-        featureCard("State", "Counter page demonstrates useState, event handlers, and re-rendering."),
-        featureCard("Data", "Data page imports JSON, validates build-time constants, and shows environment info."),
-        featureCard("CSS Theming", "Light and dark mode via prefers-color-scheme with CSS custom properties."),
-        featureCard("SEO", "sitemap.xml, robots.txt, JSON-LD, noscript fallback, and meta tags."),
+        featureCard(
+          "Routing",
+          "Hash-based routing with 4 pages, active link highlighting, and direct URL access.",
+        ),
+        featureCard(
+          "Components",
+          "Gallery page showcases buttons, cards, tables, code blocks, lists, and badges.",
+        ),
+        featureCard(
+          "State",
+          "Counter page demonstrates useState, event handlers, and re-rendering.",
+        ),
+        featureCard(
+          "Data",
+          "Data page imports JSON, validates build-time constants, and shows environment info.",
+        ),
+        featureCard(
+          "CSS Theming",
+          "Light and dark mode via prefers-color-scheme with CSS custom properties.",
+        ),
+        featureCard(
+          "SEO",
+          "sitemap.xml, robots.txt, JSON-LD, noscript fallback, and meta tags.",
+        ),
       ),
     ),
   );
 }
 
-function featureCard(title: string, description: string): ReturnType<typeof createElement> {
+function featureCard(
+  title: string,
+  description: string,
+): ReturnType<typeof createElement> {
   return createElement(
     "div",
     { className: "feature-card" },

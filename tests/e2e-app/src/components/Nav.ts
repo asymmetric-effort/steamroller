@@ -16,9 +16,21 @@ export function Nav(): ReturnType<typeof createElement> {
       createElement(
         "div",
         { className: "nav-links" },
-        createElement(Link, { to: "/", exact: true, activeClassName: "active" }, "Home"),
-        createElement(Link, { to: "/gallery", activeClassName: "active" }, "Gallery"),
-        createElement(Link, { to: "/counter", activeClassName: "active" }, "Counter"),
+        createElement(
+          Link,
+          { to: "/", exact: true, activeClassName: "active" },
+          "Home",
+        ),
+        createElement(
+          Link,
+          { to: "/gallery", activeClassName: "active" },
+          "Gallery",
+        ),
+        createElement(
+          Link,
+          { to: "/counter", activeClassName: "active" },
+          "Counter",
+        ),
         createElement(Link, { to: "/data", activeClassName: "active" }, "Data"),
       ),
     ),

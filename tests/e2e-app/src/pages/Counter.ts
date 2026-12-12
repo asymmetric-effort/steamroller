@@ -1,4 +1,9 @@
-import { createElement, useState, useHead, useEffect } from "@asymmetric-effort/specifyjs";
+import {
+  createElement,
+  useState,
+  useHead,
+  useEffect,
+} from "@asymmetric-effort/specifyjs";
 
 export function Counter(): ReturnType<typeof createElement> {
   useHead({
@@ -41,17 +46,29 @@ export function Counter(): ReturnType<typeof createElement> {
         { className: "counter-controls" },
         createElement(
           "button",
-          { className: "btn btn-primary", onClick: decrement, "data-testid": "btn-decrement" },
+          {
+            className: "btn btn-primary",
+            onClick: decrement,
+            "data-testid": "btn-decrement",
+          },
           "\u2212",
         ),
         createElement(
           "button",
-          { className: "btn btn-secondary", onClick: reset, "data-testid": "btn-reset" },
+          {
+            className: "btn btn-secondary",
+            onClick: reset,
+            "data-testid": "btn-reset",
+          },
           "Reset",
         ),
         createElement(
           "button",
-          { className: "btn btn-primary", onClick: increment, "data-testid": "btn-increment" },
+          {
+            className: "btn btn-primary",
+            onClick: increment,
+            "data-testid": "btn-increment",
+          },
           "+",
         ),
       ),
@@ -64,9 +81,11 @@ export function Counter(): ReturnType<typeof createElement> {
       createElement(
         "ul",
         { className: "feature-list", "data-testid": "effect-log" },
-        ...history.slice(-5).map((entry: string, i: number) =>
-          createElement("li", { key: String(i) }, entry),
-        ),
+        ...history
+          .slice(-5)
+          .map((entry: string, i: number) =>
+            createElement("li", { key: String(i) }, entry),
+          ),
       ),
     ),
   );

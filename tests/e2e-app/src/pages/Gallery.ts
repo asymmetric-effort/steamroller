@@ -25,8 +25,16 @@ export function Gallery(): ReturnType<typeof createElement> {
         "div",
         { className: "gallery-row" },
         createElement("button", { className: "btn btn-primary" }, "Primary"),
-        createElement("button", { className: "btn btn-secondary" }, "Secondary"),
-        createElement("button", { className: "btn", disabled: true }, "Disabled"),
+        createElement(
+          "button",
+          { className: "btn btn-secondary" },
+          "Secondary",
+        ),
+        createElement(
+          "button",
+          { className: "btn", disabled: true },
+          "Disabled",
+        ),
       ),
     ),
 
@@ -42,19 +50,31 @@ export function Gallery(): ReturnType<typeof createElement> {
           "div",
           { className: "feature-card" },
           createElement("h3", null, "Card Title"),
-          createElement("p", null, "Card body text with some content to verify rendering."),
+          createElement(
+            "p",
+            null,
+            "Card body text with some content to verify rendering.",
+          ),
         ),
         createElement(
           "div",
           { className: "feature-card" },
           createElement("h3", null, "Another Card"),
-          createElement("p", null, "Second card to verify grid layout works correctly."),
+          createElement(
+            "p",
+            null,
+            "Second card to verify grid layout works correctly.",
+          ),
         ),
         createElement(
           "div",
           { className: "feature-card" },
           createElement("h3", null, "Third Card"),
-          createElement("p", null, "Third card to test 3-column responsive grid."),
+          createElement(
+            "p",
+            null,
+            "Third card to test 3-column responsive grid.",
+          ),
         ),
       ),
     ),
@@ -106,7 +126,7 @@ export function Gallery(): ReturnType<typeof createElement> {
             '  input: "src/main.ts",\n' +
             "  strict: true,\n" +
             "});\n\n" +
-            "await bundle.write({ dir: \"dist\", format: \"es\" });",
+            'await bundle.write({ dir: "dist", format: "es" });',
         ),
       ),
     ),
@@ -145,7 +165,11 @@ export function Gallery(): ReturnType<typeof createElement> {
   );
 }
 
-function tableRow(feature: string, status: string, notes: string): ReturnType<typeof createElement> {
+function tableRow(
+  feature: string,
+  status: string,
+  notes: string,
+): ReturnType<typeof createElement> {
   return createElement(
     "tr",
     null,
