@@ -4,17 +4,17 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "bun run vite",
-    "build": "bun run tsc && bun run vite build",
-    "preview": "bun run vite preview",
+    "dev": "bun run steamroller dev",
+    "build": "bun run tsc && bun run steamroller -c rollup.config.ts",
+    "preview": "bun run steamroller preview",
     "test:e2e": "bun run playwright test"
   },
   "dependencies": {
     "@asymmetric-effort/specifyjs": "^0.2.151"
   },
   "devDependencies": {
+    "@asymmetric-effort/steamroller": "link:../",
     "@playwright/test": "^1.60.0",
-    "typescript": "^6.0.3",
-    "vite": "^8.0.14"
+    "typescript": "^6.0.3"
   }
 }
