@@ -1,6 +1,6 @@
 {
   "name": "@asymmetric-effort/steamroller",
-  "version": "0.2.9",
+  "version": "1.0.0",
   "description": "A zero-dependency TypeScript-only optimizer and bundler for SpecifyJS",
   "license": "MIT",
   "author": "Asymmetric Effort <info@asymmetric-effort.com>",
