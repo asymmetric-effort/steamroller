@@ -876,18 +876,18 @@ describe("rollup", () => {
 
   it("handles tree-shaking with complex multi-module graph", async () => {
     const modules: Record<string, string> = {
-      "src/index.ts": [
+      "/virtual/src/index.ts": [
         'import { used } from "./helper.ts";',
         'import defaultFn from "./default-export.ts";',
         'export { reexported } from "./helper.ts";',
         "export const main = used + defaultFn();",
       ].join("\n"),
-      "src/helper.ts": [
+      "/virtual/src/helper.ts": [
         "export const used = 42;",
         "export const unused = 99;",
         "export const reexported = 100;",
       ].join("\n"),
-      "src/default-export.ts": [
+      "/virtual/src/default-export.ts": [
         "export default function myFunc() { return 1; }",
         "export class MyClass {}",
       ].join("\n"),
@@ -896,11 +896,11 @@ describe("rollup", () => {
       name: "complex-graph-test",
       resolveId(source: string) {
         const knownModules: Record<string, string> = {
-          "src/index.ts": "src/index.ts",
-          "./helper.ts": "src/helper.ts",
-          "src/helper.ts": "src/helper.ts",
-          "./default-export.ts": "src/default-export.ts",
-          "src/default-export.ts": "src/default-export.ts",
+          "/virtual/src/index.ts": "/virtual/src/index.ts",
+          "./helper.ts": "/virtual/src/helper.ts",
+          "/virtual/src/helper.ts": "/virtual/src/helper.ts",
+          "./default-export.ts": "/virtual/src/default-export.ts",
+          "/virtual/src/default-export.ts": "/virtual/src/default-export.ts",
         };
         const id =
           knownModules[source] ?? knownModules[source.replace(/.*\//, "")];
@@ -924,7 +924,7 @@ describe("rollup", () => {
       },
     };
     const build = await rollup({
-      input: "src/index.ts",
+      input: "/virtual/src/index.ts",
       plugins: [plugin],
       treeshake: true,
     });
@@ -939,13 +939,13 @@ describe("rollup", () => {
 
   it("handles complex es build with external imports and tree-shaking", async () => {
     const modules: Record<string, string> = {
-      "src/index.ts": [
+      "/virtual/src/index.ts": [
         'import { map } from "lodash";',
         'import { helper } from "./helper.ts";',
         "export const result = map([1,2,3], x => x + helper);",
         "export default function main() { return result; }",
       ].join("\n"),
-      "src/helper.ts": [
+      "/virtual/src/helper.ts": [
         "export const helper = 42;",
         "export const unused = 99;",
       ].join("\n"),
@@ -964,9 +964,9 @@ describe("rollup", () => {
           };
         }
         const knownModules: Record<string, string> = {
-          "src/index.ts": "src/index.ts",
-          "./helper.ts": "src/helper.ts",
-          "src/helper.ts": "src/helper.ts",
+          "/virtual/src/index.ts": "/virtual/src/index.ts",
+          "./helper.ts": "/virtual/src/helper.ts",
+          "/virtual/src/helper.ts": "/virtual/src/helper.ts",
         };
         const id =
           knownModules[source] ?? knownModules[source.replace(/.*\//, "")];
@@ -990,7 +990,7 @@ describe("rollup", () => {
       },
     };
     const build = await rollup({
-      input: "src/index.ts",
+      input: "/virtual/src/index.ts",
       plugins: [plugin],
       external: ["lodash"],
       treeshake: true,
