@@ -19,14 +19,19 @@ describe("normalizeInput", () => {
     expect(result).toEqual([]);
   });
 
-  it("converts string to { main: string } record", () => {
-    const result = normalizeInput("src/index.ts");
-    expect(result).toEqual({ main: "src/index.ts" });
+  it("converts string to { main: string } record with absolute path", () => {
+    const result = normalizeInput("src/index.ts") as Record<string, string>;
+    expect(result.main).toContain("src/index.ts");
+    expect(result.main.startsWith("/")).toBe(true);
   });
 
-  it("converts string array to indexed record", () => {
-    const result = normalizeInput(["src/a.ts", "src/b.ts"]);
-    expect(result).toEqual({ "0": "src/a.ts", "1": "src/b.ts" });
+  it("converts string array to indexed record with absolute paths", () => {
+    const result = normalizeInput(["src/a.ts", "src/b.ts"]) as Record<
+      string,
+      string
+    >;
+    expect(result["0"]).toContain("src/a.ts");
+    expect(result["1"]).toContain("src/b.ts");
   });
 
   it("returns empty array for empty array input", () => {
@@ -34,10 +39,13 @@ describe("normalizeInput", () => {
     expect(result).toEqual([]);
   });
 
-  it("passes through record form unchanged", () => {
-    const input = { main: "src/main.ts", worker: "src/worker.ts" };
-    const result = normalizeInput(input);
-    expect(result).toEqual(input);
+  it("resolves record form to absolute paths", () => {
+    const result = normalizeInput({
+      main: "src/main.ts",
+      worker: "src/worker.ts",
+    }) as Record<string, string>;
+    expect(result.main).toContain("src/main.ts");
+    expect(result.worker).toContain("src/worker.ts");
   });
 });
 
@@ -157,9 +165,11 @@ describe("normalizeInputOptions", () => {
     expect(result.preserveEntrySignatures).toBe("exports-only");
   });
 
-  it("normalizes input string to record", () => {
+  it("normalizes input string to record with absolute path", () => {
     const result = normalizeInputOptions({ input: "src/index.ts" });
-    expect(result.input).toEqual({ main: "src/index.ts" });
+    const input = result.input as Record<string, string>;
+    expect(input.main).toContain("src/index.ts");
+    expect(input.main.startsWith("/")).toBe(true);
   });
 
   it("normalizes external into function", () => {

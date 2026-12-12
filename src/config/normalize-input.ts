@@ -4,6 +4,7 @@
  * NormalizedInputOptions with defaults, function forms, and validation.
  */
 
+import { resolve, isAbsolute } from "node:path";
 import type {
   InputOptions,
   InputOption,
@@ -38,6 +39,12 @@ const DEFAULT_CACHE_EXPIRY = 10;
  * @param input - Raw input option (string, array, or record).
  * @returns Normalized input as a record or array.
  */
+/** Resolve entry path to absolute (relative paths resolve from CWD). */
+const resolveEntry = (entry: string): string => {
+  if (isAbsolute(entry)) return entry;
+  return resolve(process.cwd(), entry);
+};
+
 export const normalizeInput = (
   input: InputOption | undefined,
 ): ReadonlyArray<string> | Readonly<Record<string, string>> => {
@@ -45,7 +52,7 @@ export const normalizeInput = (
     return [];
   }
   if (typeof input === "string") {
-    return { main: input };
+    return { main: resolveEntry(input) };
   }
   if (Array.isArray(input)) {
     if (input.length === 0) {
@@ -53,11 +60,17 @@ export const normalizeInput = (
     }
     const result: Record<string, string> = {};
     for (let i = 0; i < input.length; i++) {
-      result[String(i)] = input[i] as string;
+      result[String(i)] = resolveEntry(input[i] as string);
     }
     return result;
   }
-  return input as Readonly<Record<string, string>>;
+  // Object form: resolve each value
+  const obj = input as Readonly<Record<string, string>>;
+  const result: Record<string, string> = {};
+  for (const [key, value] of Object.entries(obj)) {
+    result[key] = resolveEntry(value);
+  }
+  return result;
 };
 
 /**
