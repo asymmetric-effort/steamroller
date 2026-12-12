@@ -201,7 +201,8 @@ test.describe("CSS Theming", () => {
         .getPropertyValue("--color-bg")
         .trim(),
     );
-    expect(bg).toBe("#ffffff");
+    // Vite may minify #ffffff to #fff — accept both
+    expect(bg === "#ffffff" || bg === "#fff").toBe(true);
   });
 
   test("dark mode has dark background", async ({ page }) => {
