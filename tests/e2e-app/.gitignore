@@ -1,0 +1,3 @@
+tests/e2e-app/node_modules/
+tests/e2e-app/dist-vite/
+tests/e2e-app/dist-steamroller/

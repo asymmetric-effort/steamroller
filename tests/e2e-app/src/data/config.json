@@ -1,0 +1,12 @@
+{
+  "name": "specifyjs-test-app",
+  "version": "1.0.0",
+  "features": [
+    "routing",
+    "state-management",
+    "css-theming",
+    "data-imports",
+    "seo",
+    "component-gallery"
+  ]
+}
