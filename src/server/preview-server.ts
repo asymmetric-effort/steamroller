@@ -76,32 +76,17 @@ export class PreviewServer {
       // Try to serve the exact file
       if (this.serveFile(req, res, filePath)) return;
 
-      // Try pre-compressed variants
+      // Serve pre-compressed zstd variant if available (§9.1: zstd only)
       const accept = req.headers["accept-encoding"] ?? "";
-      if (accept.includes("br")) {
-        const brPath = filePath + ".br";
-        if (existsSync(brPath) && statSync(brPath).isFile()) {
-          const content = readFileSync(brPath);
+      if (accept.includes("zstd")) {
+        const zstPath = filePath + ".zst";
+        if (existsSync(zstPath) && statSync(zstPath).isFile()) {
+          const content = readFileSync(zstPath);
           const ext = extname(filePath);
           const contentType = MIME_TYPES[ext] ?? "application/octet-stream";
           res.writeHead(200, {
             "Content-Type": contentType,
-            "Content-Encoding": "br",
-            ...this.getCacheHeaders(pathname),
-          });
-          res.end(content);
-          return;
-        }
-      }
-      if (accept.includes("gzip")) {
-        const gzPath = filePath + ".gz";
-        if (existsSync(gzPath) && statSync(gzPath).isFile()) {
-          const content = readFileSync(gzPath);
-          const ext = extname(filePath);
-          const contentType = MIME_TYPES[ext] ?? "application/octet-stream";
-          res.writeHead(200, {
-            "Content-Type": contentType,
-            "Content-Encoding": "gzip",
+            "Content-Encoding": "zstd",
             ...this.getCacheHeaders(pathname),
           });
           res.end(content);

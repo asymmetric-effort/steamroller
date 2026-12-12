@@ -6,6 +6,7 @@
  */
 
 import { mkdir, writeFile } from "node:fs/promises";
+import { zstdEncode } from "./zstd-encoder.js";
 import { dirname, join, extname, posix, resolve } from "node:path";
 import type {
   RollupBuild,
@@ -1530,7 +1531,12 @@ const writeOutput = async (
       const filePath = options.file ?? join(dir, item.fileName);
       await writeFile(filePath, item.code, "utf-8");
 
-      // Write source map if present
+      // Compress with zstd for production delivery (§9.1)
+      const encoded = new TextEncoder().encode(item.code);
+      const compressed = zstdEncode(encoded);
+      await writeFile(`${filePath}.zst`, compressed);
+
+      // Write source map if present (hidden by default — §8.6)
       if (item.map) {
         await writeFile(`${filePath}.map`, JSON.stringify(item.map), "utf-8");
       }

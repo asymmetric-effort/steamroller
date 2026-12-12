@@ -162,7 +162,13 @@ export const createStaticMiddleware = (
     const content = fileStore.get(filePath) ?? fileStore.get(pathname);
     if (content !== undefined) {
       const mimeType = getMimeType(filePath);
-      res.writeHead(200, { "Content-Type": mimeType });
+      // Set RFC 9218 Priority header for CDN caching (§9.5)
+      const isJS = pathname.endsWith(".js") || pathname.endsWith(".mjs");
+      const priority = isJS ? "u=1" : "u=5";
+      res.writeHead(200, {
+        "Content-Type": mimeType,
+        Priority: priority,
+      });
       res.end(content);
       return;
     }

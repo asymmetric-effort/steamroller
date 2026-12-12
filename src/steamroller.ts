@@ -823,6 +823,11 @@ export const rollup = async (
     );
     const budgetResult = checkLoadBudget(sizes);
     for (const violation of budgetResult.violations) {
+      if (finalOptions.strict === true) {
+        throw new Error(
+          `[LOAD_BUDGET] ${violation.message} (strict mode: budget violations are build errors)`,
+        );
+      }
       warnings.push({
         code: "LOAD_BUDGET",
         message: violation.message,
