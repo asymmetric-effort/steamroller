@@ -1,8 +1,14 @@
 import { defineConfig } from "vite";
+import { readFileSync } from "node:fs";
 import {
   specifyJsSeoPlugin,
   specifyJsNoscriptPlugin,
 } from "@asymmetric-effort/specifyjs/build";
+
+const rootPkg = JSON.parse(
+  readFileSync(new URL("../package.json", import.meta.url), "utf-8"),
+);
+const STEAMROLLER_VERSION = rootPkg.version;
 
 export default defineConfig({
   plugins: [
@@ -62,6 +68,9 @@ export default defineConfig({
       copyright: "MIT License (c) 2026 Asymmetric Effort, LLC",
     }),
   ],
+  define: {
+    __STEAMROLLER_VERSION__: JSON.stringify(STEAMROLLER_VERSION),
+  },
   build: {
     outDir: "dist",
     emptyOutDir: true,
