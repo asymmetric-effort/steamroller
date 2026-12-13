@@ -182,8 +182,41 @@ export const cssPlugin = (options?: CSSPluginOptions): Plugin => {
       if (!isStyleFile(id)) {
         return null;
       }
-      // Let the default loader read the file; we transform in transform hook
-      return null;
+      // Read CSS and process it in the load hook to prevent the JS parser
+      // from seeing CSS syntax. Returns a JS module with side-effect CSS.
+      const cleanId = id.split("?")[0];
+      let cssContent: string;
+      try {
+        cssContent = require("node:fs").readFileSync(cleanId, "utf-8");
+      } catch {
+        return null;
+      }
+
+      // Preprocess SCSS (sync) in load; Less (async) deferred to transform
+      const preprocessorType = detectPreprocessor(cleanId);
+      if (preprocessorType === "less") {
+        // Less is async — return stub JS, process in transform via meta
+        return {
+          code: `/* CSS: ${cleanId} */\nexport default undefined;\n`,
+          map: { mappings: "" },
+          meta: { rawCSS: cssContent, cssId: cleanId, needsLess: true },
+        };
+      }
+
+      let cssSource = cssContent;
+      if (preprocessorType === "scss") {
+        const result = compileSass(cssContent, cleanId);
+        cssSource = result.css;
+      }
+
+      return processCSS(
+        cssSource,
+        cleanId,
+        enableModules,
+        minify,
+        collectedCSS,
+        postcssPlugins,
+      ) as LoadResult;
     },
 
     transform(
@@ -191,6 +224,12 @@ export const cssPlugin = (options?: CSSPluginOptions): Plugin => {
       id: string,
     ): TransformResult | Promise<TransformResult> {
       if (!isStyleFile(id)) {
+        return null;
+      }
+
+      // If the load hook already processed this CSS file, skip transform.
+      // The load hook handles plain CSS and SCSS; only Less needs transform (async).
+      if (code.startsWith("/* CSS:") || code.startsWith("export default")) {
         return null;
       }
 
