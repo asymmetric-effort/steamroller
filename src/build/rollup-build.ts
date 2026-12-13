@@ -275,6 +275,37 @@ const renderSingleModule = (
   format: ModuleFormat,
   includedStatements?: ReadonlySet<number>,
 ): string => {
+  // For node_modules: use text-based import/export stripping instead of
+  // AST-based MagicString edits. Pre-compiled JS has AST boundary issues.
+  if (mod.id.includes("/node_modules/") && !isEntry) {
+    let code = mod.code;
+    // Remove multi-line import declarations: import { ... } from "..."
+    code = code.replace(
+      /import\s*\{[\s\S]*?\}\s*from\s*["'][^"']+["']\s*;?/g,
+      "",
+    );
+    // Remove single-line default/namespace imports
+    code = code.replace(
+      /import\s+(?:\*\s+as\s+\w+|\w+)\s+from\s+["'][^"']+["']\s*;?/g,
+      "",
+    );
+    // Remove bare side-effect imports
+    code = code.replace(/import\s+["'][^"']+["']\s*;?/g, "");
+    // Strip export keywords from declarations
+    code = code.replace(/^export\s+(const|let|var|function|class)\b/gm, "$1");
+    code = code.replace(/^export\s+default\s+/gm, "");
+    // Remove export { ... } and export * statements
+    code = code.replace(
+      /^export\s+\{[^}]*\}\s*(from\s+["'][^"']+["'])?\s*;?\s*$/gm,
+      "",
+    );
+    code = code.replace(
+      /^export\s+\*\s*(as\s+\w+\s+)?from\s+["'][^"']+["']\s*;?\s*$/gm,
+      "",
+    );
+    return code;
+  }
+
   const ms = new MagicString(mod.code);
 
   if (mod.ast === null) {
@@ -285,12 +316,15 @@ const renderSingleModule = (
   for (let i = 0; i < body.length; i++) {
     const node = body[i];
 
-    // If tree-shaking is active and this statement is not included, remove it
-    // (but always keep import declarations — they are handled separately below)
+    // If tree-shaking is active and this statement is not included, remove it.
+    // Skip statement-level removal for node_modules (pre-compiled code has AST
+    // boundary issues that cause incomplete removal and syntax errors).
+    const isNodeModule = mod.id.includes("/node_modules/");
     if (
       includedStatements !== undefined &&
       !includedStatements.has(i) &&
-      node.type !== "ImportDeclaration"
+      node.type !== "ImportDeclaration" &&
+      !isNodeModule
     ) {
       ms.remove(node.start, node.end);
       continue;
@@ -298,8 +332,9 @@ const renderSingleModule = (
 
     if (node.type === "ImportDeclaration") {
       // Check if this is an internal import (should be removed)
-      const source = (node as { source: { value: unknown } }).source
-        .value as string;
+      const source = (node as { source: { value: unknown } }).source?.value as
+        string | undefined;
+      if (!source) continue;
       if (isInternalImport(source, mod)) {
         ms.remove(node.start, node.end);
       }
@@ -913,7 +948,9 @@ const renderPreserveModule = (
       !includedStatements.has(i) &&
       node.type !== "ImportDeclaration"
     ) {
-      ms.remove(node.start, node.end);
+      const nextStart =
+        i + 1 < body.length ? body[i + 1].start : mod.code.length;
+      ms.remove(node.start, nextStart);
       continue;
     }
 
