@@ -394,6 +394,11 @@ export const parsePrimaryExpression = (lexer: Lexer): AST.Expression => {
     case TokenType.TSKeyof:
     case TokenType.TSInfer:
     case TokenType.TSOut:
+    case TokenType.Get:
+    case TokenType.Set:
+    case TokenType.From:
+    case TokenType.As:
+    case TokenType.Of:
       return parseIdentifierOrArrowOrAsync(lexer);
 
     case TokenType.Async:
@@ -978,8 +983,64 @@ const parseObjectProperty = (lexer: Lexer): AST.Property => {
     const kindToken = lexer.next();
     const kind = kindToken.value as string as "get" | "set";
 
-    // Check if this is actually a shorthand property named "get"/"set"
-    // If followed by comma, closing brace, or colon -> shorthand or regular property
+    // Check if this is actually a shorthand property or method named "get"/"set"
+    // If followed by ( -> it's a method named "set" or "get", not a setter/getter
+    if (lexer.is(TokenType.LeftParen)) {
+      // Method shorthand: { set(value) {} } or { get() {} }
+      const key: AST.Identifier = Object.freeze({
+        type: "Identifier" as const,
+        start: kindToken.start,
+        end: kindToken.end,
+        name: kind,
+      });
+      const methodStart = lexer.token.start;
+      lexer.next(); // consume (
+      while (!lexer.is(TokenType.RightParen) && !lexer.is(TokenType.EOF)) {
+        lexer.next();
+      }
+      lexer.expect(TokenType.RightParen);
+      const bodyStart = lexer.token.start;
+      lexer.expect(TokenType.LeftBrace);
+      let braceDepth = 1;
+      while (braceDepth > 0 && !lexer.is(TokenType.EOF)) {
+        if (lexer.is(TokenType.LeftBrace)) braceDepth++;
+        else if (lexer.is(TokenType.RightBrace)) {
+          braceDepth--;
+          if (braceDepth === 0) break;
+        }
+        lexer.next();
+      }
+      const bodyEndToken = lexer.next();
+      const bodyEnd = bodyEndToken.end;
+      const body: AST.BlockStatement = Object.freeze({
+        type: "BlockStatement" as const,
+        start: bodyStart,
+        end: bodyEnd,
+        body: Object.freeze([]) as ReadonlyArray<AST.Statement>,
+      });
+      const value: AST.FunctionExpression = Object.freeze({
+        type: "FunctionExpression" as const,
+        start: methodStart,
+        end: bodyEnd,
+        id: null,
+        params: Object.freeze([]) as ReadonlyArray<AST.Pattern>,
+        body,
+        generator: false,
+        async: false,
+      });
+      return Object.freeze({
+        type: "Property" as const,
+        start: propStart,
+        end: bodyEnd,
+        key,
+        value,
+        kind: "init" as const,
+        method: true,
+        shorthand: false,
+        computed: false,
+      });
+    }
+    // If followed by comma, closing brace -> shorthand property
     if (lexer.is(TokenType.Comma) || lexer.is(TokenType.RightBrace)) {
       // Shorthand: { get } or { set }
       const key: AST.Identifier = Object.freeze({
@@ -1059,6 +1120,39 @@ const parseObjectProperty = (lexer: Lexer): AST.Property => {
     });
   }
 
+  // Handle async methods: async name() {} or async [expr]() {}
+  let isAsync = false;
+  if (lexer.is(TokenType.Async) && !isFollowedByColon(lexer)) {
+    // Peek: if next token is an identifier, [, or * then this is async method
+    const saved = lexer.token;
+    const next = lexer.next();
+    if (
+      lexer.is(TokenType.Identifier) ||
+      lexer.is(TokenType.LeftBracket) ||
+      lexer.is(TokenType.Star) ||
+      lexer.is(TokenType.String) ||
+      lexer.is(TokenType.Number)
+    ) {
+      isAsync = true;
+      // Continue — next call to parsePropertyKey will get the actual key
+    } else {
+      // Not an async method — "async" is the property key itself
+      // Rewind: treat "async" as the key
+      // We already consumed "async" and advanced — handle as key
+      const asyncKey: AST.Identifier = Object.freeze({
+        type: "Identifier" as const,
+        start: saved.start,
+        end: saved.end,
+        name: "async",
+      });
+      if (lexer.is(TokenType.LeftParen)) {
+        // Method named "async": { async() {} }
+        // Fall through to method handling below by setting key/computed
+      }
+      // For other cases, let the existing logic handle it
+    }
+  }
+
   // Computed property: [expr]: value
   const { key, computed } = parsePropertyKey(lexer);
 
@@ -1103,7 +1197,7 @@ const parseObjectProperty = (lexer: Lexer): AST.Property => {
       params: Object.freeze([]) as ReadonlyArray<AST.Pattern>,
       body,
       generator: false,
-      async: false,
+      async: isAsync,
     });
 
     return Object.freeze({

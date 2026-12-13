@@ -47,7 +47,17 @@ export const parseBindingPattern = (
  * @throws {SyntaxError} If the current token is not an identifier.
  */
 const parseBindingIdentifier = (lexer: Lexer): AST.Identifier => {
-  if (!lexer.isIdentifierOrTSKeyword()) {
+  // Accept identifiers, TS keywords, and contextual keywords (get, set, async)
+  // as binding names — they are only keywords in specific syntactic positions
+  if (
+    !lexer.isIdentifierOrTSKeyword() &&
+    !lexer.is(TokenType.Get) &&
+    !lexer.is(TokenType.Set) &&
+    !lexer.is(TokenType.Async) &&
+    !lexer.is(TokenType.From) &&
+    !lexer.is(TokenType.As) &&
+    !lexer.is(TokenType.Of)
+  ) {
     const typeName = tokenTypeName(lexer.token.type);
     throw new SyntaxError(
       `Expected binding pattern but found ${typeName} at position ${lexer.token.start}`,
