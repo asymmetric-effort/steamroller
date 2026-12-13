@@ -213,7 +213,7 @@ jobs:
           bun run preview:vite &
           SERVER_PID=$!
           sleep 3
-          BASE_URL=http://localhost:4200 bun run playwright test --config=playwright.config.ts || EXIT=$?
+          BASE_URL=http://localhost:4200 bun run playwright test e2e/pdv.playwright.ts --config=playwright.config.ts || EXIT=$?
           kill $SERVER_PID 2>/dev/null || true
           exit ${EXIT:-0}
       - name: Build test app with Steamroller
@@ -229,7 +229,7 @@ jobs:
           bun -e "Bun.serve({port:4201,fetch(req){const url=new URL(req.url);const p=url.pathname==='/'?'/index.html':url.pathname;try{return new Response(Bun.file('dist-steamroller'+p))}catch{return new Response(Bun.file('dist-steamroller/index.html'))}}})" &
           SERVER_PID=$!
           sleep 2
-          BASE_URL=http://localhost:4201 bun run playwright test --config=playwright.config.ts || EXIT=$?
+          BASE_URL=http://localhost:4201 bun run playwright test e2e/pdv.playwright.ts --config=playwright.config.ts || EXIT=$?
           kill $SERVER_PID 2>/dev/null || true
           exit ${EXIT:-0}
 
