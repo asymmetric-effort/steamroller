@@ -5,6 +5,8 @@
  * handling separators, namespace wrappers, and source position tracking.
  */
 
+import { decodeMappings, encodeMappings } from "../sourcemap/vlq.js";
+
 /**
  * Represents a rendered module ready for concatenation.
  */
@@ -12,6 +14,13 @@ export interface RenderedModule {
   readonly id: string;
   readonly code: string;
   readonly magicString?: { toString(): string } | undefined;
+  readonly map?: {
+    readonly version: 3;
+    readonly sources: ReadonlyArray<string>;
+    readonly sourcesContent: ReadonlyArray<string | null>;
+    readonly names: ReadonlyArray<string>;
+    readonly mappings: string;
+  } | null;
 }
 
 /**
@@ -43,6 +52,13 @@ export interface SourcePosition {
 export interface ConcatenateResult {
   readonly code: string;
   readonly map?: ReadonlyArray<SourcePosition>;
+  readonly sourceMap?: {
+    readonly version: 3;
+    readonly sources: ReadonlyArray<string>;
+    readonly sourcesContent: ReadonlyArray<string | null>;
+    readonly names: ReadonlyArray<string>;
+    readonly mappings: string;
+  } | null;
 }
 
 /**
@@ -282,5 +298,76 @@ export const concatenateModules = (
   }
 
   const code = parts.join("");
-  return { code, map: positions };
+
+  // Build combined source map from per-module maps
+  let sourceMap: ConcatenateResult["sourceMap"] = null;
+  const hasAnyMap = deconflicted.some((m, idx) => modules[idx]?.map != null);
+
+  if (hasAnyMap) {
+    const allSources: Array<string> = [];
+    const allSourcesContent: Array<string | null> = [];
+    const allNames: Array<string> = [];
+    // Build combined decoded mappings array (one entry per output line)
+    const totalLines = currentLine + 1;
+    const combinedDecoded: Array<Array<Array<number>>> = [];
+    for (let l = 0; l < totalLines; l++) {
+      combinedDecoded.push([]);
+    }
+
+    for (let i = 0; i < deconflicted.length; i++) {
+      const originalMod = modules[i];
+      const modMap = originalMod?.map;
+      if (!modMap || !modMap.mappings) continue;
+
+      const pos = positions[i];
+      const sourceIndexOffset = allSources.length;
+
+      // Add this module's sources to the global arrays
+      for (let s = 0; s < modMap.sources.length; s++) {
+        allSources.push(modMap.sources[s]);
+        allSourcesContent.push(modMap.sourcesContent?.[s] ?? null);
+      }
+
+      // Add names
+      const nameOffset = allNames.length;
+      for (const name of modMap.names) {
+        allNames.push(name);
+      }
+
+      // Decode this module's mappings and offset them
+      const decoded = decodeMappings(modMap.mappings);
+      for (let lineIdx = 0; lineIdx < decoded.length; lineIdx++) {
+        const outputLineIdx = pos.startLine + lineIdx;
+        if (outputLineIdx >= totalLines) break;
+        const segments = decoded[lineIdx];
+        for (const seg of segments) {
+          if (seg.length >= 4) {
+            // [genCol, sourceIdx, sourceLine, sourceCol, nameIdx?]
+            const remapped: Array<number> = [
+              seg[0], // genCol stays relative
+              (seg[1] as number) + sourceIndexOffset,
+              seg[2] as number,
+              seg[3] as number,
+            ];
+            if (seg.length >= 5) {
+              remapped.push((seg[4] as number) + nameOffset);
+            }
+            combinedDecoded[outputLineIdx].push(remapped);
+          } else if (seg.length === 1) {
+            combinedDecoded[outputLineIdx].push([seg[0]]);
+          }
+        }
+      }
+    }
+
+    sourceMap = {
+      version: 3,
+      sources: allSources,
+      sourcesContent: allSourcesContent,
+      names: allNames,
+      mappings: encodeMappings(combinedDecoded),
+    };
+  }
+
+  return { code, map: positions, sourceMap };
 };
