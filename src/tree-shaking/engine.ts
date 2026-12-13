@@ -5,6 +5,7 @@
  * Uses an iterative loop (no recursion) with explicit worklists.
  */
 
+import { resolve as pathResolve, dirname } from "node:path";
 import type { Module } from "../module/Module.js";
 import type { Scope, Binding, Reference } from "./scope.js";
 import type { SideEffectResult } from "./side-effects.js";
@@ -314,12 +315,10 @@ const findImportTarget = (
       if (specifiers[j].local.name === localName) {
         // Found the import — resolve the source relative to the module
         const importSource = stmt.source.value;
-        const { resolve, dirname } =
-          require("node:path") as typeof import("node:path");
         const sourceDir = dirname(sourceModule.id);
         // For relative imports, resolve against the source module's directory
         if (importSource.startsWith(".")) {
-          const resolved = resolve(sourceDir, importSource);
+          const resolved = pathResolve(sourceDir, importSource);
           for (const [mod] of moduleInfos) {
             // Match with or without extension
             if (
