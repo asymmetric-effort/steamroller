@@ -65,6 +65,7 @@ import { createBuiltinLoaders } from "./loaders/index.js";
 import { applyDefines } from "./config/env-define.js";
 import { cjsPlugin } from "./plugins/cjs-plugin.js";
 import { adaptViteEnforce, filterByApply } from "./plugins/vite-compat.js";
+import { htmlEntryPlugin } from "./plugins/html-entry-plugin.js";
 import { detectDynamicCode } from "./diagnostics/dynamic-code.js";
 import { clearDiagnostics } from "./diagnostics/formatter.js";
 
@@ -187,7 +188,8 @@ export const rollup = async (
 
   // Step 1d: Auto-register CJS conversion plugin for node_modules
   const cjs = cjsPlugin();
-  const pluginsWithCjs: ReadonlyArray<Plugin> = [cjs, ...pluginsWithCss];
+  const html = htmlEntryPlugin();
+  const pluginsWithCjs: ReadonlyArray<Plugin> = [cjs, html, ...pluginsWithCss];
 
   // Step 1e: Auto-register built-in loaders (JSON, asset, text, WASM, YAML, CSV, XML)
   // Built-in loaders are appended after user plugins so user plugins take priority

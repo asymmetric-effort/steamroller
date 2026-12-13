@@ -52,6 +52,8 @@ export type { HtmlOptimizeOptions } from "./optimize/html-optimizer.js";
 export { optimizeXml } from "./optimize/xml-optimizer.js";
 export type { XmlOptimizeOptions } from "./optimize/xml-optimizer.js";
 export { federationPlugin } from "./federation/federation-plugin.js";
+export { htmlEntryPlugin } from "./plugins/html-entry-plugin.js";
+export type { HtmlEntryOptions } from "./plugins/html-entry-plugin.js";
 export {
   specifyJsBuiltinPlugin,
   generateSitemap,

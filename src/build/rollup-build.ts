@@ -754,14 +754,23 @@ const generateSplitOutput = async (
     }
   }
 
-  // Fire generateBundle hook
+  // Fire generateBundle hook and collect assets added by plugins
+  const hookBundle: OutputBundle = {};
   if (hookExecutor !== undefined && normalizedOutput !== undefined) {
-    const bundle: OutputBundle = {};
     for (let i = 0; i < outputChunks.length; i++) {
-      (bundle as Record<string, OutputChunk>)[outputChunks[i].fileName] =
+      (hookBundle as Record<string, OutputChunk>)[outputChunks[i].fileName] =
         outputChunks[i];
     }
-    await hookExecutor.generateBundle(normalizedOutput, bundle, isWrite);
+    await hookExecutor.generateBundle(normalizedOutput, hookBundle, isWrite);
+  }
+
+  // Collect assets added by generateBundle hooks (e.g., index.html)
+  const hookAssets: Array<OutputAsset> = [];
+  const chunkNames = new Set(outputChunks.map((c) => c.fileName));
+  for (const [name, item] of Object.entries(hookBundle)) {
+    if (!chunkNames.has(name) && (item as { type: string }).type === "asset") {
+      hookAssets.push(item as unknown as OutputAsset);
+    }
   }
 
   // Collect emitted assets from plugins
@@ -769,6 +778,7 @@ const generateSplitOutput = async (
   const outputItems: Array<OutputChunk | OutputAsset> = [
     ...outputChunks,
     ...emittedAssets,
+    ...hookAssets,
   ];
 
   return {
@@ -1476,10 +1486,18 @@ const generateOutput = async (
       map: null,
     };
 
-    // Fire generateBundle hook
+    // Fire generateBundle hook and collect assets added by plugins
+    const hookBundle: OutputBundle = { [fileName]: chunk };
     if (hookExecutor !== undefined && normalizedOutput !== undefined) {
-      const bundle: OutputBundle = { [fileName]: chunk };
-      await hookExecutor.generateBundle(normalizedOutput, bundle, isWrite);
+      await hookExecutor.generateBundle(normalizedOutput, hookBundle, isWrite);
+    }
+
+    // Collect assets added by generateBundle hooks (e.g., index.html)
+    const hookAssets: Array<OutputAsset> = [];
+    for (const [name, item] of Object.entries(hookBundle)) {
+      if (name !== fileName && (item as { type: string }).type === "asset") {
+        hookAssets.push(item as unknown as OutputAsset);
+      }
     }
 
     // Collect emitted assets from plugins
@@ -1487,6 +1505,7 @@ const generateOutput = async (
     const outputItems: Array<OutputChunk | OutputAsset> = [
       chunk,
       ...emittedAssets,
+      ...hookAssets,
     ];
 
     return {
