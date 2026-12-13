@@ -1,5 +1,7 @@
 import { createElement } from "@asymmetric-effort/specifyjs";
 
+declare const __STEAMROLLER_VERSION__: string;
+
 export function Footer(): ReturnType<typeof createElement> {
   return createElement(
     "footer",
@@ -7,7 +9,7 @@ export function Footer(): ReturnType<typeof createElement> {
     createElement(
       "div",
       { className: "footer-inner" },
-      createElement("span", null, "v0.0.0"),
+      createElement("span", null, `v${__STEAMROLLER_VERSION__}`),
       createElement(
         "span",
         null,
