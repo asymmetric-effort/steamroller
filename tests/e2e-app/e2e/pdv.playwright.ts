@@ -287,4 +287,3 @@ test.describe("Structural Integrity", () => {
     await expect(badges).toHaveCount(3);
   });
 });
-
