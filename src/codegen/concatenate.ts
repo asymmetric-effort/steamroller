@@ -97,6 +97,75 @@ const wrapNamespace = (code: string, namespaceName: string): string => {
  * @param options - Concatenation options (separator, namespace map, banner, footer)
  * @returns The concatenated code and source position map
  */
+/**
+ * Deconflict top-level declarations across concatenated modules.
+ * When two modules declare the same name at the top level, the second
+ * occurrence is renamed to avoid "Identifier has already been declared".
+ */
+const deconflictModules = (
+  modules: ReadonlyArray<RenderedModule>,
+): ReadonlyArray<RenderedModule> => {
+  // Pattern matches top-level var/let/const/function/class declarations
+  const declPattern =
+    /^(?:var|let|const|function|class)\s+([a-zA-Z_$][\w$]*)/gm;
+
+  const seen = new Map<string, number>(); // name → first module index
+  const result: RenderedModule[] = [];
+
+  for (let i = 0; i < modules.length; i++) {
+    let code = modules[i].code;
+    const renames = new Map<string, string>();
+
+    // Find all top-level declarations in this module
+    let match: RegExpExecArray | null;
+    const localDecls: string[] = [];
+    const regex = new RegExp(declPattern.source, "gm");
+    while ((match = regex.exec(code)) !== null) {
+      localDecls.push(match[1]);
+    }
+
+    // Check for conflicts with previously seen names
+    for (const name of localDecls) {
+      if (seen.has(name) && seen.get(name) !== i) {
+        // Conflict — rename in this module
+        const newName = `${name}$${i}`;
+        renames.set(name, newName);
+      } else {
+        seen.set(name, i);
+      }
+    }
+
+    // Apply renames — only at declaration and reference sites, NOT property keys.
+    // A property key like { component: Home } should NOT rename "component".
+    if (renames.size > 0) {
+      for (const [oldName, newName] of renames) {
+        // Rename declaration: (var|let|const|function|class) NAME
+        code = code.replace(
+          new RegExp(
+            `((?:var|let|const|function|class)\\s+)${oldName}\\b`,
+            "g",
+          ),
+          `$1${newName}`,
+        );
+        // Rename references: NAME that is NOT a property key (not followed by :)
+        // and NOT a member access (not preceded by .)
+        code = code.replace(
+          new RegExp(`(?<!\\.)\\b${oldName}\\b(?!\\s*[:])`, "g"),
+          newName,
+        );
+      }
+    }
+
+    result.push({
+      id: modules[i].id,
+      code,
+      magicString: modules[i].magicString,
+    });
+  }
+
+  return result;
+};
+
 export const concatenateModules = (
   modules: ReadonlyArray<RenderedModule>,
   options?: ConcatenateOptions,
@@ -109,6 +178,36 @@ export const concatenateModules = (
   if (modules.length === 0) {
     const code = banner + footer;
     return { code, map: [] };
+  }
+
+  // Find all duplicate top-level declarations across all modules.
+  // Convert duplicate function declarations to var assignments to avoid
+  // "Identifier has already been declared" errors in strict mode.
+  const declRegex = /^(?:function)\s+([a-zA-Z_$][\w$]*)/gm;
+  const nameCount = new Map<string, number>();
+  for (const mod of modules) {
+    const regex = new RegExp(declRegex.source, "gm");
+    let match: RegExpExecArray | null;
+    while ((match = regex.exec(mod.code)) !== null) {
+      nameCount.set(match[1], (nameCount.get(match[1]) ?? 0) + 1);
+    }
+  }
+  const duplicateNames = new Set<string>();
+  for (const [name, count] of nameCount) {
+    if (count > 1) duplicateNames.add(name);
+  }
+
+  // Convert ALL occurrences of duplicate function declarations to var in ALL modules
+  const deconflicted: RenderedModule[] = [];
+  for (const mod of modules) {
+    let code = mod.code;
+    for (const name of duplicateNames) {
+      code = code.replace(
+        new RegExp(`^function\\s+${name}\\b`, "gm"),
+        `var ${name} = function`,
+      );
+    }
+    deconflicted.push({ id: mod.id, code, magicString: mod.magicString });
   }
 
   const parts: Array<string> = [];
@@ -126,8 +225,8 @@ export const concatenateModules = (
     currentOffset += banner.length;
   }
 
-  for (let i = 0; i < modules.length; i++) {
-    const mod = modules[i];
+  for (let i = 0; i < deconflicted.length; i++) {
+    const mod = deconflicted[i];
 
     // Add separator between modules (not before first if no banner)
     if (i > 0 || banner.length > 0) {

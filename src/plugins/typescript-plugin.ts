@@ -584,13 +584,39 @@ const stripTypeAnnotations = (code: string): string => {
       if (COLON_KEYWORDS.has(bareIdent)) {
         return match;
       }
-      // Only strip if the type text looks like a TypeScript type:
-      // - Known type keyword (string, number, boolean, etc.)
-      // - Starts with uppercase (convention for user-defined types)
-      // - Contains | or & (union/intersection types)
-      // - Contains [] (array type)
-      // - Contains < > (generic type)
+      // Only strip if the type text looks like a TypeScript type annotation,
+      // NOT an object property value like { component: Home, exact: true }
       const baseType = typeText.split(/[|&<\[.]/)[0];
+
+      // Check if this is inside an object literal — count unmatched { before this position.
+      // If the brace depth is > 0, this is likely a property value, not a type annotation.
+      const matchIdx = result.lastIndexOf(match);
+      if (matchIdx > 0) {
+        let braceDepth = 0;
+        let parenDepth = 0;
+        for (let k = 0; k < matchIdx; k++) {
+          const ch = result[k];
+          if (ch === "{") braceDepth++;
+          else if (ch === "}") braceDepth--;
+          else if (ch === "(") parenDepth++;
+          else if (ch === ")") parenDepth--;
+        }
+        // If inside braces (object literal or class body) but not inside parens
+        // deeper than the braces, skip stripping.
+        // Exception: if inside function params (parenDepth > 0 and this is a param type)
+        if (braceDepth > 0) {
+          // Check if we're in a function parameter context (braces from function body)
+          // by looking for "function" or "=>" nearby. If not, it's an object literal.
+          const nearby = result.substring(
+            Math.max(0, matchIdx - 100),
+            matchIdx,
+          );
+          if (!/\bfunction\b.*\(|\)\s*\{|\)\s*=>/.test(nearby)) {
+            return match; // Inside object literal — don't strip
+          }
+        }
+      }
+
       if (
         !TS_TYPE_KEYWORDS.has(baseType) &&
         !/^[A-Z_$]/.test(baseType) &&
