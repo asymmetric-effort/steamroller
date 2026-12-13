@@ -30,6 +30,7 @@ import { MagicString } from "../sourcemap/magic-string.js";
 import { concatenateModules } from "../codegen/concatenate.js";
 import type { RenderedModule as ConcatModule } from "../codegen/concatenate.js";
 import { resolveAllAddons, applyAddons } from "../codegen/addons.js";
+import { defaultResolve as resolveModule } from "../module/resolve.js";
 import type { AddonValue } from "../codegen/addons.js";
 import { getFormatWrapper } from "../formats/index.js";
 import type {
@@ -102,9 +103,15 @@ export interface BuildState {
  * @returns true if the import is internal
  */
 const isInternalImport = (source: string, importerModule: Module): boolean => {
+  // Resolve the source the same way the module resolver would
+  const resolved = resolveModule(source, importerModule.id);
+
   for (const dep of importerModule.dependencies) {
     if (dep instanceof Module) {
-      // Check if the source resolves to this dependency
+      // Match by resolved ID or by source pattern
+      if (dep.id === resolved) {
+        return true;
+      }
       if (
         dep.id.endsWith(source) ||
         dep.id.includes(source.replace(/^\.\//, ""))
