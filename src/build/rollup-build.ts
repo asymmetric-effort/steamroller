@@ -6,6 +6,7 @@
  */
 
 import { mkdir, writeFile } from "node:fs/promises";
+import { readFileSync } from "node:fs";
 import { zstdEncode } from "./zstd-encoder.js";
 import { dirname, join, extname, posix, resolve } from "node:path";
 import type {
@@ -310,6 +311,13 @@ const renderSingleModule = (
   const ms = new MagicString(mod.code);
 
   if (mod.ast === null) {
+    if (!isEntry) {
+      // Strip export keywords for non-entry modules without AST (e.g., JSON loader output)
+      let code = mod.code;
+      code = code.replace(/^export\s+default\s+/gm, "var __default = ");
+      code = code.replace(/^export\s+/gm, "");
+      return code;
+    }
     return mod.code;
   }
 
@@ -337,7 +345,39 @@ const renderSingleModule = (
         string | undefined;
       if (!source) continue;
       if (isInternalImport(source, mod)) {
-        ms.remove(node.start, node.end);
+        // For JSON imports: inline the data as a const declaration
+        if (source.endsWith(".json")) {
+          const importDecl = node as {
+            specifiers: ReadonlyArray<{
+              local: { name: string };
+              type: string;
+            }>;
+          };
+          const defaultSpec = importDecl.specifiers.find(
+            (s) => s.type === "ImportDefaultSpecifier",
+          );
+          if (defaultSpec) {
+            const resolved = resolveModule(source, mod.id);
+            if (resolved) {
+              try {
+                const jsonData = readFileSync(resolved, "utf-8");
+                ms.overwrite(
+                  node.start,
+                  node.end,
+                  `const ${defaultSpec.local.name} = ${jsonData.trim()};`,
+                );
+              } catch {
+                ms.remove(node.start, node.end);
+              }
+            } else {
+              ms.remove(node.start, node.end);
+            }
+          } else {
+            ms.remove(node.start, node.end);
+          }
+        } else {
+          ms.remove(node.start, node.end);
+        }
       }
       // For ES format, external imports are kept as-is
     } else if (node.type === "ExportNamedDeclaration") {
