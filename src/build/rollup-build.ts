@@ -289,10 +289,8 @@ const renderSingleModule = (
   if (!isEntry && mod.id.includes("/node_modules/")) {
     let code = mod.code;
     // Remove multi-line import declarations: import { ... } from "..."
-    code = code.replace(
-      /import\s*\{[\s\S]*?\}\s*from\s*["'][^"']+["']\s*;?/g,
-      "",
-    );
+    // Use [^}]* instead of [\s\S]*? to avoid polynomial backtracking
+    code = code.replace(/import\s*\{[^}]*\}\s*from\s*["'][^"']+["']\s*;?/g, "");
     // Remove single-line default/namespace imports
     code = code.replace(
       /import\s+(?:\*\s+as\s+\w+|\w+)\s+from\s+["'][^"']+["']\s*;?/g,

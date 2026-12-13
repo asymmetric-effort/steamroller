@@ -29,8 +29,11 @@ export const parseSimpleXML = (source: string): Record<string, unknown> => {
   const result: Record<string, unknown> = {};
   // Strip XML declaration
   const stripped = source.replace(/<\?xml[^?]*\?>\s*/g, "");
-  // Strip comments
-  const noComments = stripped.replace(/<!--[\s\S]*?-->/g, "");
+  // Strip comments — loop to handle nested/residual patterns
+  let noComments = stripped;
+  while (noComments.includes("<!--")) {
+    noComments = noComments.replace(/<!--[\s\S]*?-->/g, "");
+  }
 
   const root = parseElement(noComments.trim(), 0);
   if (root) {

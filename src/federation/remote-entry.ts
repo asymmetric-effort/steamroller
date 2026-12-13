@@ -44,6 +44,16 @@ export const generateModuleMap = (
     return "var __federation_module_map__ = {};\n";
   }
 
+  // Validate keys and paths to prevent code injection
+  for (const [key, path] of entries) {
+    if (/[^\w./@\-]/.test(key)) {
+      throw new Error(`Invalid federation module key: ${key}`);
+    }
+    if (/[^\w./@\-]/.test(path)) {
+      throw new Error(`Invalid federation module path: ${path}`);
+    }
+  }
+
   const pathMap = entries
     .map(([key, path]) => `  ${JSON.stringify(key)}: ${JSON.stringify(path)}`)
     .join(",\n");
@@ -183,6 +193,13 @@ export const generateSharedInit = (
   const entries = Object.entries(shared);
   if (entries.length === 0) {
     return "";
+  }
+
+  // Validate keys to prevent code injection
+  for (const [key] of entries) {
+    if (/[^\w./@\-]/.test(key)) {
+      throw new Error(`Invalid shared dependency key: ${key}`);
+    }
   }
 
   const sharedPaths = entries

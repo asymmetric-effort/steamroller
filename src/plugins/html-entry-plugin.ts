@@ -117,15 +117,17 @@ export const htmlEntryPlugin = (options?: HtmlEntryOptions): Plugin => {
       }
 
       // Remove original <script type="module" src="..."> tags
-      html = html.replace(
-        /<script\s+[^>]*type\s*=\s*["']module["'][^>]*src\s*=\s*["'][^"']*["'][^>]*>\s*<\/script>/gi,
-        "",
-      );
-      // Also handle src before type
-      html = html.replace(
-        /<script\s+[^>]*src\s*=\s*["'][^"']*["'][^>]*type\s*=\s*["']module["'][^>]*>\s*<\/script>/gi,
-        "",
-      );
+      // Loop to handle any residual matches after replacement
+      const scriptTypeModuleRe =
+        /<script\s+[^>]*type\s*=\s*["']module["'][^>]*src\s*=\s*["'][^"']*["'][^>]*>\s*<\/script>/gi;
+      const scriptSrcTypeRe =
+        /<script\s+[^>]*src\s*=\s*["'][^"']*["'][^>]*type\s*=\s*["']module["'][^>]*>\s*<\/script>/gi;
+      while (scriptTypeModuleRe.test(html)) {
+        html = html.replace(scriptTypeModuleRe, "");
+      }
+      while (scriptSrcTypeRe.test(html)) {
+        html = html.replace(scriptSrcTypeRe, "");
+      }
 
       // Inject bundled JS before </body>
       const jsScripts = jsChunks
