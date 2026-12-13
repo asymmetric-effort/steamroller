@@ -13,6 +13,10 @@ coverage/
 # TypeScript build info
 *.tsbuildinfo
 
+# Stale compiled JS in src/ (tsc output belongs in dist/, not src/)
+src/**/*.js
+src/**/*.js.map
+
 # Environment variables
 .env
 .env.*

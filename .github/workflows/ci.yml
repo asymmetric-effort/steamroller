@@ -36,6 +36,14 @@ jobs:
         run: bun run typecheck
       - name: Lint (prettier --check)
         run: bun run lint
+      - name: Check no stale .js files in src/
+        run: |
+          STALE=$(find src/ -name "*.js" -not -path "*/node_modules/*" 2>/dev/null)
+          if [ -n "$STALE" ]; then
+            echo "ERROR: Stale compiled .js files found in src/ (tsc output belongs in dist/):"
+            echo "$STALE"
+            exit 1
+          fi
 
   # ── Stage 2: Build ──────────────────────────────────────────────────
   # Compiles TypeScript to dist/ and uploads the artifact for downstream jobs.
