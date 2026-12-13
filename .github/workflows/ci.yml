@@ -242,7 +242,7 @@ jobs:
           bun -e "Bun.serve({port:4202,fetch(req){const url=new URL(req.url);const p=url.pathname==='/'?'/index.html':url.pathname;try{return new Response(Bun.file('dist-steamroller-es2020'+p))}catch{return new Response(Bun.file('dist-steamroller-es2020/index.html'))}}})" &
           SERVER_PID=$!
           sleep 2
-          BASE_URL=http://localhost:4202 bun run playwright test e2e/pdv.playwright.ts --config=playwright.config.ts || EXIT=$?
+          BASE_URL=http://localhost:4202 bun run playwright test e2e/pdv-downlevel.playwright.ts --config=playwright.config.ts || EXIT=$?
           kill $SERVER_PID 2>/dev/null || true
           exit ${EXIT:-0}
 
