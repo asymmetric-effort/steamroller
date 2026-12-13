@@ -362,6 +362,8 @@ jobs:
           cd gh-pages
           rm -rf staging
           cp -r ../new-build staging
+          # SPA fallback: GitHub Pages serves 404.html for missing routes
+          cp staging/index.html staging/404.html
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add -A
@@ -386,7 +388,7 @@ jobs:
       - name: Run PDV tests against staging
         run: |
           cd website
-          BASE_URL=https://steamroller.asymmetric-effort.com/staging bun run playwright test
+          BASE_URL=https://steamroller.asymmetric-effort.com/staging/ bun run playwright test
 
   # ── Stage 6: Deploy to Production (tags only, after staging PDV) ────
   # Deploys the site build to the root of the gh-pages branch.
@@ -415,6 +417,8 @@ jobs:
           find . -maxdepth 1 -not -name staging -not -name .git -not -name . -exec rm -rf {} +
           # Copy new build to root
           cp -r ../new-build/* .
+          # SPA fallback: GitHub Pages serves 404.html for missing routes
+          cp index.html 404.html
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add -A
@@ -439,4 +443,4 @@ jobs:
       - name: Run PDV tests against production
         run: |
           cd website
-          BASE_URL=https://steamroller.asymmetric-effort.com bun run playwright test
+          BASE_URL=https://steamroller.asymmetric-effort.com/ bun run playwright test

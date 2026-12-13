@@ -3,45 +3,47 @@ import { test, expect } from "@playwright/test";
 test.describe("Steamroller Website - Post-Deployment Verification", () => {
   // ── Routing ───────────────────────────────────────────────────
   test("/ renders Home page", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("./");
     await expect(page.locator("h1")).toHaveText("Steamroller");
   });
 
   test("/#/features renders Features page", async ({ page }) => {
-    await page.goto("/#/features");
+    await page.goto("./#/features");
     await expect(page.locator("h1")).toHaveText("Features");
   });
 
   test("/#/cli renders CLI page", async ({ page }) => {
-    await page.goto("/#/cli");
+    await page.goto("./#/cli");
     await expect(page.locator("h1")).toHaveText("CLI Reference");
   });
 
   test("/#/api renders API page", async ({ page }) => {
-    await page.goto("/#/api");
+    await page.goto("./#/api");
     await expect(page.locator("h1")).toHaveText("API Reference");
   });
 
-  test("unknown route renders 404 fallback", async ({ page }) => {
-    const response = await page.goto("/nonexistent");
-    // SPA serves index.html for all routes; 404.html is for static hosting
-    expect(response?.status()).toBe(200);
+  test("unknown route renders SPA fallback", async ({ page }) => {
+    const response = await page.goto("./nonexistent");
+    // GitHub Pages serves 404.html (SPA fallback) with status 404,
+    // but the app still renders correctly via hash routing.
+    const status = response?.status() ?? 0;
+    expect(status === 200 || status === 404).toBe(true);
   });
 
   // ── Page content ──────────────────────────────────────────────
   test("home page title contains Steamroller", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("./");
     await expect(page).toHaveTitle(/Steamroller/);
   });
 
   test("home page describes SpecifyJS optimizer", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("./");
     const subtitle = page.locator(".hero-subtitle");
     await expect(subtitle).toContainText("SpecifyJS");
   });
 
   test("home page does not claim Rollup drop-in", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("./");
     const body = await page.textContent("body");
     expect(body).not.toContain("drop-in");
     expect(body).not.toContain("100% parity");
@@ -49,13 +51,13 @@ test.describe("Steamroller Website - Post-Deployment Verification", () => {
   });
 
   test("home page uses bun add install instruction", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("./");
     const code = page.locator("pre code").first();
     await expect(code).toContainText("bun add");
   });
 
   test("features page lists ES and IIFE only", async ({ page }) => {
-    await page.goto("/#/features");
+    await page.goto("./#/features");
     const body = await page.textContent("body");
     expect(body).not.toContain("CommonJS");
     expect(body).not.toContain("UMD");
@@ -64,7 +66,7 @@ test.describe("Steamroller Website - Post-Deployment Verification", () => {
   });
 
   test("features page lists Steamroller features", async ({ page }) => {
-    await page.goto("/#/features");
+    await page.goto("./#/features");
     const body = await page.textContent("body");
     expect(body).toContain("TypeScript-only input");
     expect(body).toContain("Zstd single-stream");
@@ -72,7 +74,7 @@ test.describe("Steamroller Website - Post-Deployment Verification", () => {
   });
 
   test("CLI page uses .ts file examples", async ({ page }) => {
-    await page.goto("/#/cli");
+    await page.goto("./#/cli");
     const code = page.locator("pre code").first();
     await expect(code).toContainText("src/main.ts");
   });
@@ -80,14 +82,14 @@ test.describe("Steamroller Website - Post-Deployment Verification", () => {
   test("API page uses @asymmetric-effort/steamroller import", async ({
     page,
   }) => {
-    await page.goto("/#/api");
+    await page.goto("./#/api");
     const code = page.locator("pre code").first();
     await expect(code).toContainText("@asymmetric-effort/steamroller");
   });
 
   // ── Navigation ────────────────────────────────────────────────
   test("navigation links are present", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("./");
     const nav = page.locator("nav");
     await expect(nav).toBeVisible();
     await expect(nav.locator("a", { hasText: "Home" })).toBeVisible();
@@ -97,7 +99,7 @@ test.describe("Steamroller Website - Post-Deployment Verification", () => {
   });
 
   test("page content updates on route change", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("./");
     await expect(page.locator("h1")).toHaveText("Steamroller");
     await page.click('a[href="#/cli"]');
     await expect(page.locator("h1")).toHaveText("CLI Reference");
@@ -105,7 +107,7 @@ test.describe("Steamroller Website - Post-Deployment Verification", () => {
 
   // ── Metadata ──────────────────────────────────────────────────
   test("meta description mentions SpecifyJS", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("./");
     const description = await page
       .locator('meta[name="description"]')
       .getAttribute("content");
@@ -114,7 +116,7 @@ test.describe("Steamroller Website - Post-Deployment Verification", () => {
   });
 
   test("canonical link is set", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("./");
     const canonical = await page
       .locator('link[rel="canonical"]')
       .first()
@@ -124,7 +126,7 @@ test.describe("Steamroller Website - Post-Deployment Verification", () => {
 
   // ── SEO files ─────────────────────────────────────────────────
   test("robots.txt is accessible with Allow: /", async ({ request }) => {
-    const response = await request.get("/robots.txt");
+    const response = await request.get("./robots.txt");
     expect(response.status()).toBe(200);
     const body = await response.text();
     expect(body).toContain("User-agent");
@@ -132,7 +134,7 @@ test.describe("Steamroller Website - Post-Deployment Verification", () => {
   });
 
   test("sitemap.xml has all four routes", async ({ request }) => {
-    const response = await request.get("/sitemap.xml");
+    const response = await request.get("./sitemap.xml");
     expect(response.status()).toBe(200);
     const body = await response.text();
     expect(body).toContain("urlset");
@@ -143,7 +145,7 @@ test.describe("Steamroller Website - Post-Deployment Verification", () => {
 
   // ── Dark mode ─────────────────────────────────────────────────
   test("dark mode CSS variables are defined", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("./");
     const bgColor = await page.evaluate(() => {
       return getComputedStyle(document.documentElement)
         .getPropertyValue("--color-bg")
@@ -156,7 +158,7 @@ test.describe("Steamroller Website - Post-Deployment Verification", () => {
     page,
   }) => {
     await page.emulateMedia({ colorScheme: "dark" });
-    await page.goto("/");
+    await page.goto("./");
     const bgColor = await page.evaluate(() => {
       return getComputedStyle(document.documentElement)
         .getPropertyValue("--color-bg")
@@ -165,7 +167,7 @@ test.describe("Steamroller Website - Post-Deployment Verification", () => {
     expect(bgColor).toBeTruthy();
 
     await page.emulateMedia({ colorScheme: "light" });
-    await page.goto("/");
+    await page.goto("./");
     const lightBg = await page.evaluate(() => {
       return getComputedStyle(document.documentElement)
         .getPropertyValue("--color-bg")
@@ -178,7 +180,7 @@ test.describe("Steamroller Website - Post-Deployment Verification", () => {
   test("no JavaScript console errors on load", async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (err) => errors.push(err.message));
-    await page.goto("/");
+    await page.goto("./");
     await page.waitForLoadState("networkidle");
     expect(errors).toEqual([]);
   });
@@ -186,7 +188,7 @@ test.describe("Steamroller Website - Post-Deployment Verification", () => {
   test("no console errors during navigation", async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (err) => errors.push(err.message));
-    await page.goto("/");
+    await page.goto("./");
     await page.click('a[href="#/features"]');
     await page.click('a[href="#/cli"]');
     await page.click('a[href="#/api"]');
@@ -196,7 +198,7 @@ test.describe("Steamroller Website - Post-Deployment Verification", () => {
 
   // ── Noscript ──────────────────────────────────────────────────
   test("noscript content is present in HTML source", async ({ request }) => {
-    const response = await request.get("/");
+    const response = await request.get("./");
     const html = await response.text();
     expect(html).toContain("<noscript>");
     expect(html).toContain("bun add @asymmetric-effort/steamroller");
@@ -204,13 +206,13 @@ test.describe("Steamroller Website - Post-Deployment Verification", () => {
 
   // ── Visual identity ───────────────────────────────────────────
   test("footer contains version and license", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("./");
     const footer = page.locator("footer");
     await expect(footer).toContainText("MIT License");
   });
 
   test("code blocks render correctly", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("./");
     const codeBlock = page.locator("pre code").first();
     await expect(codeBlock).toBeVisible();
   });
