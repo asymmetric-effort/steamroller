@@ -20,13 +20,11 @@ export const cjsFormat: FormatWrapper = {
     // Add "use strict" for CommonJS
     const strict = options.strict !== false ? '"use strict";\n\n' : "";
 
-    // Rewrite export statements to CommonJS
     let result = code;
 
-    // export default X → module.exports = X
+    // First: try regex-based rewriting for any remaining import/export statements
+    // (These may already be stripped by renderSingleModule in the concatenation pipeline)
     result = result.replace(/^export\s+default\s+/gm, "module.exports = ");
-
-    // export { name1, name2 } → exports.name1 = name1; exports.name2 = name2;
     result = result.replace(
       /^export\s+\{([^}]+)\}\s*;?\s*$/gm,
       (_match, names: string) => {
@@ -42,35 +40,64 @@ export const cjsFormat: FormatWrapper = {
           .join("\n");
       },
     );
-
-    // export const/let/var name = ... → const/let/var name = ...; exports.name = name;
     result = result.replace(/^export\s+(const|let|var)\s+(\w+)/gm, "$1 $2");
-
-    // export function name → function name + exports.name = name
     result = result.replace(/^export\s+(function|class)\s+(\w+)/gm, "$1 $2");
-
-    // Rewrite import statements to require()
-    // import { a, b } from "mod" → const { a, b } = require("mod")
     result = result.replace(
       /^import\s+\{([^}]+)\}\s+from\s+["']([^"']+)["']\s*;?$/gm,
       (_match, names: string, source: string) => {
         return `const {${names}} = require("${source}");`;
       },
     );
-
-    // import name from "mod" → const name = require("mod")
     result = result.replace(
       /^import\s+(\w+)\s+from\s+["']([^"']+)["']\s*;?$/gm,
       'const $1 = require("$2");',
     );
-
-    // import * as name from "mod" → const name = require("mod")
     result = result.replace(
       /^import\s+\*\s+as\s+(\w+)\s+from\s+["']([^"']+)["']\s*;?$/gm,
       'const $1 = require("$2");',
     );
 
-    return strict + result;
+    // Second: use structured bindings from FormatOptions to generate
+    // require() and exports.* statements. This is needed because the
+    // concatenation pipeline strips import/export statements from the code
+    // before the format wrapper runs, so regex-based rewriting finds nothing.
+    const importLines: string[] = [];
+    if (options.externalImports) {
+      for (const imp of options.externalImports) {
+        if (imp.imported === "default" || imp.imported === "*") {
+          importLines.push(`const ${imp.local} = require("${imp.source}");`);
+        } else {
+          importLines.push(
+            `const { ${imp.imported}${imp.imported !== imp.local ? `: ${imp.local}` : ""} } = require("${imp.source}");`,
+          );
+        }
+      }
+    }
+
+    const exportLines: string[] = [];
+    if (options.exportBindings) {
+      for (const exp of options.exportBindings) {
+        if (exp.exported === "default") {
+          // Skip default bindings with local name "default" — the value
+          // was already inlined by renderSingleModule or is an anonymous
+          // expression that can't be referenced by variable name.
+          // Named default exports (e.g. export default function foo) have
+          // local !== "default" and are handled normally.
+          if (exp.local !== "default") {
+            exportLines.push(`module.exports = ${exp.local};`);
+          }
+        } else {
+          exportLines.push(`exports.${exp.exported} = ${exp.local};`);
+        }
+      }
+    }
+
+    const prefix =
+      importLines.length > 0 ? importLines.join("\n") + "\n\n" : "";
+    const suffix =
+      exportLines.length > 0 ? "\n" + exportLines.join("\n") + "\n" : "";
+
+    return strict + prefix + result + suffix;
   },
 
   getExternalImportCode(bindings: ReadonlyArray<ImportBinding>): string {
