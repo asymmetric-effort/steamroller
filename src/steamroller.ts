@@ -505,6 +505,15 @@ export const rollup = async (
   let treeShakeResult: TreeShakeResult | undefined;
   const includedStatementsByModule = new Map<string, ReadonlySet<number>>();
 
+  if (finalOptions.treeshake === false) {
+    // When tree-shaking is disabled, mark all modules as included
+    for (const mod of graph.modules) {
+      if (mod instanceof Module) {
+        mod.isIncluded = true;
+      }
+    }
+  }
+
   if (finalOptions.treeshake !== false) {
     const tsOpts = finalOptions.treeshake;
     const modules = graph.modules.filter(
@@ -867,7 +876,8 @@ export const rollup = async (
     watchFiles,
     getTimings: finalOptions.perf ? () => ({}) : undefined,
     treeShakeResult,
-    includedStatementsByModule,
+    includedStatementsByModule:
+      finalOptions.treeshake !== false ? includedStatementsByModule : undefined,
     outputHookExecutor,
     inputOptions: finalOptions,
     fileEmitter,

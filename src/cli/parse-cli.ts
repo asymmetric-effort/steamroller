@@ -62,6 +62,7 @@ const BOOLEAN_FLAGS: ReadonlyArray<string> = [
   "silent",
   "quiet",
   "verbose",
+  "no-treeshake",
   "validate",
   "import-map",
   "strict",
@@ -184,6 +185,10 @@ export const parseCli = (args: ReadonlyArray<string>): ParseCliResult => {
 
   if (parsed["strict"] === true) {
     (inputOptions as Record<string, unknown>)["strict"] = true;
+  }
+
+  if (parsed["no-treeshake"] === true) {
+    (inputOptions as Record<string, unknown>)["treeshake"] = false;
   }
 
   const output = parsed["output"] as Record<string, unknown> | undefined;
