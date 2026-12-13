@@ -31,6 +31,7 @@ import { MagicString } from "../sourcemap/magic-string.js";
 import { concatenateModules } from "../codegen/concatenate.js";
 import type { RenderedModule as ConcatModule } from "../codegen/concatenate.js";
 import { resolveAllAddons, applyAddons } from "../codegen/addons.js";
+import { downlevelSyntax } from "../codegen/syntax-downlevel.js";
 import { defaultResolve as resolveModule } from "../module/resolve.js";
 import type { AddonValue } from "../codegen/addons.js";
 import { getFormatWrapper } from "../formats/index.js";
@@ -771,6 +772,11 @@ const generateSplitOutput = async (
     // Apply addons
     code = applyAddons(code, resolvedAddons);
 
+    // Apply syntax downleveling when target is set
+    if (options.target && options.target !== "esnext") {
+      code = downlevelSyntax(code, options.target);
+    }
+
     // Apply minification when compact or minify option is enabled
     const shouldMinifySplit =
       options.compact === true || options.minify === true;
@@ -1202,9 +1208,15 @@ const generatePreserveModulesOutput = async (
     // Apply addons
     const addonCodePM = applyAddons(wrappedCode, resolvedAddons);
 
+    // Apply syntax downleveling when target is set
+    const downleveledPM =
+      options.target && options.target !== "esnext"
+        ? downlevelSyntax(addonCodePM, options.target)
+        : addonCodePM;
+
     // Apply minification when compact or minify option is enabled
     const shouldMinifyPM = options.compact === true || options.minify === true;
-    const finalCode = shouldMinifyPM ? minify(addonCodePM) : addonCodePM;
+    const finalCode = shouldMinifyPM ? minify(downleveledPM) : downleveledPM;
 
     // Collect import sources (internal modules this module imports)
     const internalImportSources: Array<string> = [];
@@ -1535,9 +1547,15 @@ const generateOutput = async (
     });
     const addonCode = applyAddons(wrappedCode, resolvedAddons);
 
+    // Apply syntax downleveling when target is set
+    const downleveled =
+      options.target && options.target !== "esnext"
+        ? downlevelSyntax(addonCode, options.target)
+        : addonCode;
+
     // Apply minification when compact or minify option is enabled
     const shouldMinify = options.compact === true || options.minify === true;
-    const finalCode = shouldMinify ? minify(addonCode) : addonCode;
+    const finalCode = shouldMinify ? minify(downleveled) : downleveled;
 
     // Build module info record
     const modulesRecord: Record<string, OutputRenderedModule> = {};

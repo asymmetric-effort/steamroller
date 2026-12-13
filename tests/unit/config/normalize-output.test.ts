@@ -360,4 +360,31 @@ describe("normalizeOutputOptions", () => {
     );
     expect(result.indent).toBe("\t");
   });
+
+  it("defaults target to 'esnext'", () => {
+    const result = normalizeOutputOptions({}, getDefaultInputOptions());
+    expect(result.target).toBe("esnext");
+  });
+
+  it("accepts valid target values", () => {
+    for (const t of ["esnext", "es2022", "es2021", "es2020"]) {
+      const result = normalizeOutputOptions(
+        { target: t },
+        getDefaultInputOptions(),
+      );
+      expect(result.target).toBe(t);
+    }
+  });
+
+  it("throws on invalid target value", () => {
+    expect(() =>
+      normalizeOutputOptions({ target: "es3" }, getDefaultInputOptions()),
+    ).toThrow(/Invalid target.*es3/);
+  });
+
+  it("throws on invalid target with supported values listed", () => {
+    expect(() =>
+      normalizeOutputOptions({ target: "ie11" }, getDefaultInputOptions()),
+    ).toThrow(/esnext/);
+  });
 });

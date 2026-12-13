@@ -240,6 +240,7 @@ export const build = async (options: BuildOptions): Promise<BuildResult> => {
     dir: outdir,
     sourcemap: mapSourcemap(options.sourcemap),
     compact: options.minify === true,
+    target: options.target,
     banner: options.banner?.js,
     chunkFileNames: options.splitting ? options.chunkNames : undefined,
   };
