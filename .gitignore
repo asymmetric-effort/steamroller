@@ -29,3 +29,5 @@ coverage/
 *.swo
 package-lock.json
 build-manifest.json
+out/
+style.css

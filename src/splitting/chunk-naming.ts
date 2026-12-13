@@ -40,6 +40,8 @@ const getFormatExtension = (format: ModuleFormat): string => {
       return ".mjs";
     case "iife":
       return ".js";
+    case "cjs":
+      return ".cjs";
   }
 };
 

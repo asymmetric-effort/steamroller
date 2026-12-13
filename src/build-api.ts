@@ -22,7 +22,7 @@ import type {
 // ============================================================
 
 /** Supported esbuild-style output formats. */
-export type BuildFormat = "esm" | "iife";
+export type BuildFormat = "esm" | "iife" | "cjs";
 
 /** Supported esbuild-style platform targets. */
 export type BuildPlatform = "browser" | "node" | "neutral";
@@ -87,6 +87,10 @@ export interface BuildOptions {
   readonly splitting?: boolean;
   /** Naming pattern for generated chunks. Supports [name] and [hash] placeholders. */
   readonly chunkNames?: string;
+  /** Compile-time constant replacement. Keys are identifiers or dotted paths. */
+  readonly define?: Readonly<Record<string, string>>;
+  /** Whether to write output files to disk. Default: true. */
+  readonly write?: boolean;
 }
 
 // ============================================================
@@ -105,6 +109,8 @@ export const mapFormat = (format: BuildFormat | undefined): ModuleFormat => {
       return "es";
     case "iife":
       return "iife";
+    case "cjs":
+      return "cjs";
     default:
       return "es";
   }
@@ -202,11 +208,12 @@ export const build = async (options: BuildOptions): Promise<BuildResult> => {
   }
 
   // Translate to rollup InputOptions
-  const inputOptions: InputOptions = {
+  const inputOptions: InputOptions & Record<string, unknown> = {
     input,
     external: external as InputOptions["external"],
     plugins: plugins.length > 0 ? plugins : undefined,
     treeshake: options.bundle !== false,
+    ...(options.define ? { define: options.define } : {}),
     onLog: (_level, log) => {
       const rollupLog = log as RollupLog;
       warnings.push({
@@ -282,6 +289,17 @@ export const build = async (options: BuildOptions): Promise<BuildResult> => {
               ? encoder.encode(asset.source)
               : new Uint8Array(asset.source);
           outputFiles.push({ path: filePath, contents, text });
+        }
+      }
+
+      // Write output files to disk if write !== false (default: true)
+      if (options.write !== false && outputFiles.length > 0) {
+        const { mkdirSync, writeFileSync } = await import("node:fs");
+        const { dirname: dirnameFn } = await import("node:path");
+        for (const file of outputFiles) {
+          const dir = dirnameFn(file.path);
+          mkdirSync(dir, { recursive: true });
+          writeFileSync(file.path, file.contents);
         }
       }
 
