@@ -973,6 +973,7 @@ export interface NormalizedOutputOptions {
   readonly sourcemapIgnoreList: SourcemapIgnoreListOption;
   readonly sourcemapPathTransform: SourcemapPathTransformOption | undefined;
   readonly strict: boolean;
+  readonly target: string;
   readonly validate: boolean;
   readonly virtualDirname: string;
   readonly base: string;

@@ -85,6 +85,7 @@ const STRING_FLAGS: ReadonlyArray<string> = [
   "outro",
   "environment",
   "analyze",
+  "target",
 ];
 
 /** Flags that accumulate into arrays. */
@@ -263,6 +264,11 @@ export const parseCli = (args: ReadonlyArray<string>): ParseCliResult => {
   if (parsed["interop"]) {
     (outputOptions as Record<string, unknown>)["interop"] = parsed[
       "interop"
+    ] as string;
+  }
+  if (parsed["target"]) {
+    (outputOptions as Record<string, unknown>)["target"] = parsed[
+      "target"
     ] as string;
   }
 

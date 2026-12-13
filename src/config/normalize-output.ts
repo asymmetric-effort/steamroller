@@ -209,6 +209,18 @@ export const normalizeOutputOptions = (
     );
   }
 
+  // Validate target
+  const VALID_TARGETS = ["esnext", "es2022", "es2021", "es2020"];
+  const target = options.target ?? "esnext";
+  if (!VALID_TARGETS.includes(target)) {
+    throw Object.assign(
+      new Error(
+        `Invalid target: "${target}". Expected one of: ${VALID_TARGETS.join(", ")}`,
+      ),
+      { code: INVALID_OPTION },
+    );
+  }
+
   // Validate dir/file mutual exclusion
   if (options.dir && options.file) {
     throw Object.assign(
@@ -279,6 +291,7 @@ export const normalizeOutputOptions = (
       (options.sourcemapPathTransform as
         SourcemapPathTransformOption | undefined) ?? undefined,
     strict: options.strict ?? true,
+    target,
     validate: options.validate ?? false,
     virtualDirname: options.virtualDirname ?? "__virtual__",
     base: options.base ?? "/",

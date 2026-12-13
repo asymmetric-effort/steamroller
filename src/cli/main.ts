@@ -39,6 +39,7 @@ Options:
   --name <name>           Name for IIFE/UMD
   --globals <pairs>       Global variable names (e.g., jquery:jQuery)
   --external <ids>        External module IDs
+  --target <target>       ECMAScript target (es2020, es2021, es2022, esnext)
   --analyze [format]      Analyze bundle (text, json, html)
   --import-map            Generate importmap.json alongside output
   --strict                Treat any/cast/unchecked as errors (strict mode)

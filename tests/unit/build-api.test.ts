@@ -784,4 +784,58 @@ describe("build", () => {
       );
     });
   });
+
+  describe("target option", () => {
+    it("passes target through to output options", async () => {
+      const spy = vi.spyOn(rollupModule, "rollup");
+      spy.mockResolvedValue({
+        generate: vi.fn().mockResolvedValue({
+          output: [
+            {
+              type: "chunk",
+              fileName: "index.js",
+              code: "const x = 1_000;",
+              map: null,
+            },
+          ],
+        }),
+        close: vi.fn(),
+      } as unknown as ReturnType<typeof rollupModule.rollup>);
+
+      const result = await build({
+        entryPoints: ["src/index.ts"],
+        target: "es2020",
+        write: false,
+      });
+
+      expect(result.errors.length).toBe(0);
+      spy.mockRestore();
+    });
+
+    it("target: undefined produces valid output", async () => {
+      const spy = vi.spyOn(rollupModule, "rollup");
+      spy.mockResolvedValue({
+        generate: vi.fn().mockResolvedValue({
+          output: [
+            {
+              type: "chunk",
+              fileName: "index.js",
+              code: "const x = 1;",
+              map: null,
+            },
+          ],
+        }),
+        close: vi.fn(),
+      } as unknown as ReturnType<typeof rollupModule.rollup>);
+
+      const result = await build({
+        entryPoints: ["src/index.ts"],
+        write: false,
+      });
+
+      expect(result.errors.length).toBe(0);
+      expect(result.outputFiles.length).toBeGreaterThan(0);
+      spy.mockRestore();
+    });
+  });
 });

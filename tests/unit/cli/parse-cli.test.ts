@@ -247,4 +247,19 @@ describe("parseCli", () => {
     const result = parseCli(["--silent"]);
     expect(result.inputOptions.input).toBeUndefined();
   });
+
+  it("should parse --target flag", () => {
+    const result = parseCli(["--target", "es2020", "--input", "src/main.ts"]);
+    expect(result.outputOptions.target).toBe("es2020");
+  });
+
+  it("should pass target through to output options", () => {
+    const result = parseCli(["--target", "es2022", "-i", "src/main.ts"]);
+    expect(result.outputOptions.target).toBe("es2022");
+  });
+
+  it("should not set target when flag not provided", () => {
+    const result = parseCli(["--input", "src/main.ts"]);
+    expect(result.outputOptions.target).toBeUndefined();
+  });
 });
