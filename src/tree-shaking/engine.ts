@@ -493,7 +493,7 @@ export const treeShake = (
 
     // After tracing, check if any newly included binding's statements
     // need to be included (for statements that declare included bindings)
-    for (const [, info] of moduleInfos) {
+    for (const [mod, info] of moduleInfos) {
       for (let i = 0; i < info.statements.length; i++) {
         const stmt = info.statements[i];
         if (stmt.isIncluded) {
@@ -506,6 +506,22 @@ export const treeShake = (
               changed = true;
             }
             break;
+          }
+        }
+      }
+
+      // When a module is newly included, queue ALL its import bindings
+      // for cross-module tracing. This ensures transitive imports are followed.
+      if (mod.isIncluded) {
+        for (let i = 0; i < info.bindings.length; i++) {
+          const b = info.bindings[i];
+          if (b.kind === "import" && !b.isIncluded) {
+            // Check if this import is actually used in the module
+            if (b.references.length > 0) {
+              if (includeBinding(b, worklist)) {
+                changed = true;
+              }
+            }
           }
         }
       }
