@@ -173,12 +173,25 @@ const markEntryExports = (
     }
 
     const isWildcard = exportNames.includes("*");
+    // If entry has no exports (side-effect-only entry), include ALL bindings
+    const isNoExportEntry = exportNames.length === 0;
 
     for (let i = 0; i < info.bindings.length; i++) {
       const binding = info.bindings[i];
-      if (isWildcard || exportNames.includes(binding.name)) {
+      if (isNoExportEntry || isWildcard || exportNames.includes(binding.name)) {
         includeBinding(binding, worklist);
       }
+    }
+
+    // For side-effect-only entries, include all statements
+    if (isNoExportEntry) {
+      for (let i = 0; i < info.statements.length; i++) {
+        includeStatement(info.statements[i]);
+        for (let j = 0; j < info.statements[i].declaredBindings.length; j++) {
+          includeBinding(info.statements[i].declaredBindings[j], worklist);
+        }
+      }
+      mod.isIncluded = true;
     }
   }
 };
@@ -215,7 +228,122 @@ const traceReferences = (
     }
   }
 
+  // Cross-module import tracing: if this binding is an import, include
+  // the corresponding export in the imported module.
+  if (binding.kind === "import") {
+    const importNode = binding.node as unknown as {
+      type: string;
+      imported?: { name: string };
+      local?: { name: string };
+    };
+    // Find the ImportDeclaration parent to get the source module
+    const bindingModule = findModuleForBinding(binding, moduleInfos);
+    if (bindingModule) {
+      const importedName =
+        importNode.imported?.name ?? importNode.local?.name ?? binding.name;
+      // Find the target module by looking at import declarations
+      const targetModule = findImportTarget(
+        bindingModule,
+        binding.name,
+        importedName,
+        moduleInfos,
+      );
+      if (targetModule) {
+        const targetInfo = moduleInfos.get(targetModule);
+        if (targetInfo) {
+          // Include the exported binding in the target module
+          for (let j = 0; j < targetInfo.bindings.length; j++) {
+            const tb = targetInfo.bindings[j];
+            if (tb.name === importedName && !tb.isIncluded) {
+              if (includeBinding(tb, worklist)) {
+                changed = true;
+              }
+            }
+          }
+          // Also mark the target module as included
+          if (!targetModule.isIncluded) {
+            targetModule.isIncluded = true;
+            changed = true;
+          }
+        }
+      }
+    }
+  }
+
   return changed;
+};
+
+/** Find the Module that contains a given binding. */
+const findModuleForBinding = (
+  binding: Binding,
+  moduleInfos: ReadonlyMap<Module, ModuleBindingInfo>,
+): Module | null => {
+  for (const [mod, info] of moduleInfos) {
+    for (let i = 0; i < info.bindings.length; i++) {
+      if (info.bindings[i] === binding) return mod;
+    }
+  }
+  return null;
+};
+
+/** Find the target Module for an import binding. */
+const findImportTarget = (
+  sourceModule: Module,
+  localName: string,
+  importedName: string,
+  moduleInfos: ReadonlyMap<Module, ModuleBindingInfo>,
+): Module | null => {
+  // Look through the source module's import declarations in its AST
+  // to find which module the import comes from, then match it to a
+  // Module in the graph by ID.
+  if (!sourceModule.ast) return null;
+  const body = (
+    sourceModule.ast as unknown as {
+      body: ReadonlyArray<{
+        type: string;
+        source?: { value: string };
+        specifiers?: ReadonlyArray<{ local: { name: string } }>;
+      }>;
+    }
+  ).body;
+  for (let i = 0; i < body.length; i++) {
+    const stmt = body[i];
+    if (stmt.type !== "ImportDeclaration" || !stmt.source) continue;
+    const specifiers = stmt.specifiers ?? [];
+    for (let j = 0; j < specifiers.length; j++) {
+      if (specifiers[j].local.name === localName) {
+        // Found the import — resolve the source relative to the module
+        const importSource = stmt.source.value;
+        const { resolve, dirname } =
+          require("node:path") as typeof import("node:path");
+        const sourceDir = dirname(sourceModule.id);
+        // For relative imports, resolve against the source module's directory
+        if (importSource.startsWith(".")) {
+          const resolved = resolve(sourceDir, importSource);
+          for (const [mod] of moduleInfos) {
+            // Match with or without extension
+            if (
+              mod.id === resolved ||
+              mod.id === resolved + ".ts" ||
+              mod.id === resolved + ".tsx" ||
+              mod.id === resolved + ".js" ||
+              mod.id.startsWith(resolved + "/index")
+            ) {
+              return mod;
+            }
+          }
+        } else {
+          // Bare specifier — match by package path
+          for (const [mod] of moduleInfos) {
+            if (mod.id.includes(importSource.replace(/^@/, ""))) {
+              return mod;
+            }
+          }
+        }
+      }
+    }
+  }
+  return null;
 };
 
 // ============================================================
