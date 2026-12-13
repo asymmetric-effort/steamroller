@@ -332,10 +332,13 @@ jobs:
 
   # ── Stage 5: Deploy to /staging/ ────────────────────────────────────
   # Copies the site build to /staging/ on the gh-pages branch.
+  # Runs on main pushes and tagged builds (not PRs).
   deploy:
     name: Deploy to Staging
     needs: build-site
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    if: |
+      (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) &&
+      github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
@@ -356,3 +359,76 @@ jobs:
           git add -A
           git diff --cached --quiet && echo "No changes" || git commit -m "Deploy staging from ${{ github.sha }}"
           git push origin gh-pages
+
+  # ── Stage 5b: Staging PDV ──────────────────────────────────────────
+  # Runs website Playwright tests against the staging deployment.
+  staging-pdv:
+    name: Staging PDV
+    needs: deploy
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - uses: asymmetric-effort/actions/actions/setup-bun@b9346f850c6159e6c7d5121f1b54bb378b8220c7 # main (broken-pipe fix)
+        with:
+          bun-version: latest
+      - name: Install website dependencies
+        run: cd website && bun install
+      - name: Install Playwright browsers
+        run: cd website && bun run playwright install --with-deps chromium
+      - name: Run PDV tests against staging
+        run: |
+          cd website
+          BASE_URL=https://steamroller.asymmetric-effort.com/staging bun run playwright test
+
+  # ── Stage 6: Deploy to Production (tags only, after staging PDV) ────
+  # Deploys the site build to the root of the gh-pages branch.
+  # Only runs on tagged builds after staging PDV passes.
+  deploy-production:
+    name: Deploy Production Site
+    needs: [staging-pdv, publish]
+    if: |
+      always() &&
+      startsWith(github.ref, 'refs/tags/v') &&
+      needs.staging-pdv.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          ref: gh-pages
+          path: gh-pages
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site-build
+          path: new-build
+      - name: Deploy to production (root of gh-pages)
+        run: |
+          cd gh-pages
+          # Remove all files except staging/ and .git/
+          find . -maxdepth 1 -not -name staging -not -name .git -not -name . -exec rm -rf {} +
+          # Copy new build to root
+          cp -r ../new-build/* .
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet && echo "No changes" || git commit -m "Deploy production from ${{ github.ref_name }} (${{ github.sha }})"
+          git push origin gh-pages
+
+  # ── Stage 6b: Production PDV ───────────────────────────────────────
+  # Runs website Playwright tests against the production deployment.
+  production-pdv:
+    name: Production PDV
+    needs: deploy-production
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - uses: asymmetric-effort/actions/actions/setup-bun@b9346f850c6159e6c7d5121f1b54bb378b8220c7 # main (broken-pipe fix)
+        with:
+          bun-version: latest
+      - name: Install website dependencies
+        run: cd website && bun install
+      - name: Install Playwright browsers
+        run: cd website && bun run playwright install --with-deps chromium
+      - name: Run PDV tests against production
+        run: |
+          cd website
+          BASE_URL=https://steamroller.asymmetric-effort.com bun run playwright test
