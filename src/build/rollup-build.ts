@@ -275,10 +275,10 @@ const renderSingleModule = (
   format: ModuleFormat,
   includedStatements?: ReadonlySet<number>,
 ): string => {
-  // Use text-based import/export stripping for all non-entry modules.
-  // AST-based MagicString edits have boundary issues that cause stray
-  // syntax artifacts and broken references.
-  if (!isEntry) {
+  // Use text-based import/export stripping for node_modules.
+  // Pre-compiled JS has AST boundary issues that cause stray artifacts.
+  // App code uses AST-based processing to support tree-shaking.
+  if (!isEntry && mod.id.includes("/node_modules/")) {
     let code = mod.code;
     // Remove multi-line import declarations: import { ... } from "..."
     code = code.replace(

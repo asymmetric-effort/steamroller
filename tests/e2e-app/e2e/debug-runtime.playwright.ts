@@ -19,7 +19,11 @@ test("capture all runtime errors from steamroller bundle", async ({ page }) => {
 
   const title = await page.title();
   const bodyHTML = await page.locator("body").innerHTML();
-  const h1 = await page.locator("h1").first().textContent().catch(() => null);
+  const h1 = await page
+    .locator("h1")
+    .first()
+    .textContent()
+    .catch(() => null);
 
   console.log("=== Page Title ===");
   console.log(title);

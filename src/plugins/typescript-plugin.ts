@@ -588,31 +588,44 @@ const stripTypeAnnotations = (code: string): string => {
       // NOT an object property value like { component: Home, exact: true }
       const baseType = typeText.split(/[|&<\[.]/)[0];
 
-      // Check if this is inside an object literal — count unmatched { before this position.
-      // If the brace depth is > 0, this is likely a property value, not a type annotation.
+      // Skip stripping if this looks like an object property value.
+      // Object properties have the pattern: "  key: Value," on their own line
+      // (indented, no declaration keyword like var/const/let/function).
+      // Type annotations appear in: function params, variable declarations,
+      // return types — which always have declaration keywords nearby.
       const matchIdx = result.lastIndexOf(match);
       if (matchIdx > 0) {
-        let braceDepth = 0;
-        let parenDepth = 0;
-        for (let k = 0; k < matchIdx; k++) {
-          const ch = result[k];
-          if (ch === "{") braceDepth++;
-          else if (ch === "}") braceDepth--;
-          else if (ch === "(") parenDepth++;
-          else if (ch === ")") parenDepth--;
+        let lineStart = matchIdx;
+        while (lineStart > 0 && result[lineStart - 1] !== "\n") lineStart--;
+        const lineBeforeMatch = result.substring(lineStart, matchIdx);
+        const trimmedBefore = lineBeforeMatch.trim();
+        // If the line before our match is empty or just whitespace, and
+        // the ident is the first token on the line — this is likely
+        // an object property (e.g., "  component: Home,")
+        if (
+          trimmedBefore === "" &&
+          !/\b(?:var|let|const|function|class|return|throw|new|typeof|yield|await)\b/.test(
+            lineBeforeMatch,
+          )
+        ) {
+          return match; // Object property — don't strip
         }
-        // If inside braces (object literal or class body) but not inside parens
-        // deeper than the braces, skip stripping.
-        // Exception: if inside function params (parenDepth > 0 and this is a param type)
-        if (braceDepth > 0) {
-          // Check if we're in a function parameter context (braces from function body)
-          // by looking for "function" or "=>" nearby. If not, it's an object literal.
-          const nearby = result.substring(
-            Math.max(0, matchIdx - 100),
-            matchIdx,
-          );
-          if (!/\bfunction\b.*\(|\)\s*\{|\)\s*=>/.test(nearby)) {
-            return match; // Inside object literal — don't strip
+        // Also check: if preceded by comma inside braces (not parens)
+        // (e.g., "{ path: "/", component: Home, exact: true }")
+        if (/,\s*$/.test(lineBeforeMatch)) {
+          // Count parens and braces to determine if we're in { } or ( )
+          let pDepth = 0;
+          let bDepth = 0;
+          for (let k = lineStart; k < matchIdx; k++) {
+            const ch = result[k];
+            if (ch === "(") pDepth++;
+            else if (ch === ")") pDepth--;
+            else if (ch === "{") bDepth++;
+            else if (ch === "}") bDepth--;
+          }
+          // Only skip if inside braces (object)
+          if (bDepth > 0) {
+            return match; // After comma in object literal — don't strip
           }
         }
       }
