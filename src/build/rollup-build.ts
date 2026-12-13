@@ -288,16 +288,39 @@ const renderSingleModule = (
   // App code uses AST-based processing to support tree-shaking.
   if (!isEntry && mod.id.includes("/node_modules/")) {
     let code = mod.code;
-    // Remove multi-line import declarations: import { ... } from "..."
-    // Use [^}]* instead of [\s\S]*? to avoid polynomial backtracking
-    code = code.replace(/import\s*\{[^}]*\}\s*from\s*["'][^"']+["']\s*;?/g, "");
-    // Remove single-line default/namespace imports
-    code = code.replace(
-      /import\s+(?:\*\s+as\s+\w+|\w+)\s+from\s+["'][^"']+["']\s*;?/g,
-      "",
-    );
-    // Remove bare side-effect imports
-    code = code.replace(/import\s+["'][^"']+["']\s*;?/g, "");
+    // Remove import declarations line by line to avoid polynomial regex.
+    // Split on lines, filter out import lines, rejoin.
+    const lines = code.split("\n");
+    const filtered: string[] = [];
+    let inImportBlock = false;
+    for (const line of lines) {
+      const trimmed = line.trim();
+      // Detect start of multi-line import: "import {"
+      if (
+        !inImportBlock &&
+        /^import\s*\{/.test(trimmed) &&
+        !trimmed.includes("}")
+      ) {
+        inImportBlock = true;
+        continue;
+      }
+      // Inside multi-line import block — skip until closing "} from"
+      if (inImportBlock) {
+        if (trimmed.includes("}")) {
+          inImportBlock = false;
+        }
+        continue;
+      }
+      // Single-line imports: import { ... } from "...", import X from "...", import "..."
+      if (/^import\s/.test(trimmed) && /from\s+["']/.test(trimmed)) {
+        continue;
+      }
+      if (/^import\s+["']/.test(trimmed)) {
+        continue;
+      }
+      filtered.push(line);
+    }
+    code = filtered.join("\n");
     // Strip export keywords from declarations
     code = code.replace(/^export\s+(const|let|var|function|class)\b/gm, "$1");
     code = code.replace(/^export\s+default\s+/gm, "");
