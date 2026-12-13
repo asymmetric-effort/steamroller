@@ -29,8 +29,9 @@ describe("formats/index", () => {
       expect(getFormatWrapper("")).toBeUndefined();
     });
 
-    it('should return undefined for removed "cjs" format', () => {
-      expect(getFormatWrapper("cjs")).toBeUndefined();
+    it('should return cjsFormat for "cjs" format', () => {
+      expect(getFormatWrapper("cjs")).toBeDefined();
+      expect(getFormatWrapper("cjs")?.wrapChunk).toBeDefined();
     });
 
     it('should return undefined for removed "umd" format', () => {

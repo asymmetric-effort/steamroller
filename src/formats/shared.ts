@@ -79,6 +79,7 @@ export const getFileExtension = (format: ModuleFormat): string => {
   const extensionMap: Readonly<Record<ModuleFormat, string>> = {
     es: ".mjs",
     iife: ".js",
+    cjs: ".cjs",
   };
   return extensionMap[format];
 };

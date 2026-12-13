@@ -1,7 +1,6 @@
 /**
  * @module formats
  * @description Barrel export and format dispatcher for output format wrappers.
- * Steamroller supports ES module and IIFE output formats only.
  */
 
 export type {
@@ -21,14 +20,16 @@ export {
 
 export { esFormat } from "./es.js";
 export { iifeFormat } from "./iife.js";
+export { cjsFormat } from "./cjs.js";
 
 import { esFormat } from "./es.js";
 import { iifeFormat } from "./iife.js";
+import { cjsFormat } from "./cjs.js";
 import type { FormatWrapper } from "./shared.js";
 
 /**
  * Returns the appropriate format wrapper for the given format string.
- * @param format - The module format identifier ("es" or "iife")
+ * @param format - The module format identifier ("es", "iife", or "cjs")
  * @returns The format wrapper or undefined if the format is unknown
  */
 export const getFormatWrapper = (format: string): FormatWrapper | undefined => {
@@ -37,6 +38,8 @@ export const getFormatWrapper = (format: string): FormatWrapper | undefined => {
       return esFormat;
     case "iife":
       return iifeFormat;
+    case "cjs":
+      return cjsFormat;
     default:
       return undefined;
   }

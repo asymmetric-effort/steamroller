@@ -28,7 +28,7 @@ import { INVALID_OPTION } from "../utils/error-codes.js";
 import { dtsPlugin } from "../plugins/dts-plugin.js";
 
 /** Valid module format values for validation. */
-const VALID_FORMATS: ReadonlyArray<ModuleFormat> = ["es", "iife"];
+const VALID_FORMATS: ReadonlyArray<ModuleFormat> = ["es", "iife", "cjs"];
 
 /**
  * Normalize interop option into function form.

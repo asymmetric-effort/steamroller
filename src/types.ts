@@ -100,7 +100,7 @@ export type SourceMapInput =
 // ============================================================
 
 /** Supported output module formats. */
-export type ModuleFormat = "es" | "iife";
+export type ModuleFormat = "es" | "iife" | "cjs";
 
 /** Interop mode for CJS/ESM boundary handling. */
 export type InteropType =
