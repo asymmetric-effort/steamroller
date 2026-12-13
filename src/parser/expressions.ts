@@ -1130,8 +1130,13 @@ const parseObjectProperty = (lexer: Lexer): AST.Property => {
       lexer.is(TokenType.Identifier) ||
       lexer.is(TokenType.LeftBracket) ||
       lexer.is(TokenType.Star) ||
-      lexer.is(TokenType.String) ||
-      lexer.is(TokenType.Number)
+      lexer.is(TokenType.StringLiteral) ||
+      lexer.is(TokenType.NumericLiteral) ||
+      lexer.is(TokenType.Get) ||
+      lexer.is(TokenType.Set) ||
+      lexer.is(TokenType.From) ||
+      lexer.is(TokenType.As) ||
+      lexer.is(TokenType.Of)
     ) {
       isAsync = true;
       // Continue — next call to parsePropertyKey will get the actual key
