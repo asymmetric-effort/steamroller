@@ -23,11 +23,15 @@ import type {
   NormalizedOutputOptions,
   RenderedChunk,
   OutputBundle,
+  ExistingRawSourceMap,
 } from "../types.js";
 import { normalizeOutputOptions } from "../config/normalize-output.js";
 import { Module } from "../module/Module.js";
 import { ExternalModule } from "../module/ExternalModule.js";
 import { MagicString } from "../sourcemap/magic-string.js";
+import type { SourceMapData } from "../sourcemap/magic-string.js";
+import { generateSourcemapOutput } from "../sourcemap/output.js";
+import type { SourcemapOutputOptions } from "../sourcemap/output.js";
 import { concatenateModules } from "../codegen/concatenate.js";
 import type { RenderedModule as ConcatModule } from "../codegen/concatenate.js";
 import { resolveAllAddons, applyAddons } from "../codegen/addons.js";
@@ -269,14 +273,16 @@ const getExportBindings = (mod: Module): ReadonlyArray<ExportBinding> => {
  * @param isEntry - Whether this module is the entry point
  * @param format - The output format
  * @param includedStatements - Optional set of statement indices that tree-shaking included
- * @returns The rendered code string
+ * @param generateMap - Whether to generate a source map
+ * @returns The rendered code and optional source map
  */
 const renderSingleModule = (
   mod: Module,
   isEntry: boolean,
   format: ModuleFormat,
   includedStatements?: ReadonlySet<number>,
-): string => {
+  generateMap: boolean = false,
+): { code: string; map: SourceMapData | null } => {
   // Use text-based import/export stripping for node_modules.
   // Pre-compiled JS has AST boundary issues that cause stray artifacts.
   // App code uses AST-based processing to support tree-shaking.
@@ -306,7 +312,7 @@ const renderSingleModule = (
       /^export\s+\*\s*(as\s+\w+\s+)?from\s+["'][^"']+["']\s*;?\s*$/gm,
       "",
     );
-    return code;
+    return { code, map: null };
   }
 
   const ms = new MagicString(mod.code);
@@ -317,9 +323,9 @@ const renderSingleModule = (
       let code = mod.code;
       code = code.replace(/^export\s+default\s+/gm, "var __default = ");
       code = code.replace(/^export\s+/gm, "");
-      return code;
+      return { code, map: null };
     }
-    return mod.code;
+    return { code: mod.code, map: null };
   }
 
   const body = mod.ast.body;
@@ -436,7 +442,11 @@ const renderSingleModule = (
     }
   }
 
-  return ms.toString().trim();
+  const code = ms.toString().trim();
+  const map = generateMap
+    ? ms.generateMap({ source: mod.id, includeContent: true })
+    : null;
+  return { code, map };
 };
 
 /**
@@ -583,6 +593,7 @@ const generateSplitOutput = async (
     externalImports: ReadonlyArray<ImportBinding>;
     externalImportSources: Array<string>;
     importedBindingsRecord: Record<string, Array<string>>;
+    sourceMap?: ExistingRawSourceMap | null;
   }> = [];
 
   for (let ci = 0; ci < chunkEntries.length; ci++) {
@@ -636,14 +647,21 @@ const generateSplitOutput = async (
 
       const isModEntry = mod === facadeModule;
       const modStatements = state.includedStatementsByModule?.get(mod.id);
+      const shouldMap =
+        options.sourcemap !== false && options.sourcemap !== undefined;
       const rendered = renderSingleModule(
         mod,
         isModEntry,
         format,
         modStatements,
+        shouldMap,
       );
-      if (rendered.length > 0) {
-        chunkRenderedModules.push({ id: mod.id, code: rendered });
+      if (rendered.code.length > 0) {
+        chunkRenderedModules.push({
+          id: mod.id,
+          code: rendered.code,
+          map: rendered.map,
+        });
       }
     }
 
@@ -696,6 +714,8 @@ const generateSplitOutput = async (
       externalImports,
       externalImportSources,
       importedBindingsRecord,
+      sourceMap:
+        (concatenated.sourceMap as ExistingRawSourceMap | null) ?? null,
     });
   }
 
@@ -854,12 +874,31 @@ const generateSplitOutput = async (
       chunkCode = renderChunkResult.code;
     }
 
+    // Apply source map output mode (inline/hidden/normal)
+    let finalChunkCode = chunkCode;
+    let chunkMap: ExistingRawSourceMap | null = null;
+    let chunkMapFileName: string | null = null;
+    if (rc.sourceMap && options.sourcemap) {
+      const smOptions: SourcemapOutputOptions = {
+        mode: options.sourcemap as boolean | "inline" | "hidden",
+        file: chunkFileName,
+      };
+      const smResult = generateSourcemapOutput(
+        rc.sourceMap,
+        chunkCode,
+        smOptions,
+      );
+      finalChunkCode = smResult.code;
+      chunkMap = smResult.map;
+      chunkMapFileName = smResult.mapFileName;
+    }
+
     const chunk: OutputChunk = {
       ...renderedChunkInfo,
-      code: chunkCode,
+      code: finalChunkCode,
       preliminaryFileName: chunkFileName,
-      sourcemapFileName: null,
-      map: null,
+      sourcemapFileName: chunkMapFileName,
+      map: chunkMap,
     };
 
     outputChunks.push(chunk);
@@ -978,11 +1017,12 @@ const renderPreserveModule = (
   moduleOutputPaths: ReadonlyMap<string, string>,
   thisOutputPath: string,
   includedStatements?: ReadonlySet<number>,
-): string => {
+  generateMap: boolean = false,
+): { code: string; map: SourceMapData | null } => {
   const ms = new MagicString(mod.code);
 
   if (mod.ast === null) {
-    return mod.code;
+    return { code: mod.code, map: null };
   }
 
   const body = mod.ast.body;
@@ -1064,7 +1104,11 @@ const renderPreserveModule = (
     }
   }
 
-  return ms.toString().trim();
+  const code = ms.toString().trim();
+  const map = generateMap
+    ? ms.generateMap({ source: mod.id, includeContent: true })
+    : null;
+  return { code, map };
 };
 
 /**
@@ -1161,13 +1205,18 @@ const generatePreserveModulesOutput = async (
 
     // Render the module preserving import/export statements
     const modStatements = state.includedStatementsByModule?.get(mod.id);
-    const renderedCode = renderPreserveModule(
+    const shouldMapPM =
+      options.sourcemap !== false && options.sourcemap !== undefined;
+    const renderResult = renderPreserveModule(
       mod,
       format,
       moduleOutputPaths,
       outputPath,
       modStatements,
+      shouldMapPM,
     );
+    const renderedCode = renderResult.code;
+    const renderedMap = renderResult.map;
 
     // Collect external imports
     const externalImports = getExternalImportBindings(mod);
@@ -1283,12 +1332,31 @@ const generatePreserveModulesOutput = async (
       chunkCode = renderChunkResult.code;
     }
 
+    // Apply source map output mode
+    let finalChunkCodePM = chunkCode;
+    let chunkMapPM: ExistingRawSourceMap | null = null;
+    let chunkMapFileNamePM: string | null = null;
+    if (renderedMap && options.sourcemap) {
+      const smOptions: SourcemapOutputOptions = {
+        mode: options.sourcemap as boolean | "inline" | "hidden",
+        file: outputPath,
+      };
+      const smResult = generateSourcemapOutput(
+        renderedMap as ExistingRawSourceMap,
+        chunkCode,
+        smOptions,
+      );
+      finalChunkCodePM = smResult.code;
+      chunkMapPM = smResult.map;
+      chunkMapFileNamePM = smResult.mapFileName;
+    }
+
     const chunk: OutputChunk = {
       ...renderedChunkInfo,
-      code: chunkCode,
+      code: finalChunkCodePM,
       preliminaryFileName: outputPath,
-      sourcemapFileName: null,
-      map: null,
+      sourcemapFileName: chunkMapFileNamePM,
+      map: chunkMapPM,
     };
 
     outputChunks.push(chunk);
@@ -1489,11 +1557,20 @@ const generateOutput = async (
 
       const isEntry = mod === entryModule;
       const modStatements = state.includedStatementsByModule?.get(mod.id);
-      const rendered = renderSingleModule(mod, isEntry, format, modStatements);
-      if (rendered.length > 0) {
+      const shouldMap =
+        options.sourcemap !== false && options.sourcemap !== undefined;
+      const rendered = renderSingleModule(
+        mod,
+        isEntry,
+        format,
+        modStatements,
+        shouldMap,
+      );
+      if (rendered.code.length > 0) {
         renderedModules.push({
           id: mod.id,
-          code: rendered,
+          code: rendered.code,
+          map: rendered.map,
         });
       }
     }
@@ -1618,12 +1695,31 @@ const generateOutput = async (
       chunkCode = renderChunkResult.code;
     }
 
+    // Apply source map output mode
+    let finalChunkCode = chunkCode;
+    let chunkMapSingle: ExistingRawSourceMap | null = null;
+    let chunkMapFileNameSingle: string | null = null;
+    if (concatenated.sourceMap && options.sourcemap) {
+      const smOptions: SourcemapOutputOptions = {
+        mode: options.sourcemap as boolean | "inline" | "hidden",
+        file: fileName,
+      };
+      const smResult = generateSourcemapOutput(
+        concatenated.sourceMap as ExistingRawSourceMap,
+        chunkCode,
+        smOptions,
+      );
+      finalChunkCode = smResult.code;
+      chunkMapSingle = smResult.map;
+      chunkMapFileNameSingle = smResult.mapFileName;
+    }
+
     const chunk: OutputChunk = {
       ...renderedChunkInfo,
-      code: chunkCode,
+      code: finalChunkCode,
       preliminaryFileName: fileName,
-      sourcemapFileName: null,
-      map: null,
+      sourcemapFileName: chunkMapFileNameSingle,
+      map: chunkMapSingle,
     };
 
     // Fire generateBundle hook and collect assets added by plugins
