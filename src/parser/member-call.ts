@@ -222,6 +222,41 @@ export const parseMemberCallExpression = (
         computed: true,
         optional: false,
       });
+    } else if (tsEnabled && lexer.is(TokenType.LessThan)) {
+      // TypeScript generic call: fn<T>(args) or fn<T, U>(args)
+      // Try to skip type arguments and check if ( follows
+      const saved = lexer.saveState();
+      try {
+        lexer.next(); // consume '<'
+        let depth = 1;
+        while (depth > 0 && !lexer.is(TokenType.EOF)) {
+          if (lexer.is(TokenType.LessThan)) depth++;
+          else if (lexer.is(TokenType.GreaterThan)) depth--;
+          if (depth > 0) lexer.next();
+        }
+        if (depth === 0) {
+          lexer.next(); // consume final '>'
+          if (lexer.is(TokenType.LeftParen)) {
+            // It's a generic call — parse the arguments
+            const parsed = parseArguments(lexer, parseExpr);
+            result = Object.freeze({
+              type: "CallExpression" as const,
+              start: result.start,
+              end: parsed.end,
+              callee: result,
+              arguments: parsed.args,
+              optional: false,
+            });
+            continue;
+          }
+        }
+        // Not a generic call — restore and let binary parser handle '<'
+        lexer.restoreState(saved);
+        break;
+      } catch {
+        lexer.restoreState(saved);
+        break;
+      }
     } else if (lexer.is(TokenType.LeftParen)) {
       // CallExpression: fn(args)
       const parsed = parseArguments(lexer, parseExpr);

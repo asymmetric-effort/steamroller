@@ -181,6 +181,10 @@ const parseParameters = (ctx: ParserContext): Array<AST.Pattern> => {
   while (!ctx.lexer.is(TokenType.RightParen) && !ctx.lexer.is(TokenType.EOF)) {
     if (params.length > 0) {
       ctx.lexer.expect(TokenType.Comma);
+      // Trailing comma: if ) follows the comma, stop
+      if (ctx.lexer.is(TokenType.RightParen)) {
+        break;
+      }
     }
 
     // Check for rest element
