@@ -222,7 +222,6 @@ jobs:
           rm -rf dist-steamroller
           bun run ../../dist/cli/main.js --input $PWD/src/main.ts --output.dir $PWD/dist-steamroller --format es
       - name: Run PDV tests against Steamroller build
-        continue-on-error: true  # Scope hoisting not yet implemented — imports stripped but bindings not rewritten
         run: |
           cd tests/e2e-app
           # Serve steamroller build output

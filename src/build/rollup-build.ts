@@ -102,6 +102,38 @@ export interface BuildState {
  * @param importerModule - The module containing the import
  * @returns true if the import is internal
  */
+
+/**
+ * Topological sort of modules: dependencies come before their dependents.
+ * Uses iterative DFS with post-order collection.
+ */
+const topologicalSort = (
+  modules: ReadonlyArray<Module>,
+): ReadonlyArray<Module> => {
+  const moduleSet = new Set(modules.map((m) => m.id));
+  const visited = new Set<string>();
+  const result: Module[] = [];
+
+  const visit = (mod: Module): void => {
+    if (visited.has(mod.id)) return;
+    visited.add(mod.id);
+
+    // Visit dependencies first
+    for (const dep of mod.dependencies) {
+      if (dep instanceof Module && moduleSet.has(dep.id)) {
+        visit(dep);
+      }
+    }
+
+    result.push(mod);
+  };
+
+  for (const mod of modules) {
+    visit(mod);
+  }
+
+  return result;
+};
 const isInternalImport = (source: string, importerModule: Module): boolean => {
   // Resolve the source the same way the module resolver would
   const resolved = resolveModule(source, importerModule.id);
@@ -505,10 +537,13 @@ const generateSplitOutput = async (
     const isDynamicEntry =
       !isEntryChunk && splitPointByModuleId.has(facadeModule.id);
 
-    // Render modules belonging to this chunk
+    // Render modules belonging to this chunk.
+    // Dependencies must come before the modules that import them,
+    // so we reverse the module order (graph is entry-first, we need leaves-first).
+    const orderedModuleIds = [...chunkModuleIds].reverse();
     const chunkRenderedModules: Array<ConcatModule> = [];
-    for (let m = 0; m < chunkModuleIds.length; m++) {
-      const mod = moduleById.get(chunkModuleIds[m]);
+    for (let m = 0; m < orderedModuleIds.length; m++) {
+      const mod = moduleById.get(orderedModuleIds[m]);
       if (mod === undefined) {
         continue;
       }
@@ -1345,10 +1380,12 @@ const generateOutput = async (
     }
 
     // Single-chunk path (no dynamic imports or inlineDynamicImports=true)
-    // Render each module, skipping those excluded by tree-shaking
+    // Topological sort: each module comes after all its dependencies.
+    // This ensures imported bindings are defined before they're used.
+    const topoOrder = topologicalSort(modules);
     const renderedModules: Array<ConcatModule> = [];
-    for (let i = 0; i < modules.length; i++) {
-      const mod = modules[i];
+    for (let i = 0; i < topoOrder.length; i++) {
+      const mod = topoOrder[i];
 
       // If tree-shaking ran and the module is not included, skip it entirely
       // (unless it is the entry module — always render entries)
