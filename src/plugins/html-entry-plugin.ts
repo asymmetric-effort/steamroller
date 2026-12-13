@@ -27,9 +27,22 @@ export interface HtmlEntryOptions {
 export const htmlEntryPlugin = (options?: HtmlEntryOptions): Plugin => {
   let htmlContent: string | null = null;
   let htmlDir: string = process.cwd();
+  const cssFiles: string[] = [];
 
   return {
     name: "steamroller:html-entry",
+
+    transform(_code: string, id: string): null {
+      // Track CSS files for later HTML link injection.
+      // The CSS plugin processes CSS first, so by transform time we know it's CSS.
+      if (id.endsWith(".css") || id.endsWith(".scss") || id.endsWith(".less")) {
+        const name = id.split("/").pop() ?? "styles.css";
+        if (!cssFiles.includes(name)) {
+          cssFiles.push(name);
+        }
+      }
+      return null;
+    },
 
     buildStart(inputOptions: unknown): void {
       // Find and read index.html — search CWD and entry file directories
@@ -90,6 +103,16 @@ export const htmlEntryPlugin = (options?: HtmlEntryOptions): Plugin => {
           jsChunks.push(fileName);
         } else if (item.type === "asset" && fileName.endsWith(".css")) {
           cssAssets.push(fileName);
+        }
+      }
+
+      // Also include CSS files tracked during transform phase.
+      // Try both root-level and assets/ paths to match assetFileNames patterns.
+      for (const css of cssFiles) {
+        if (!cssAssets.includes(css) && !cssAssets.includes(`assets/${css}`)) {
+          // Check if the file exists at assets/ path
+          const assetsDir = outputOptions.assetsDir ?? "assets";
+          cssAssets.push(`${assetsDir}/${css}`);
         }
       }
 

@@ -189,7 +189,8 @@ export const rollup = async (
   // Step 1d: Auto-register CJS conversion plugin for node_modules
   const cjs = cjsPlugin();
   const html = htmlEntryPlugin();
-  const pluginsWithCjs: ReadonlyArray<Plugin> = [cjs, html, ...pluginsWithCss];
+  // HTML entry plugin goes LAST so its generateBundle sees CSS assets from other plugins
+  const pluginsWithCjs: ReadonlyArray<Plugin> = [cjs, ...pluginsWithCss, html];
 
   // Step 1e: Auto-register built-in loaders (JSON, asset, text, WASM, YAML, CSV, XML)
   // Built-in loaders are appended after user plugins so user plugins take priority
