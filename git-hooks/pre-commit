@@ -1,10 +1,7 @@
-#!/usr/bin/env bash
-set -euo pipefail
-
-echo "==> pre-commit: running typecheck..."
-npx tsc --noEmit
-
-echo "==> pre-commit: checking formatting..."
-npx prettier --check 'src/**/*.ts' 'tests/**/*.ts'
-
+#!/bin/sh
+# Pre-commit hook: blocks shell/python scripts, checks formatting.
+# All logic lives in TypeScript — this is the minimal shell shim git requires.
+bun run ci/check-no-scripts.ts || exit 1
+bun run typecheck || exit 1
+bun x prettier --check 'src/**/*.ts' 'tests/**/*.ts' || exit 1
 echo "==> pre-commit: all checks passed."
