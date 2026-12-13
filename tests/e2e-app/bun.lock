@@ -5,7 +5,7 @@
     "": {
       "name": "specifyjs-e2e-test-app",
       "dependencies": {
-        "@asymmetric-effort/specifyjs": "^0.2.151",
+        "@asymmetric-effort/specifyjs": "^1.4.9",
       },
       "devDependencies": {
         "@asymmetric-effort/steamroller": "link:../../",
@@ -16,7 +16,7 @@
     },
   },
   "packages": {
-    "@asymmetric-effort/specifyjs": ["@asymmetric-effort/specifyjs@0.2.172", "", {}, "sha512-R0ntSGK4wxwkzDduNm2aOPFVfYFESaRx7upC0gWuCiGYBdxYGNCf5+tq4NylbM64k1EvbKtVJKrLAggMuExz4A=="],
+    "@asymmetric-effort/specifyjs": ["@asymmetric-effort/specifyjs@1.4.9", "", {}, "sha512-jxz6ZtHbSNS4scfHt3OZ9rHotIK/x1e07Q+ncoy0y007mE6PMPBo2+kKckwdkRqbmFnQ3BKSPktdC9HarYohuQ=="],
 
     "@asymmetric-effort/steamroller": ["@asymmetric-effort/steamroller@link:../../", { "bin": { "steamroller": "./dist/cli/main.js" } }],
 

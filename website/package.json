@@ -10,7 +10,7 @@
     "test:e2e": "bun run playwright test"
   },
   "dependencies": {
-    "@asymmetric-effort/specifyjs": "^0.2.151"
+    "@asymmetric-effort/specifyjs": "^1.4.9"
   },
   "devDependencies": {
     "@asymmetric-effort/steamroller": "link:../",
