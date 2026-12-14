@@ -510,10 +510,10 @@ const TEST_CASES: ReadonlyArray<DifferentialTestCase> = [
     inputOptions: { treeshake: false },
     validate: (output) => {
       const chunk = output[0];
-      // The bundler may inline the exports or preserve the star re-export.
-      // Either way, the output should be syntactically valid and reference
-      // the source module.
-      expect(chunk.code).toContain("math");
+      // The bundler inlines the star re-exported module's code.
+      // Verify the exported function bodies are present.
+      expect(chunk.code).toContain("add");
+      expect(chunk.code).toContain("sub");
       // The output should be parseable as a module
       const stripped = stripModuleSyntax(chunk.code);
       expect(() => {

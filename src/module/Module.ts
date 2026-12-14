@@ -308,6 +308,16 @@ export class Module {
         source: node.source ? String(node.source.value) : undefined,
       });
     }
+
+    // Re-exports (export { X } from "./module") must also be tracked as
+    // imports so the graph builder follows them and includes the source
+    // module in the bundle.
+    if (node.source !== null) {
+      const source = String(node.source.value);
+      if (!this.imports.some((imp) => imp.source === source)) {
+        this.imports.push({ source, specifiers: [], attributes: {} });
+      }
+    }
   }
 
   private processExportDefaultDeclaration(
@@ -337,6 +347,12 @@ export class Module {
         type: "all",
         source,
       });
+    }
+
+    // Star re-exports must also be tracked as imports so the graph
+    // builder follows them and includes the source module.
+    if (!this.imports.some((imp) => imp.source === source)) {
+      this.imports.push({ source, specifiers: [], attributes: {} });
     }
   }
 

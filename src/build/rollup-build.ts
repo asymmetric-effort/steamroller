@@ -357,10 +357,19 @@ const renderSingleModule = (
     // Skip statement-level removal for node_modules (pre-compiled code has AST
     // boundary issues that cause incomplete removal and syntax errors).
     const isNodeModule = mod.id.includes("/node_modules/");
+    // Always keep imports, and keep re-export statements for entry modules
+    // (they define the module's public API even though the tree-shaker may
+    // not mark them as "included" since the bindings live in other modules).
+    const isReExport =
+      isEntry &&
+      ((node.type === "ExportNamedDeclaration" &&
+        (node as { source: unknown }).source !== null) ||
+        node.type === "ExportAllDeclaration");
     if (
       includedStatements !== undefined &&
       !includedStatements.has(i) &&
       node.type !== "ImportDeclaration" &&
+      !isReExport &&
       !isNodeModule
     ) {
       ms.remove(node.start, node.end);
@@ -418,10 +427,34 @@ const renderSingleModule = (
       };
 
       if (exportNode.source !== null) {
-        // Re-export from another module - remove for internal, keep for external
+        // Re-export from another module
         const reSource = exportNode.source.value as string;
         if (isInternalImport(reSource, mod)) {
-          ms.remove(node.start, node.end);
+          if (isEntry) {
+            // Entry module: keep the export specifiers but remove the source
+            // (the module is inlined, so we re-export from local scope)
+            const specNames = (
+              exportNode.specifiers as ReadonlyArray<{
+                local: { name: string };
+                exported: { name: string };
+              }>
+            ).map((s) => {
+              const local = s.local.name;
+              const exported = s.exported.name;
+              return local === exported ? local : `${local} as ${exported}`;
+            });
+            if (specNames.length > 0) {
+              ms.overwrite(
+                node.start,
+                node.end,
+                `export { ${specNames.join(", ")} }`,
+              );
+            } else {
+              ms.remove(node.start, node.end);
+            }
+          } else {
+            ms.remove(node.start, node.end);
+          }
         }
       } else if (exportNode.declaration !== null) {
         // export const x = ... -> const x = ...
@@ -458,7 +491,36 @@ const renderSingleModule = (
       };
       const reSource = exportAll.source.value as string;
       if (isInternalImport(reSource, mod)) {
-        ms.remove(node.start, node.end);
+        if (isEntry) {
+          // Entry module: rewrite export * to explicit named exports
+          // from the dependency's export list
+          const depExportNames: string[] = [];
+          for (const dep of mod.dependencies) {
+            if (
+              dep instanceof Module &&
+              dep.id.includes(
+                reSource.replace(/^\.\//, "").replace(/\.\w+$/, ""),
+              )
+            ) {
+              for (const exp of dep.exports) {
+                if (exp.exported && exp.exported !== "default") {
+                  depExportNames.push(exp.exported);
+                }
+              }
+            }
+          }
+          if (depExportNames.length > 0) {
+            ms.overwrite(
+              node.start,
+              node.end,
+              `export { ${depExportNames.join(", ")} }`,
+            );
+          } else {
+            ms.remove(node.start, node.end);
+          }
+        } else {
+          ms.remove(node.start, node.end);
+        }
       }
     }
   }
@@ -1522,12 +1584,14 @@ const generateOutput = async (
     entryModule = modules[modules.length - 1];
   }
 
-  // Detect dynamic imports in the module graph
+  // Detect dynamic imports and multiple entry points in the module graph
   const hasDynamicImports = modules.some(
     (mod) => mod.dynamicImports.length > 0,
   );
+  const entryCount = modules.filter((mod) => mod.isEntry).length;
   const shouldSplit =
-    hasDynamicImports && options.inlineDynamicImports !== true;
+    (hasDynamicImports || entryCount > 1) &&
+    options.inlineDynamicImports !== true;
 
   try {
     // preserveModules mode: each module becomes its own chunk

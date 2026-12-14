@@ -194,6 +194,47 @@ const markEntryExports = (
       }
       mod.isIncluded = true;
     }
+
+    // Trace re-exports to their source modules. When the entry re-exports
+    // a binding from another module (export { X } from "./other"), the
+    // binding lives in the source module, not the entry. Find it there.
+    for (const exp of mod.exports) {
+      if (exp.source) {
+        // Find the dependency module matching this source
+        for (const dep of mod.dependencies) {
+          if (!("ast" in dep)) continue; // skip ExternalModule
+          const depMod = dep as Module;
+          if (
+            depMod.id.includes(
+              exp.source.replace(/^\.\//, "").replace(/\.\w+$/, ""),
+            )
+          ) {
+            const depInfo = moduleInfos.get(depMod);
+            if (depInfo) {
+              depMod.isIncluded = true;
+              if (exp.type === "all" || exp.type === "allAs") {
+                // Star re-export — include all bindings from the dependency
+                for (const binding of depInfo.bindings) {
+                  includeBinding(binding, worklist);
+                }
+              } else {
+                // Named re-export — include the specific binding
+                const targetName = exp.local ?? exp.exported;
+                for (const binding of depInfo.bindings) {
+                  if (binding.name === targetName) {
+                    includeBinding(binding, worklist);
+                  }
+                }
+              }
+              // Also include all statements in the dependency
+              for (const stmt of depInfo.statements) {
+                includeStatement(stmt);
+              }
+            }
+          }
+        }
+      }
+    }
   }
 };
 
