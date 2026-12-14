@@ -215,15 +215,12 @@ export class ModuleLoader {
     moduleSideEffects = transformState.moduleSideEffects;
 
     // Stage 4: Parse to AST if not already provided
-    // Enable typescript mode for .ts/.tsx files since the transform may
-    // leave residual TS syntax (complex type annotations, etc.)
+    // The TypeScript transform (Stage 3) has already stripped all type
+    // syntax, so the code is plain JS — do NOT pass typescript: true
+    // as it would cause the parser to misinterpret contextual keywords
+    // like `type` in property access (`fiber.type`).
     if (ast === undefined || ast === null) {
-      const isTsFile = /\.tsx?$/.test(normalizedId);
-      ast = parse(code, {
-        sourceType: "module",
-        typescript: isTsFile,
-        jsx: /\.tsx$/.test(normalizedId),
-      });
+      ast = parse(code, { sourceType: "module" });
     }
 
     // Stage 5: Fire moduleParsed hooks in parallel
