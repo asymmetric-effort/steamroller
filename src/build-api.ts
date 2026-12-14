@@ -191,14 +191,26 @@ export const build = async (options: BuildOptions): Promise<BuildResult> => {
 
   // Alias plugin: remap import specifiers to cwd-relative paths
   if (options.alias) {
-    const aliasEntries = Object.entries(options.alias);
+    // Sort by key length descending — longer (more specific) keys match first.
+    // "specifyjs/hooks" must match before "specifyjs".
+    const aliasEntries = Object.entries(options.alias).sort(
+      (a, b) => b[0].length - a[0].length,
+    );
     plugins.push({
       name: "steamroller-alias",
       resolveId(source: string) {
         for (let i = 0; i < aliasEntries.length; i++) {
           const [key, value] = aliasEntries[i];
-          if (source === key || source.startsWith(key + "/")) {
-            const remainder = source === key ? "" : source.slice(key.length);
+          if (source === key) {
+            return resolve(process.cwd(), value);
+          }
+          if (source.startsWith(key + "/")) {
+            // Prefix match: only valid when the value is a directory-like
+            // path (no file extension). File paths like "./src/index.ts"
+            // should not have subpaths appended.
+            const hasFileExt = /\.\w+$/.test(value);
+            if (hasFileExt) continue;
+            const remainder = source.slice(key.length);
             return resolve(process.cwd(), value + remainder);
           }
         }

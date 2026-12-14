@@ -734,11 +734,14 @@ const generateSplitOutput = async (
         continue;
       }
 
-      // Skip tree-shaken modules (unless entry/facade)
+      // Skip tree-shaken modules unless they are the facade or entry.
+      // But never skip modules that are the ONLY module in this chunk
+      // (they're here because the splitter assigned them).
       if (
         state.includedStatementsByModule !== undefined &&
         !mod.isIncluded &&
-        mod !== facadeModule
+        mod !== facadeModule &&
+        chunkModuleIds.length > 1
       ) {
         continue;
       }
