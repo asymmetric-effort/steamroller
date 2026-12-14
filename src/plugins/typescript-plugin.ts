@@ -106,16 +106,17 @@ export const stripTypescript = (
   result = stripBlockDeclaration(result, /^[ \t]*declare\s+/m);
 
   // 6. Strip inline `type` specifier from import/export braces:
-  //    import { type Foo, Bar } from 'x' -> import {      Bar } from 'x'
-  result = result.replace(
-    /\{\s*type\s+[A-Za-z_$][\w$]*(?:\s+as\s+[A-Za-z_$][\w$]*)?\s*,/g,
-    (match) => "{" + " ".repeat(match.length - 2) + ",",
-  );
-  result = result.replace(
-    /,\s*type\s+[A-Za-z_$][\w$]*(?:\s+as\s+[A-Za-z_$][\w$]*)?\s*([,}])/g,
-    (match, closing: string) =>
-      "," + " ".repeat(match.length - 1 - closing.length) + closing,
-  );
+  //    import { type Foo, Bar } from 'x' -> import {       Bar } from 'x'
+  //    Loop to handle multiple type specifiers in one import.
+  let prevResult: string;
+  do {
+    prevResult = result;
+    // Strip `type Name` after `{` or `,`
+    result = result.replace(
+      /([{,])\s*type\s+[A-Za-z_$][\w$]*(?:\s+as\s+[A-Za-z_$][\w$]*)?\s*(?=[,}])/g,
+      (match, prefix: string) => prefix + " ".repeat(match.length - 1),
+    );
+  } while (result !== prevResult);
 
   // 7. Remove generic type parameters from function/class declarations and calls
   //    Handles nested angle brackets
@@ -151,14 +152,20 @@ export const stripTypescript = (
     " ".repeat(match.length),
   );
 
-  // 13. Remove `abstract` modifier
-  result = result.replace(/\babstract\s+(?=class\b)/g, (match) =>
+  // 13. Remove `abstract` modifier (before class and before class members)
+  result = result.replace(/\babstract\s+(?=[A-Za-z_$*#(class])/g, (match) =>
     " ".repeat(match.length),
   );
 
   // 14. Remove `override` modifier
   result = result.replace(/\boverride\s+(?=[A-Za-z_$])/g, (match) =>
     " ".repeat(match.length),
+  );
+
+  // 14b. Remove access modifiers in class bodies: private, public, protected
+  result = result.replace(
+    /\b(?:private|public|protected)\s+(?=[A-Za-z_$*#(\[])/g,
+    (match) => " ".repeat(match.length),
   );
 
   // 15. Remove `implements` clause from class declarations
@@ -505,9 +512,19 @@ const stripTypeAnnotations = (code: string): string => {
     },
   );
 
-  // Variable/parameter type annotations: x: Type (followed by = , ) ; } or newline)
-  // This handles `const x: string = ...`, `function f(x: string, y: number)`, etc.
-  // Exclude keywords that use colons for non-type purposes (switch cases, labels)
+  // Variable/parameter type annotations: x: Type
+  // Uses a balanced-bracket scanner to handle complex nested types like
+  // Partial<S> | ((prev: S) => Partial<S>)
+  result = stripTypeAnnotationsBalanced(result);
+
+  return result;
+};
+
+/**
+ * Strip type annotations using balanced bracket tracking.
+ * Handles nested generics, function types, union/intersection types.
+ */
+const stripTypeAnnotationsBalanced = (code: string): string => {
   const COLON_KEYWORDS = new Set([
     "case",
     "default",
@@ -545,107 +562,198 @@ const stripTypeAnnotations = (code: string): string => {
     "with",
     "debugger",
   ]);
-  // Known TypeScript primitive / builtin type keywords (lowercase)
-  const TS_TYPE_KEYWORDS = new Set([
-    "string",
-    "number",
-    "boolean",
-    "bigint",
-    "symbol",
-    "object",
-    "any",
-    "unknown",
-    "never",
-    "void",
-    "undefined",
-    "null",
-    "Array",
-    "Promise",
-    "Record",
-    "Map",
-    "Set",
-    "Function",
-    "Readonly",
-    "Partial",
-    "Required",
-    "Omit",
-    "Pick",
-    "Exclude",
-    "Extract",
-    "ReturnType",
-    "InstanceType",
-  ]);
-
-  result = result.replace(
-    /([A-Za-z_$][\w$]*\??)\s*:\s*(?:readonly\s+)?([A-Za-z_$][\w$.|&]*(?:<[^>]*>)?(?:\[\])*)(?=\s*[=,);}\n])/g,
-    (match, ident: string, typeText: string) => {
-      // Do not strip colons that follow JS keywords (e.g., `default: break`)
-      const bareIdent = ident.replace(/\?$/, "");
-      if (COLON_KEYWORDS.has(bareIdent)) {
-        return match;
+  // Scan for `identifier: Type` patterns and strip the type annotation
+  // using balanced bracket tracking to handle complex nested types.
+  const chars = code.split("");
+  let i = 0;
+  while (i < chars.length) {
+    // Skip string literals
+    if (chars[i] === '"' || chars[i] === "'" || chars[i] === "`") {
+      const quote = chars[i];
+      i++;
+      while (i < chars.length && chars[i] !== quote) {
+        if (chars[i] === "\\" && i + 1 < chars.length) i++; // skip escape
+        i++;
       }
-      // Only strip if the type text looks like a TypeScript type annotation,
-      // NOT an object property value like { component: Home, exact: true }
-      const baseType = typeText.split(/[|&<\[.]/)[0];
+      i++; // skip closing quote
+      continue;
+    }
+    // Skip comments
+    if (chars[i] === "/" && i + 1 < chars.length) {
+      if (chars[i + 1] === "/") {
+        while (i < chars.length && chars[i] !== "\n") i++;
+        continue;
+      }
+      if (chars[i + 1] === "*") {
+        i += 2;
+        while (
+          i < chars.length - 1 &&
+          !(chars[i] === "*" && chars[i + 1] === "/")
+        )
+          i++;
+        i += 2;
+        continue;
+      }
+    }
+    // Look for `:` preceded by an identifier or `?`
+    if (chars[i] === ":" && i > 0) {
+      // Find the identifier before the colon
+      let identEnd = i;
+      while (
+        identEnd > 0 &&
+        (chars[identEnd - 1] === " " || chars[identEnd - 1] === "\t")
+      )
+        identEnd--;
+      if (identEnd > 0 && chars[identEnd - 1] === "?") identEnd--;
+      let identStart = identEnd;
+      while (identStart > 0 && /[\w$]/.test(chars[identStart - 1]))
+        identStart--;
+      const ident = chars
+        .slice(identStart, identEnd)
+        .join("")
+        .replace(/\?$/, "");
 
-      // Skip stripping if this looks like an object property value.
-      // Object properties have the pattern: "  key: Value," on their own line
-      // (indented, no declaration keyword like var/const/let/function).
-      // Type annotations appear in: function params, variable declarations,
-      // return types — which always have declaration keywords nearby.
-      const matchIdx = result.lastIndexOf(match);
-      if (matchIdx > 0) {
-        let lineStart = matchIdx;
-        while (lineStart > 0 && result[lineStart - 1] !== "\n") lineStart--;
-        const lineBeforeMatch = result.substring(lineStart, matchIdx);
-        const trimmedBefore = lineBeforeMatch.trim();
-        // If the line before our match is empty or just whitespace, and
-        // the ident is the first token on the line — this is likely
-        // an object property (e.g., "  component: Home,")
+      // Skip ternary operator colons: `condition ? trueVal : falseVal`
+      // Check if there's a `?` before this `:` at the same depth
+      let ternaryCheck = i - 1;
+      let tParen = 0;
+      let foundQuestion = false;
+      while (ternaryCheck >= 0) {
+        const tc = chars[ternaryCheck];
+        if (tc === ")") tParen++;
+        else if (tc === "(") {
+          if (tParen > 0) tParen--;
+          else break;
+        } else if (tc === "?" && tParen === 0) {
+          foundQuestion = true;
+          break;
+        } else if (tc === ";" || tc === "{" || tc === "}") break;
+        ternaryCheck--;
+      }
+      if (foundQuestion) {
+        i++;
+        continue;
+      }
+
+      if (ident.length === 0 || COLON_KEYWORDS.has(ident)) {
+        i++;
+        continue;
+      }
+
+      // Check context: only strip type annotations in parameter/declaration
+      // contexts. Skip if this is an object property value (key: value).
+      // Look backwards for the nearest unmatched `(` or declaration keyword.
+      let isTypeContext = false;
+      let pd = 0;
+      let bd = 0;
+      for (let k = i - 1; k >= 0; k--) {
+        const ch = chars[k];
+        if (ch === ")") pd++;
+        else if (ch === "(") {
+          if (pd > 0) pd--;
+          else {
+            isTypeContext = true;
+            break;
+          } // Inside function params
+        } else if (ch === "}") bd++;
+        else if (ch === "{") {
+          if (bd > 0) bd--;
+          else break; // Hit opening brace — we're in an object/block
+        }
+      }
+      // Also check for declaration keywords on the same line
+      if (!isTypeContext) {
+        let lineStart = i;
+        while (lineStart > 0 && chars[lineStart - 1] !== "\n") lineStart--;
+        const lineBefore = chars.slice(lineStart, identStart).join("");
+        if (/\b(?:let|const|var|function|class|catch)\b/.test(lineBefore)) {
+          isTypeContext = true;
+        }
+        // Check for class member context: modifier keywords on the line
         if (
-          trimmedBefore === "" &&
-          !/\b(?:var|let|const|function|class|return|throw|new|typeof|yield|await)\b/.test(
-            lineBeforeMatch,
+          /\b(?:private|public|protected|readonly|abstract|override|declare|static)\b/.test(
+            lineBefore,
           )
         ) {
-          return match; // Object property — don't strip
+          isTypeContext = true;
         }
-        // Also check: if preceded by comma inside braces (not parens)
-        // (e.g., "{ path: "/", component: Home, exact: true }")
-        if (/,\s*$/.test(lineBeforeMatch)) {
-          // Count parens and braces to determine if we're in { } or ( )
-          let pDepth = 0;
-          let bDepth = 0;
-          for (let k = lineStart; k < matchIdx; k++) {
-            const ch = result[k];
-            if (ch === "(") pDepth++;
-            else if (ch === ")") pDepth--;
-            else if (ch === "{") bDepth++;
-            else if (ch === "}") bDepth--;
-          }
-          // Only skip if inside braces (object)
-          if (bDepth > 0) {
-            return match; // After comma in object literal — don't strip
+        // Check for class member: identifier followed by `:` with no = before it on the line
+        // (class field declarations like `name: string;`)
+        if (
+          /^\s*[A-Za-z_$][\w$]*\??\s*$/.test(
+            lineBefore.slice(0, lineBefore.lastIndexOf(ident)),
+          )
+        ) {
+          // Check if we're inside a class body by scanning for class keyword
+          const textBefore = chars.slice(0, lineStart).join("");
+          if (/\bclass\b/.test(textBefore)) {
+            isTypeContext = true;
           }
         }
       }
-
-      if (
-        !TS_TYPE_KEYWORDS.has(baseType) &&
-        !/^[A-Z_$]/.test(baseType) &&
-        !/[|&]/.test(typeText) &&
-        !/\[\]/.test(typeText) &&
-        !/</.test(typeText)
-      ) {
-        return match;
+      if (!isTypeContext) {
+        i++;
+        continue;
       }
-      // Keep the identifier, replace the type annotation with spaces
-      const afterIdent = match.slice(ident.length);
-      return ident + " ".repeat(afterIdent.length);
-    },
-  );
 
-  return result;
+      // Scan forward from `:` to find the end of the type annotation
+      // using balanced bracket tracking
+      let j = i + 1;
+      // Skip whitespace after colon
+      while (
+        j < chars.length &&
+        (chars[j] === " " || chars[j] === "\t" || chars[j] === "\n")
+      )
+        j++;
+
+      // Skip optional `readonly` keyword
+      const ahead = chars.slice(j, j + 10).join("");
+      if (ahead.startsWith("readonly ")) j += 9;
+
+      // Track brackets to find the end of the type
+      let angleDepth = 0;
+      let parenDepth = 0;
+      let bracketDepth = 0;
+      while (j < chars.length) {
+        const ch = chars[j];
+        // Handle `=>` as a single arrow token (not `=` then `>`)
+        if (ch === "=" && j + 1 < chars.length && chars[j + 1] === ">") {
+          j += 2; // skip `=>`
+          continue;
+        }
+        if (ch === "<") angleDepth++;
+        else if (ch === ">") {
+          if (angleDepth > 0) angleDepth--;
+          else break;
+        } else if (ch === "(") parenDepth++;
+        else if (ch === ")") {
+          if (parenDepth > 0) parenDepth--;
+          else break;
+        } else if (ch === "[") bracketDepth++;
+        else if (ch === "]") {
+          if (bracketDepth > 0) bracketDepth--;
+          else break;
+        } else if (ch === "{" || ch === "}") break;
+        else if (angleDepth === 0 && parenDepth === 0 && bracketDepth === 0) {
+          if (ch === "," || ch === ";" || ch === "\n") break;
+          // `=` alone (not `=>`) terminates the type
+          if (ch === "=" && (j + 1 >= chars.length || chars[j + 1] !== ">"))
+            break;
+        }
+        j++;
+      }
+      // Replace `: Type` with spaces
+      if (j > i + 1) {
+        for (let k = i; k < j; k++) {
+          if (chars[k] !== "\n") chars[k] = " ";
+        }
+      }
+      i = j;
+    } else {
+      i++;
+    }
+  }
+  return chars.join("");
 };
 
 /**

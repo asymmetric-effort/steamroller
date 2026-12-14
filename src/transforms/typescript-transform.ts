@@ -228,14 +228,17 @@ const transformExport = (
         consumeTrailingSemicolon(ms, source, node.end);
         break;
 
-      case "TSEnumDeclaration":
-        transformEnum(
-          ms,
-          declaration as unknown as AST.TSEnumDeclaration,
-          source,
-          true,
-        );
+      case "TSEnumDeclaration": {
+        const enumDecl = declaration as unknown as AST.TSEnumDeclaration;
+        if (enumDecl.const) {
+          // Const enum: strip the entire export + enum declaration
+          ms.overwrite(node.start, node.end, "");
+          consumeTrailingSemicolon(ms, source, node.end);
+        } else {
+          transformEnum(ms, enumDecl, source, true);
+        }
         break;
+      }
 
       case "TSModuleDeclaration":
         transformNamespace(
@@ -277,6 +280,30 @@ const transformImport = (
       end++;
     }
     ms.overwrite(node.start, end, "");
+    return;
+  }
+
+  // Strip inline type specifiers: `import { type Foo, bar }` → `import { bar }`
+  // The parser skips type specifiers so the AST doesn't contain them,
+  // but the source text still has `type` keywords that must be removed.
+  const importText = source.slice(node.start, node.end);
+  const braceOpen = importText.indexOf("{");
+  const braceClose = importText.lastIndexOf("}");
+  if (braceOpen === -1 || braceClose === -1) return;
+
+  // Scan for `type Identifier` patterns inside the braces
+  const inner = importText.slice(braceOpen + 1, braceClose);
+  const typeSpecRe = /(?:,\s*)?type\s+\w+(?:\s+as\s+\w+)?(?:\s*,)?/g;
+  let match: RegExpExecArray | null;
+  const removals: Array<[number, number]> = [];
+  while ((match = typeSpecRe.exec(inner)) !== null) {
+    const absStart = node.start + braceOpen + 1 + match.index;
+    const absEnd = absStart + match[0].length;
+    removals.push([absStart, absEnd]);
+  }
+  // Apply removals in reverse to avoid offset shifts
+  for (let i = removals.length - 1; i >= 0; i--) {
+    ms.overwrite(removals[i][0], removals[i][1], "");
   }
 };
 

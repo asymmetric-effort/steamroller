@@ -215,8 +215,15 @@ export class ModuleLoader {
     moduleSideEffects = transformState.moduleSideEffects;
 
     // Stage 4: Parse to AST if not already provided
+    // Enable typescript mode for .ts/.tsx files since the transform may
+    // leave residual TS syntax (complex type annotations, etc.)
     if (ast === undefined || ast === null) {
-      ast = parse(code, { sourceType: "module" });
+      const isTsFile = /\.tsx?$/.test(normalizedId);
+      ast = parse(code, {
+        sourceType: "module",
+        typescript: isTsFile,
+        jsx: /\.tsx$/.test(normalizedId),
+      });
     }
 
     // Stage 5: Fire moduleParsed hooks in parallel
