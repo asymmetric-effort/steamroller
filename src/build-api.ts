@@ -243,6 +243,9 @@ export const build = async (options: BuildOptions): Promise<BuildResult> => {
     target: options.target,
     banner: options.banner?.js,
     chunkFileNames: options.splitting ? options.chunkNames : undefined,
+    // When splitting is explicitly false, inline everything into single chunks.
+    // When splitting is true or unset with multiple entries, allow code splitting.
+    inlineDynamicImports: options.splitting === false ? true : undefined,
   };
 
   try {
