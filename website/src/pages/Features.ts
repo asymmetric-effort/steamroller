@@ -43,6 +43,10 @@ export function Features(): ReturnType<typeof createElement> {
             "iife",
             "Immediately Invoked Function Expression (for bootstrap)",
           ),
+          formatRow(
+            "cjs",
+            "CommonJS with require()/module.exports (for npm packages)",
+          ),
         ),
       ),
     ),
@@ -72,6 +76,9 @@ export function Features(): ReturnType<typeof createElement> {
           "Structured diagnostics with SR001\u2013SR015 codes, --quiet/--verbose",
         ),
         li("Code splitting via dynamic imports and multiple entry points"),
+        li(
+          "Optional syntax downleveling via --target (es2020, es2021, es2022, esnext)",
+        ),
         li(
           "Full source map support (separate, inline, hidden) with composition",
         ),

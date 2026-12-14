@@ -15,13 +15,15 @@ Steamroller turns a TypeScript SpecifyJS application into an optimized browser a
 ### Key features
 
 - **TypeScript-only input** — parses TypeScript and TSX directly, no JavaScript
-- **ES module and IIFE output** — the two formats SpecifyJS needs
+- **ES module, IIFE, and CommonJS output** — all three formats SpecifyJS needs
 - **Zero runtime dependencies** — the entire bundler is self-contained
-- **esbuild-compatible `build()` API** — with banner, alias and code splitting support
+- **Source maps** — separate, inline, or hidden modes with multi-module composition
+- **Syntax downleveling** — optional `target` option (es2020, es2021, es2022, esnext)
+- **esbuild-compatible `build()` API** — with banner, alias, code splitting, define, and sourcemap support
 - **Rollup-compatible `rollup()` API** — with plugins, tree-shaking and code generation
-- **Built-in asset support** — JSX/TSX, CSS, SVG inlining, JSON, and more (planned)
-- **Dev server, HMR and watch mode** (planned)
-- **Safety guards** — runtime checks where types can't prove safety (planned)
+- **Built-in asset support** — JSX/TSX, CSS (modules, Sass, Less, PostCSS), SVG inlining, JSON, images, fonts
+- **Dev server with HMR** — HTTPS, watch mode with incremental rebuilds
+- **Vite plugin compatibility** — run existing Vite plugins through the compatibility layer
 
 ## Install
 
@@ -53,14 +55,16 @@ import { build } from "@asymmetric-effort/steamroller";
 await build({
   entryPoints: ["src/index.ts"],
   outdir: "dist",
-  format: "esm", // "esm" or "iife"
+  format: "esm", // "esm", "iife", or "cjs"
   bundle: true,
   minify: true,
-  sourcemap: true,
+  sourcemap: true, // true, "inline", or "hidden"
+  target: "es2020", // "esnext" (default), "es2022", "es2021", "es2020"
   splitting: true, // ESM code splitting
   chunkNames: "chunks/[name]-[hash]",
   banner: { js: "/* copyright */" },
   alias: { mylib: "./src/index.ts" },
+  define: { "process.env.NODE_ENV": '"production"' },
   external: ["node:fs"],
 });
 ```
@@ -85,9 +89,9 @@ await bundle.close();
 
 ## Status
 
-**Under active development.** The build and rollup APIs work for ES module and IIFE output. The roadmap covers the remaining features: type checking, optimization, safety guards, delivery, dev server, plugin APIs, diagnostics, and documentation.
+**Production-ready for SpecifyJS projects.** ES module, IIFE, and CommonJS output with source maps, syntax downleveling, tree-shaking, code splitting, minification, and a full dev server. The bundler passes 7900+ tests including end-to-end PDV verification against a live SpecifyJS application.
 
-See the [roadmap](https://github.com/asymmetric-effort/steamroller/issues/354) for the full plan.
+See the [changelog](CHANGELOG.md) for release history.
 
 ## License
 
