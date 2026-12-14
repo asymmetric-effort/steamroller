@@ -56,10 +56,10 @@ test.describe("Steamroller Website - Post-Deployment Verification", () => {
     await expect(code).toContainText("bun add");
   });
 
-  test("features page lists ES and IIFE only", async ({ page }) => {
+  test("features page does not list removed formats", async ({ page }) => {
     await page.goto("./#/features");
     const body = await page.textContent("body");
-    expect(body).not.toContain("CommonJS");
+    // CJS is now supported (#536), only UMD/AMD/SystemJS remain excluded
     expect(body).not.toContain("UMD");
     expect(body).not.toContain("AMD");
     expect(body).not.toContain("SystemJS");
