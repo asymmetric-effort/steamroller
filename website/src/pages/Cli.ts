@@ -93,7 +93,7 @@ export function Cli(): ReturnType<typeof createElement> {
           flagRow("-i, --input <file>", "Entry point file (.ts)"),
           flagRow("-o, --file <output>", "Output file"),
           flagRow("-d, --dir <dirname>", "Output directory for code splitting"),
-          flagRow("-f, --format <fmt>", "Output format: es, iife"),
+          flagRow("-f, --format <fmt>", "Output format: es, iife, cjs"),
           flagRow("-n, --name <name>", "Name for IIFE export"),
           flagRow(
             "-e, --external <ids>",
@@ -110,6 +110,11 @@ export function Cli(): ReturnType<typeof createElement> {
           flagRow("-w, --watch", "Watch mode with incremental rebuilds"),
           flagRow("-m, --sourcemap", "Generate source maps"),
           flagRow("--strict", "Enable strict mode (catches any, casts, etc.)"),
+          flagRow(
+            "--target <target>",
+            "ECMAScript target: esnext (default), es2022, es2021, es2020",
+          ),
+          flagRow("--import-map", "Generate importmap.json alongside output"),
           flagRow("--analyze [format]", "Bundle analysis (text, json, html)"),
         ),
       ),

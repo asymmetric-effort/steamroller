@@ -137,8 +137,11 @@ export function Api(): ReturnType<typeof createElement> {
             "const result = await build({\n" +
             "  entryPoints: ['src/main.ts'],\n" +
             "  outdir: 'dist',\n" +
-            "  format: 'esm',\n" +
+            "  format: 'esm',       // 'esm', 'iife', or 'cjs'\n" +
+            "  target: 'es2020',    // 'esnext', 'es2022', 'es2021', 'es2020'\n" +
+            "  sourcemap: true,     // true, 'inline', or 'hidden'\n" +
             "  minify: true,\n" +
+            "  define: { 'process.env.NODE_ENV': '\"production\"' },\n" +
             "});",
         ),
       ),

@@ -65,7 +65,7 @@ export interface BuildOptions {
   readonly outdir?: string;
   /** Output file path (used for a single entry point). */
   readonly outfile?: string;
-  /** Output format: "esm" or "iife". */
+  /** Output format: "esm", "iife", or "cjs". Default: "esm". */
   readonly format?: BuildFormat;
   /** Whether to bundle dependencies into the output. Defaults to false. */
   readonly bundle?: boolean;
@@ -75,7 +75,7 @@ export interface BuildOptions {
   readonly external?: ReadonlyArray<string>;
   /** Whether to generate source maps. */
   readonly sourcemap?: boolean | "inline" | "external";
-  /** ECMAScript target (e.g. "es2020"). Currently passed through as metadata. */
+  /** ECMAScript target for syntax downleveling. Supported: "esnext" (default), "es2022", "es2021", "es2020". When set, syntax newer than the target is transformed to equivalent older syntax. */
   readonly target?: string;
   /** Target platform. */
   readonly platform?: BuildPlatform;

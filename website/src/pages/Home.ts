@@ -4,7 +4,7 @@ export function Home(): ReturnType<typeof createElement> {
   useHead({
     title: "Steamroller \u2014 TypeScript Optimizer for SpecifyJS",
     description:
-      "A TypeScript-only optimizer and bundler for SpecifyJS with esbuild/Rollup/Vite parity, single-stream zstd delivery, safety guards, and strict mode.",
+      "A zero-dependency TypeScript-only optimizer and bundler for SpecifyJS with esbuild/Rollup/Vite parity, source maps, syntax downleveling, and dev server.",
     keywords:
       "steamroller, specifyjs, bundler, optimizer, typescript, zstd, safety-guards",
     canonical: "https://steamroller.asymmetric-effort.com",
@@ -42,19 +42,18 @@ export function Home(): ReturnType<typeof createElement> {
           },
           "SpecifyJS",
         ),
-        " with esbuild/Rollup/Vite parity, single-stream zstd delivery, and safety guards.",
+        " with esbuild/Rollup/Vite parity, source maps, syntax downleveling, and zero dependencies.",
       ),
       createElement(
         "div",
         { className: "hero-badges" },
-        createElement("span", { className: "badge" }, "TypeScript-Only Input"),
+        createElement("span", { className: "badge" }, "TypeScript-Only"),
         createElement(
           "span",
           { className: "badge badge-primary" },
-          "Zstd Streaming",
+          "Zero Dependencies",
         ),
-        createElement("span", { className: "badge" }, "Safety Guards"),
-        createElement("span", { className: "badge" }, "Strict Mode"),
+        createElement("span", { className: "badge" }, "Source Maps"),
       ),
     ),
 
@@ -79,15 +78,13 @@ export function Home(): ReturnType<typeof createElement> {
         createElement(
           "code",
           null,
-          "import { rollup } from '@asymmetric-effort/steamroller';\n\n" +
-            "const bundle = await rollup({\n" +
-            "  input: 'src/main.ts',\n" +
-            "});\n\n" +
-            "await bundle.write({\n" +
-            "  file: 'dist/bundle.js',\n" +
-            "  format: 'es',\n" +
-            "});\n\n" +
-            "await bundle.close();",
+          "import { build } from '@asymmetric-effort/steamroller';\n\n" +
+            "await build({\n" +
+            "  entryPoints: ['src/main.ts'],\n" +
+            "  outdir: 'dist',\n" +
+            "  format: 'esm',\n" +
+            "  sourcemap: true,\n" +
+            "});",
         ),
       ),
     ),
@@ -101,19 +98,27 @@ export function Home(): ReturnType<typeof createElement> {
         { className: "feature-grid" },
         featureCard(
           "TypeScript-Only Input",
-          "Source files are TypeScript. Type annotations are stripped, enums and namespaces are compiled.",
+          "Parses TypeScript and TSX directly. Type annotations stripped, enums and namespaces compiled.",
         ),
         featureCard(
-          "Zstd Single-Stream Delivery",
-          "Production output is zstd-compressed and delivered as a single stream at 64 kbps.",
+          "ES, IIFE & CJS Output",
+          "Three output formats: ES modules, IIFE for bootstrap scripts, and CommonJS for npm packages.",
         ),
         featureCard(
-          "Safety Guards & Strict Mode",
-          "Number guards, array bounds checks, and error handling diagnostics catch bugs at build time.",
+          "Source Maps & Downleveling",
+          "Full source maps (separate, inline, hidden). Optional syntax downleveling to es2020/es2021/es2022.",
         ),
         featureCard(
-          "Load Planner & Diagnostics",
-          "Prioritized chunk loading with budget enforcement and structured diagnostic output.",
+          "Dev Server & HMR",
+          "Built-in dev server with HTTPS, hot module replacement, watch mode, and preview server.",
+        ),
+        featureCard(
+          "Tree-Shaking & Splitting",
+          "Statement-level dead code elimination with multi-pass analysis. Code splitting via dynamic imports.",
+        ),
+        featureCard(
+          "Zero Dependencies",
+          "The entire bundler is self-contained TypeScript. No runtime dependencies to audit or update.",
         ),
       ),
     ),

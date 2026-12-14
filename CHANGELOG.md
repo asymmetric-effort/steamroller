@@ -7,30 +7,112 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Removed
+No unreleased changes.
 
-- CommonJS, UMD, AMD and SystemJS output formats — only ES module and IIFE remain (E14.1)
-- Syntax downleveling for older browsers — modern syntax passes through unchanged (E14.2)
-- Vue and Svelte plugins — projects use Vite plugins through compatibility layer (E14.3)
-- Native Rust accelerator scaffolding — TypeScript parser, minifier and resolver called directly (E14.4)
-- `@types/node` — replaced with `bun-types` (E1.2)
-- `package-lock.json` — Bun is the only package manager (E1.1)
+## [1.0.11] - 2026-12-14
 
-### Changed
+### Fixed
 
-- Package engine requirement: Node >= 24 → Bun >= 1.0.0 (E1.1)
-- Package description updated to match spec
-- All npm/npx references replaced with bun (E1.1)
-- CONTRIBUTING.md rewritten with bun commands and dependency table (E1.2)
-- README.md rewritten against the spec — no longer claims Rollup drop-in status
-- PLAN.md replaced with pointer to GitHub roadmap (#354)
-- GapAnalysis.md removed (superseded by roadmap issues)
+- Staging PDV test assertion: CJS is now a supported format, removed stale `not.toContain("CommonJS")` check
+- CodeQL: break taint chain in preview-server.ts (derive `safeSuffix` from validated path)
+- CodeQL: replace `JSON.stringify` with direct interpolation after allowlist validation in federation/remote-entry.ts
+
+## [1.0.10] - 2026-12-14
+
+### Fixed
+
+- All 15 CodeQL security alerts resolved (0 open alerts)
+  - Path traversal prevention in preview-server.ts (validate resolved path within outDir)
+  - Code injection validation in federation/remote-entry.ts (allowlist keys to `[a-zA-Z0-9_./@-]`)
+  - Polynomial regex elimination in rollup-build.ts (line-by-line import stripping)
+  - Incomplete sanitization loops in html-entry-plugin.ts and xml-loader.ts
+
+## [1.0.9] - 2026-12-13
+
+### Fixed
+
+- CJS format output: `build({ format: "cjs" })` now produces correct `exports.*`/`module.exports` and `require()` statements (#536). CJS wrapper uses structured `FormatOptions.exportBindings` instead of regex over already-stripped code.
+- Stale compiled `.js` files in `src/` prevented via `.gitignore` rule and CI lint check (#537). Root cause of `dist/index.js` being a stub in v1.0.8.
 
 ### Added
 
-- Golden-output, reproducibility and size-meter test harnesses (E1.4)
-- `bun-types` for TypeScript type definitions (E1.2)
-- Build API: `banner`, `alias`, and `splitting`/`chunkNames` options (v0.2.7)
+- CI: staging → production deploy chain with PDV verification for tagged builds (#534)
+  - Deploy to Staging now runs on both main pushes and tagged builds
+  - Staging PDV: Playwright tests against staging URL after deploy
+  - Deploy Production: tags only, after Staging PDV passes
+  - Production PDV: Playwright tests against production URL
+
+## [1.0.8] - 2026-12-13
+
+### Added
+
+- End-to-end source map generation (#530). All three modes supported:
+  - `sourcemap: true` — separate `.map` file with `//# sourceMappingURL` comment
+  - `sourcemap: "inline"` — base64-encoded map appended as data URL
+  - `sourcemap: "hidden"` — `.map` file without URL comment in output
+- Source maps trace output back to original TypeScript source files with `sourcesContent`
+- Multi-module builds produce composed maps via VLQ decode/encode with line offset tracking
+
+### Fixed
+
+- Website displays current version from `package.json` instead of hardcoded `v0.0.0` (#531)
+
+## [1.0.6] - 2026-12-13
+
+### Added
+
+- Optional syntax downleveling via `target` build option (#523)
+  - `target: "esnext"` (default) — no transforms, modern syntax emitted as-is
+  - `target: "es2022"` — downlevel class static blocks
+  - `target: "es2021"` — above + logical assignment (`??=`, `||=`, `&&=`)
+  - `target: "es2020"` — above + public/static class fields, numeric separators
+- `--target` CLI flag: `steamroller --target es2020`
+- Target validation: invalid values produce clear error with supported values list
+
+## [1.0.4] - 2026-12-13
+
+### Added
+
+- 30/30 PDV (Post-Deployment Verification) tests pass against Steamroller-built SpecifyJS app
+- E2E test application: 4 pages, hash routing, stateful components, JSON imports, CSS theming
+- HTML entry plugin: auto-detects `index.html`, rewrites script/link tags with hashed bundle paths
+- CJS output format for `build()` API (`format: "cjs"`)
+- `define` option for compile-time constant replacement
+- `write` option to control disk output (default: `true`)
+
+### Fixed
+
+- Parser: contextual keywords (`get`, `set`, `async`, `from`, `as`, `of`) as identifiers
+- Parser: trailing commas in function parameters with return type annotations
+- Parser: generic calls with array type parameters (`useState<string[]>([])`)
+- CSS imports through JS parser: moved CSS processing to `load` hook
+- TypeScript stripper: preserve object property values (`component: Home`)
+- Module concatenation: topological sort for dependency ordering
+- Tree-shaker: cross-module import tracing, side-effect-only entry modules
+- Duplicate function declarations after concatenation: convert to `var` assignments
+- JSON import inlining for bundled output
+
+## [1.0.0] - 2026-12-11
+
+### Changed
+
+- Major version release: steamroller is production-ready for SpecifyJS projects
+- 96 roadmap stories completed across 15 epics
+- All 80 original roadmap tickets closed with evidence
+
+### Removed
+
+- UMD, AMD and SystemJS output formats — ES module, IIFE, and CJS remain
+- Vue and Svelte plugins — projects use Vite plugins through compatibility layer
+- Native Rust accelerator scaffolding — TypeScript-only, zero dependencies
+- `@types/node` — replaced with `bun-types`
+- `package-lock.json` — Bun is the only package manager
+
+### Added
+
+- Golden-output, reproducibility and size-meter test harnesses
+- `bun-types` for TypeScript type definitions
+- 7900+ tests across unit, integration, e2e, compat, and differential suites
 
 ## [0.2.9] - 2026-09-02
 
