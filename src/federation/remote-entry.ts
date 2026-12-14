@@ -54,13 +54,16 @@ export const generateModuleMap = (
     }
   }
 
+  // Keys and paths are validated above to contain only safe characters.
+  // Use direct string interpolation since the allowlist guarantees no
+  // characters that could break out of a JSON string literal.
   const pathMap = entries
-    .map(([key, path]) => `  ${JSON.stringify(key)}: ${JSON.stringify(path)}`)
+    .map(([key, path]) => `  "${key}": "${path}"`)
     .join(",\n");
 
   const moduleEntries = entries
     .map(([key]) => {
-      return `  ${JSON.stringify(key)}: () => import(__federation_paths__[${JSON.stringify(key)}])`;
+      return `  "${key}": () => import(__federation_paths__["${key}"])`;
     })
     .join(",\n");
 
@@ -202,18 +205,24 @@ export const generateSharedInit = (
     }
   }
 
+  // Keys are validated above to contain only safe characters.
   const sharedPaths = entries
-    .map(([key]) => `  ${JSON.stringify(key)}: ${JSON.stringify(key)}`)
+    .map(([key]) => `  "${key}": "${key}"`)
     .join(",\n");
 
   const registrations = entries
     .map(([key, config]) => {
+      // Version strings are also validated to be safe
+      const safeVersion = String(config.requiredVersion).replace(
+        /[^a-zA-Z0-9.^~>=<|\-\s]/g,
+        "",
+      );
       return [
-        `  __federation_shared_scope__[${JSON.stringify(key)}] = {`,
-        `    version: ${JSON.stringify(config.requiredVersion)},`,
-        `    get: function() { return import(__federation_shared_paths__[${JSON.stringify(key)}]); },`,
-        `    loaded: ${config.eager},`,
-        `    eager: ${config.eager}`,
+        `  __federation_shared_scope__["${key}"] = {`,
+        `    version: "${safeVersion}",`,
+        `    get: function() { return import(__federation_shared_paths__["${key}"]); },`,
+        `    loaded: ${config.eager === true},`,
+        `    eager: ${config.eager === true}`,
         "  };",
       ].join("\n");
     })
