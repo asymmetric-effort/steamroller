@@ -385,6 +385,8 @@ jobs:
         run: cd website && bun install
       - name: Install Playwright browsers
         run: cd website && bun run playwright install --with-deps chromium
+      - name: Wait for CDN propagation
+        run: sleep 30
       - name: Run PDV tests against staging
         run: |
           cd website
@@ -440,6 +442,8 @@ jobs:
         run: cd website && bun install
       - name: Install Playwright browsers
         run: cd website && bun run playwright install --with-deps chromium
+      - name: Wait for CDN propagation
+        run: sleep 30
       - name: Run PDV tests against production
         run: |
           cd website
