@@ -692,11 +692,18 @@ const generateSplitOutput = async (
 
     // Determine the facade module for this chunk
     let facadeModule: Module | undefined;
-    const isEntryChunk = chunkModuleIds.includes(entryModule.id);
+    // Check if this chunk contains ANY entry module (not just the first one)
+    let isEntryChunk = false;
+    for (let m = 0; m < chunkModuleIds.length; m++) {
+      const mod = moduleById.get(chunkModuleIds[m]);
+      if (mod && mod.isEntry) {
+        facadeModule = mod;
+        isEntryChunk = true;
+        break;
+      }
+    }
 
-    if (isEntryChunk) {
-      facadeModule = entryModule;
-    } else {
+    if (!isEntryChunk) {
       // Find the split point module that acts as the facade
       for (let m = 0; m < chunkModuleIds.length; m++) {
         if (splitPointByModuleId.has(chunkModuleIds[m])) {
@@ -816,7 +823,7 @@ const generateSplitOutput = async (
     let chunkFileName: string;
 
     if (rc.isEntry) {
-      // Entry chunk uses entryFileNames pattern or the default fileName
+      // Entry chunk uses entryFileNames pattern, or derives from chunk name
       const entryPattern =
         typeof options.entryFileNames === "string"
           ? options.entryFileNames
@@ -827,7 +834,8 @@ const generateSplitOutput = async (
           entryPattern,
         );
       } else {
-        chunkFileName = defaultFileName;
+        // Use the chunk name (derived from entry path) + .js extension
+        chunkFileName = rc.name + ".js";
       }
     } else {
       // Dynamic chunk uses chunkFileNames pattern

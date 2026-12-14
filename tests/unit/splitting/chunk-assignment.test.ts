@@ -505,7 +505,8 @@ describe("assignChunks", () => {
         ["/home/user/project/src/main.ts"],
         [],
       );
-      expect(chunks.has("main")).toBe(true);
+      // "main" basename with parent "src" → "src-main"
+      expect(chunks.has("src-main")).toBe(true);
     });
 
     it("handles module with no extension", () => {
@@ -551,10 +552,12 @@ describe("assignChunks", () => {
         ["./src/main.ts", "./lib/main.ts"],
         [],
       );
-      // Both should be assigned (same chunk name "main")
-      const mainChunk = chunks.get("main");
-      expect(mainChunk).toContain("./src/main.ts");
-      expect(mainChunk).toContain("./lib/main.ts");
+      // Each entry should get its own chunk with a unique name
+      // (parent dir prefix or counter suffix to disambiguate)
+      const srcChunk = chunks.get("src-main");
+      const libChunk = chunks.get("lib-main");
+      expect(srcChunk).toContain("./src/main.ts");
+      expect(libChunk).toContain("./lib/main.ts");
     });
 
     it("assigns multiple modules to the same chunk", () => {

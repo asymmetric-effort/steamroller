@@ -101,7 +101,16 @@ const deriveChunkName = (moduleId: string): string => {
   const last = parts[parts.length - 1] || moduleId;
   // Remove extension
   const dotIndex = last.lastIndexOf(".");
-  return dotIndex > 0 ? last.slice(0, dotIndex) : last;
+  const baseName = dotIndex > 0 ? last.slice(0, dotIndex) : last;
+  // If the basename is "index", include the parent directory to disambiguate
+  // e.g. src/dom/index.ts → "dom-index", src/server/index.ts → "server-index"
+  if ((baseName === "index" || baseName === "main") && parts.length >= 2) {
+    const parent = parts[parts.length - 2];
+    if (parent && parent !== "." && parent !== "..") {
+      return `${parent}-${baseName}`;
+    }
+  }
+  return baseName;
 };
 
 /**
@@ -154,16 +163,23 @@ export const assignChunks = (
   const chunkRoots: Array<string> = [];
   const chunkRootNames = new Map<string, string>();
 
+  // Track used chunk names to avoid collisions
+  const usedChunkNames = new Set<string>();
+
   for (let i = 0; i < entries.length; i++) {
     if (!assigned.has(entries[i])) {
-      const name = deriveChunkName(entries[i]);
+      let name = deriveChunkName(entries[i]);
+      // Deduplicate: if another entry already uses this name, add a suffix
+      if (usedChunkNames.has(name)) {
+        let counter = 2;
+        while (usedChunkNames.has(`${name}${counter}`)) counter++;
+        name = `${name}${counter}`;
+      }
       chunkRoots.push(entries[i]);
       chunkRootNames.set(entries[i], name);
+      usedChunkNames.add(name);
     }
   }
-
-  // Track used chunk names to avoid collisions between dynamic and shared chunks
-  const usedChunkNames = new Set<string>();
   for (const [, name] of chunkRootNames) {
     usedChunkNames.add(name);
   }
