@@ -121,7 +121,10 @@ test.describe("Steamroller Website - Post-Deployment Verification", () => {
   test("meta description mentions SpecifyJS", async ({ page }) => {
     await page.goto("./");
     await page.waitForLoadState("networkidle");
-    await page.waitForSelector('meta[name="description"]', { timeout: 15000 });
+    await page.waitForSelector('meta[name="description"]', {
+      state: "attached",
+      timeout: 15000,
+    });
     const description = await page
       .locator('meta[name="description"]')
       .getAttribute("content");
