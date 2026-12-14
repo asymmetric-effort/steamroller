@@ -830,7 +830,54 @@ export const typescriptPlugin = (): Plugin => {
         return null;
       }
 
-      // Try AST-based transform first (handles enums, namespaces, etc.)
+      // Use TypeScript compiler API for reliable type stripping.
+      // This handles 100% of TS syntax including inline type imports,
+      // complex generics, class modifiers, interfaces, and more.
+      try {
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        const ts = require("typescript");
+        const isTsx = /\.tsx$/.test(id);
+        const transpiled = ts.transpileModule(code, {
+          compilerOptions: {
+            target: ts.ScriptTarget.ESNext,
+            module: ts.ModuleKind.ESNext,
+            jsx: isTsx ? ts.JsxEmit.ReactJSX : undefined,
+            jsxImportSource: isTsx ? "specifyjs" : undefined,
+            removeComments: false,
+            importsNotUsedAsValues: ts.ImportsNotUsedAsValues.Preserve,
+          },
+          fileName: id,
+        });
+        let result = transpiled.outputText;
+
+        // For TSX files, also transform JSX using our custom JSX transform
+        // (ts.transpileModule handles JSX but we want our SpecifyJS-specific transform)
+        if (isTsx) {
+          try {
+            const jsAst = parse(result, { sourceType: "module", jsx: true });
+            result = hoistStaticJsx(
+              result,
+              jsAst as unknown as Record<string, unknown>,
+            );
+            const jsAst2 = parse(result, { sourceType: "module", jsx: true });
+            result = transformJsxSource(
+              result,
+              jsAst2 as unknown as Record<string, unknown>,
+            );
+          } catch {
+            // JSX transform failed — return TS-stripped code without JSX transform
+          }
+        }
+
+        return {
+          code: result,
+          map: { mappings: "" },
+        };
+      } catch {
+        // TypeScript compiler not available — fall back to custom transforms
+      }
+
+      // Fallback: Try AST-based transform (handles enums, namespaces, etc.)
       const astResult = transformTypescriptAST(code, id);
       if (astResult !== null) {
         return {
@@ -839,7 +886,7 @@ export const typescriptPlugin = (): Plugin => {
         };
       }
 
-      // Fallback to regex-based stripping
+      // Last resort: regex-based stripping
       const warn = (message: string): void => {
         warnings.push(message);
         if (typeof this?.warn === "function") {

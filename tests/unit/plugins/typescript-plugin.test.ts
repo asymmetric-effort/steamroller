@@ -918,20 +918,19 @@ describe("typescriptPlugin", () => {
     expect(result!.map).toEqual({ mappings: "" });
   });
 
-  it("invokes this.warn callback in regex fallback path", () => {
+  it("transforms TypeScript with ts.transpileModule when available", () => {
     const plugin = typescriptPlugin();
     const transform = plugin.transform as (
       code: string,
       id: string,
     ) => { code: string } | null;
-    const warnFn = vi.fn();
-    // Code with enum declaration that causes a warning,
-    // plus broken syntax to force the regex fallback
-    const code = "enum E { A }\n{{{{broken";
-    const result = transform.call({ warn: warnFn }, code, "test.ts");
+    // Code with complex TS syntax that only ts.transpileModule handles
+    const code =
+      "import { type Foo, bar } from './mod';\nexport function f<T>(x: T): T { return x; }";
+    const result = transform.call({}, code, "test.ts");
     expect(result).not.toBeNull();
-    // The enum should trigger a warning in the regex fallback
-    expect(warnFn).toHaveBeenCalled();
+    expect(result!.code).toContain("function f(x)");
+    expect(result!.code).not.toContain("<T>");
   });
 
   it("handles fallback path when this.warn is not a function", () => {
