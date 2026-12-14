@@ -70,8 +70,15 @@ export class PreviewServer {
 
     this.httpServer = createServer((req, res) => {
       const url = req.url ?? "/";
-      const pathname = url.split("?")[0];
-      const filePath = join(this.outDir, pathname);
+      const pathname = decodeURIComponent(url.split("?")[0]);
+      const filePath = resolve(join(this.outDir, pathname));
+
+      // Prevent path traversal: ensure resolved path is within outDir
+      if (!filePath.startsWith(this.outDir + "/") && filePath !== this.outDir) {
+        res.writeHead(403, { "Content-Type": "text/plain" });
+        res.end("Forbidden");
+        return;
+      }
 
       // Try to serve the exact file
       if (this.serveFile(req, res, filePath)) return;
