@@ -524,6 +524,49 @@ const parseClassMember = (
     }
   }
 
+  // Skip TypeScript access modifiers: private, public, protected, readonly, override, declare
+  // These are contextual — only treated as modifiers when followed by a member name.
+  if (ctx.typescriptEnabled) {
+    const TS_MODIFIERS = new Set([
+      "private",
+      "public",
+      "protected",
+      "readonly",
+      "override",
+      "declare",
+    ]);
+    while (
+      (ctx.lexer.is(TokenType.Identifier) &&
+        TS_MODIFIERS.has(ctx.lexer.token.value as string)) ||
+      ctx.lexer.is(TokenType.TSReadonly) ||
+      ctx.lexer.is(TokenType.TSDeclare)
+    ) {
+      const saved = ctx.lexer.saveState();
+      ctx.lexer.next();
+      // If followed by a member name, `(`, `[`, `#`, `*`, get/set, or another modifier, it's a modifier
+      if (
+        ctx.lexer.is(TokenType.Identifier) ||
+        ctx.lexer.is(TokenType.LeftParen) ||
+        ctx.lexer.is(TokenType.LeftBracket) ||
+        ctx.lexer.is(TokenType.Hash) ||
+        ctx.lexer.is(TokenType.Star) ||
+        ctx.lexer.is(TokenType.Get) ||
+        ctx.lexer.is(TokenType.Set) ||
+        ctx.lexer.is(TokenType.TSReadonly) ||
+        ctx.lexer.is(TokenType.TSDeclare) ||
+        ctx.lexer.is(TokenType.TSAbstract) ||
+        ctx.lexer.is(TokenType.Static) ||
+        isKeywordToken(ctx.lexer.token.type)
+      ) {
+        // Consumed as modifier — continue to check for more
+        continue;
+      }
+      // Not a modifier — restore and treat as the member key
+      ctx.lexer.restoreState(saved);
+      break;
+    }
+  }
+
   // Check for get/set
   if (ctx.lexer.is(TokenType.Get)) {
     const saved = ctx.lexer.saveState();
@@ -938,6 +981,36 @@ const parseNamedImports = (
       specifiers[specifiers.length - 1].type === "ImportSpecifier"
     ) {
       // Only expect comma between named specifiers
+    }
+
+    // Handle inline type imports: `import { type Foo, Bar }`
+    // If we see `type` followed by an identifier, this is a type-only
+    // import specifier — skip it. If `type` is followed by `,` or `}`,
+    // then `type` is the actual import name (e.g. `import { type }`).
+    if (
+      ctx.lexer.is(TokenType.TSType) ||
+      (ctx.lexer.is(TokenType.Identifier) && ctx.lexer.token.value === "type")
+    ) {
+      const saved = ctx.lexer.saveState();
+      ctx.lexer.next(); // consume 'type'
+      if (
+        ctx.lexer.is(TokenType.Identifier) ||
+        isKeywordToken(ctx.lexer.token.type)
+      ) {
+        // This is `type Foo` — skip the type-only specifier
+        ctx.lexer.next(); // skip the type name
+        // Also skip 'as alias' if present
+        if (ctx.lexer.is(TokenType.As)) {
+          ctx.lexer.next(); // skip 'as'
+          ctx.lexer.next(); // skip alias
+        }
+        if (ctx.lexer.is(TokenType.Comma)) {
+          ctx.lexer.next(); // skip comma
+        }
+        continue;
+      }
+      // `type` is the import name itself — restore and fall through
+      ctx.lexer.restoreState(saved);
     }
 
     const importedToken = ctx.lexer.token;

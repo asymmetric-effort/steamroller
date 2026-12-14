@@ -459,6 +459,47 @@ const parseClassMember = (
     isStatic = true;
   }
 
+  // Skip TypeScript access modifiers: private, public, protected, readonly, override, declare, abstract
+  if (ctx.typescriptEnabled) {
+    const TS_MODIFIERS = new Set([
+      "private",
+      "public",
+      "protected",
+      "readonly",
+      "override",
+      "declare",
+      "abstract",
+    ]);
+    while (
+      (ctx.lexer.is(TokenType.Identifier) &&
+        TS_MODIFIERS.has(ctx.lexer.token.value as string)) ||
+      ctx.lexer.is(TokenType.TSReadonly) ||
+      ctx.lexer.is(TokenType.TSDeclare) ||
+      ctx.lexer.is(TokenType.TSAbstract)
+    ) {
+      const saved = ctx.lexer.saveState();
+      ctx.lexer.next();
+      if (
+        ctx.lexer.is(TokenType.Identifier) ||
+        ctx.lexer.is(TokenType.LeftParen) ||
+        ctx.lexer.is(TokenType.LeftBracket) ||
+        ctx.lexer.is(TokenType.Hash) ||
+        ctx.lexer.is(TokenType.Star) ||
+        ctx.lexer.is(TokenType.Get) ||
+        ctx.lexer.is(TokenType.Set) ||
+        ctx.lexer.is(TokenType.TSReadonly) ||
+        ctx.lexer.is(TokenType.TSDeclare) ||
+        ctx.lexer.is(TokenType.TSAbstract) ||
+        ctx.lexer.is(TokenType.Static) ||
+        isKeywordToken(ctx.lexer.token.type)
+      ) {
+        continue;
+      }
+      ctx.lexer.restoreState(saved);
+      break;
+    }
+  }
+
   // Check for get/set
   if (ctx.lexer.is(TokenType.Get)) {
     const saved = ctx.lexer.saveState();
