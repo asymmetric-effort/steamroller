@@ -623,11 +623,19 @@ const generateSplitOutput = async (
   hookExecutor: OutputHookExecutor | undefined,
   isWrite: boolean,
 ): Promise<RollupOutput> => {
+  // Collect ALL entry module IDs for splitting, not just the first
+  const entryModuleIds = modules
+    .filter((mod) => mod.isEntry)
+    .map((mod) => mod.id);
+  if (entryModuleIds.length === 0) {
+    entryModuleIds.push(entryModule.id);
+  }
+
   const splittableModules = toSplittableModules(modules);
-  const splitPoints = detectSplitPoints(splittableModules, [entryModule.id]);
+  const splitPoints = detectSplitPoints(splittableModules, entryModuleIds);
   const chunkAssignment = assignChunks(
     splittableModules,
-    [entryModule.id],
+    entryModuleIds,
     splitPoints,
   );
 
