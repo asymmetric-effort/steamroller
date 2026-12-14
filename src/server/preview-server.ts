@@ -71,14 +71,21 @@ export class PreviewServer {
     this.httpServer = createServer((req, res) => {
       const url = req.url ?? "/";
       const pathname = decodeURIComponent(url.split("?")[0]);
-      const filePath = resolve(join(this.outDir, pathname));
 
-      // Prevent path traversal: ensure resolved path is within outDir
-      if (!filePath.startsWith(this.outDir + "/") && filePath !== this.outDir) {
+      // Sanitize path: resolve, verify within outDir, then derive a
+      // clean relative path from the validated result. This ensures
+      // the final filePath is constructed from trusted components only.
+      const candidate = resolve(join(this.outDir, pathname));
+      if (
+        !candidate.startsWith(this.outDir + "/") &&
+        candidate !== this.outDir
+      ) {
         res.writeHead(403, { "Content-Type": "text/plain" });
         res.end("Forbidden");
         return;
       }
+      const safeSuffix = candidate.slice(this.outDir.length);
+      const filePath = join(this.outDir, safeSuffix);
 
       // Try to serve the exact file
       if (this.serveFile(req, res, filePath)) return;
@@ -86,7 +93,7 @@ export class PreviewServer {
       // Serve pre-compressed zstd variant if available (§9.1: zstd only)
       const accept = req.headers["accept-encoding"] ?? "";
       if (accept.includes("zstd")) {
-        const zstPath = filePath + ".zst";
+        const zstPath = join(this.outDir, safeSuffix + ".zst");
         if (existsSync(zstPath) && statSync(zstPath).isFile()) {
           const content = readFileSync(zstPath);
           const ext = extname(filePath);
