@@ -1,0 +1,16 @@
+# Steamroller
+
+> A TypeScript-only optimizer and bundler for SpecifyJS with esbuild/Rollup/Vite parity, single-stream zstd delivery, safety guards, and strict mode.
+
+## Website: https://steamroller.asymmetric-effort.com
+## Repository: https://github.com/asymmetric-effort/steamroller
+## npm: https://www.npmjs.com/package/@asymmetric-effort/steamroller
+
+## Install
+
+```
+npm install @asymmetric-effort/steamroller
+```
+
+## License: MIT
+## Author: Asymmetric Effort, LLC
