@@ -292,6 +292,15 @@ jobs:
           SRC=$(bun -e "console.log(require('./dist/version.js').VERSION)")
           [ "$TAG" = "$SRC" ] || (echo "ERROR: Tag v$TAG != src/version.ts $SRC" && exit 1)
           echo "Version verified: $PKG"
+      - name: Verify dist/index.js has exports
+        run: |
+          EXPORTS=$(grep -c "^export " dist/index.js || true)
+          echo "dist/index.js has $EXPORTS export lines"
+          if [ "$EXPORTS" -lt 5 ]; then
+            echo "ERROR: dist/index.js appears to be a stub ($EXPORTS exports, expected 20+)"
+            head -5 dist/index.js
+            exit 1
+          fi
       - name: Publish to npm with OIDC provenance
         run: npx npm@latest publish --provenance --access public
       - name: Verify npm publish
