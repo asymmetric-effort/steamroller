@@ -13,6 +13,8 @@ import {
 import { readFileSync } from "node:fs";
 import { resolve, join } from "node:path";
 import { WsServer } from "./ws-server.js";
+import { createPriorityEnforcer } from "./priority-enforcer.js";
+import { toRFC9218Priority } from "./request-priority.js";
 import { ModuleGraph } from "./module-graph.js";
 import { generateHmrRuntime } from "./hmr-runtime.js";
 import {
@@ -126,11 +128,18 @@ export class DevServer {
     );
 
     const handler = composeMiddleware(middlewares);
+    const enforcer = createPriorityEnforcer();
 
     const requestHandler = (
       req: import("node:http").IncomingMessage,
       res: import("node:http").ServerResponse,
     ): void => {
+      // Register request priority and attach RFC 9218 header
+      const priorityHeader =
+        (req.headers["priority"] as string | undefined) ?? null;
+      const { priority, done } = enforcer.registerRequest(priorityHeader);
+      res.setHeader("Priority", toRFC9218Priority(priority));
+      res.on("finish", done);
       // Inject HMR runtime into HTML responses
       if (
         enableHmr &&
