@@ -8,6 +8,8 @@
 import { createServer, type Server as HttpServer } from "node:http";
 import { resolve, join, extname } from "node:path";
 import { readFileSync, existsSync, statSync } from "node:fs";
+import { createPriorityEnforcer } from "./priority-enforcer.js";
+import { toRFC9218Priority } from "./request-priority.js";
 
 /** MIME type mapping. */
 const MIME_TYPES: Readonly<Record<string, string>> = {
@@ -67,8 +69,15 @@ export class PreviewServer {
     this.port = config.port ?? 4173;
     this.host = config.host ?? "localhost";
     this.outDir = resolve(config.outDir ?? "dist");
+    const enforcer = createPriorityEnforcer();
 
     this.httpServer = createServer((req, res) => {
+      // Register request priority and attach RFC 9218 header to response
+      const priorityHeader =
+        (req.headers["priority"] as string | undefined) ?? null;
+      const { priority, done } = enforcer.registerRequest(priorityHeader);
+      res.setHeader("Priority", toRFC9218Priority(priority));
+      res.on("finish", done);
       const url = req.url ?? "/";
       const pathname = decodeURIComponent(url.split("?")[0]);
 
