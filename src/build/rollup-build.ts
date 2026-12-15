@@ -970,8 +970,8 @@ const generateSplitOutput = async (
     };
     code = applyAddons(code, preMinifyAddonsSplit);
 
-    // Apply syntax downleveling when target is set
-    if (options.target && options.target !== "esnext") {
+    // Apply syntax downleveling when target is set (skip CJS — Node.js supports modern syntax)
+    if (format !== "cjs" && options.target && options.target !== "esnext") {
       code = downlevelSyntax(code, options.target);
     }
 
@@ -1472,9 +1472,9 @@ const generatePreserveModulesOutput = async (
     const preMinifyAddonsPM = { ...resolvedAddons, banner: "", footer: "" };
     const addonCodePM = applyAddons(wrappedCode, preMinifyAddonsPM);
 
-    // Apply syntax downleveling when target is set
+    // Apply syntax downleveling when target is set (skip CJS)
     const downleveledPM =
-      options.target && options.target !== "esnext"
+      format !== "cjs" && options.target && options.target !== "esnext"
         ? downlevelSyntax(addonCodePM, options.target)
         : addonCodePM;
 
@@ -1861,9 +1861,13 @@ const generateOutput = async (
     };
     const addonCode = applyAddons(wrappedCode, preMinifyAddons);
 
-    // Apply syntax downleveling when target is set
+    // Apply syntax downleveling when target is set.
+    // Skip for CJS — CJS targets Node.js which supports modern syntax natively.
+    // The downlevel pass operates on the post-format code which contains CJS
+    // require()/module.exports that our parser can't handle.
+    const isCjs = format === "cjs";
     const downleveled =
-      options.target && options.target !== "esnext"
+      !isCjs && options.target && options.target !== "esnext"
         ? downlevelSyntax(addonCode, options.target)
         : addonCode;
 
