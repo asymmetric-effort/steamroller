@@ -282,6 +282,7 @@ const renderSingleModule = (
   format: ModuleFormat,
   includedStatements?: ReadonlySet<number>,
   generateMap: boolean = false,
+  chunkModuleIds?: ReadonlySet<string>,
 ): { code: string; map: SourceMapData | null } => {
   // Use text-based import/export stripping for node_modules.
   // Pre-compiled JS has AST boundary issues that cause stray artifacts.
@@ -382,6 +383,18 @@ const renderSingleModule = (
         string | undefined;
       if (!source) continue;
       if (isInternalImport(source, mod)) {
+        // In split output: keep imports for modules in OTHER chunks
+        // (they'll be rewritten to chunk filenames later)
+        if (chunkModuleIds) {
+          const resolvedDep = resolveModule(source, mod.id);
+          const depInThisChunk = resolvedDep
+            ? chunkModuleIds.has(resolvedDep)
+            : false;
+          if (!depInThisChunk) {
+            // Cross-chunk import — keep it (don't remove)
+            continue;
+          }
+        }
         // For JSON imports: inline the data as a const declaration
         if (source.endsWith(".json")) {
           const importDecl = node as {
@@ -430,6 +443,15 @@ const renderSingleModule = (
         // Re-export from another module
         const reSource = exportNode.source.value as string;
         if (isInternalImport(reSource, mod)) {
+          // In split output: if the source module is in another chunk,
+          // keep the re-export as-is (it'll reference the chunk file)
+          if (chunkModuleIds) {
+            const resolvedDep = resolveModule(reSource, mod.id);
+            if (resolvedDep && !chunkModuleIds.has(resolvedDep)) {
+              // Cross-chunk re-export — keep it
+              continue;
+            }
+          }
           if (isEntry) {
             // Entry module: keep the export specifiers but remove the source
             // (the module is inlined, so we re-export from local scope)
@@ -747,15 +769,22 @@ const generateSplitOutput = async (
       }
 
       const isModEntry = mod === facadeModule;
-      const modStatements = state.includedStatementsByModule?.get(mod.id);
+      // For shared chunk facades (non-entry split points), don't apply
+      // tree-shaking statement removal — their code is needed by other chunks.
+      const isSharedChunkFacade = isModEntry && !mod.isEntry;
+      const modStatements = isSharedChunkFacade
+        ? undefined
+        : state.includedStatementsByModule?.get(mod.id);
       const shouldMap =
         options.sourcemap !== false && options.sourcemap !== undefined;
+      const chunkModIdSet = new Set(chunkModuleIds);
       const rendered = renderSingleModule(
         mod,
         isModEntry,
         format,
         modStatements,
         shouldMap,
+        chunkModIdSet,
       );
       if (rendered.code.length > 0) {
         chunkRenderedModules.push({

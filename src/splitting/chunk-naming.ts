@@ -125,8 +125,18 @@ export const resolveChunkFileName = (
     effectiveHashChars,
   );
 
-  const effectivePattern =
+  let effectivePattern =
     pattern ?? (chunk.isEntry ? DEFAULT_ENTRY_PATTERN : DEFAULT_CHUNK_PATTERN);
+
+  // Ensure the pattern ends with an extension (append .js if missing)
+  // Skip if the pattern contains [extname] (extension will be substituted)
+  if (
+    effectivePattern &&
+    !effectivePattern.includes("[extname]") &&
+    !/\.\w+$/.test(effectivePattern)
+  ) {
+    effectivePattern += ".js";
+  }
 
   return substitutePlaceholders(
     effectivePattern,
