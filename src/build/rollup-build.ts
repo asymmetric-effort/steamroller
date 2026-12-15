@@ -528,7 +528,7 @@ const renderSingleModule = (
               ms.overwrite(
                 node.start,
                 node.end,
-                `export { ${specNames.join(", ")} }`,
+                `export { ${specNames.join(", ")} };`,
               );
             } else {
               ms.remove(node.start, node.end);
@@ -594,7 +594,7 @@ const renderSingleModule = (
             ms.overwrite(
               node.start,
               node.end,
-              `export { ${depExportNames.join(", ")} }`,
+              `export { ${depExportNames.join(", ")} };`,
             );
           } else {
             ms.remove(node.start, node.end);
