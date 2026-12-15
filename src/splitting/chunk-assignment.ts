@@ -102,12 +102,13 @@ const deriveChunkName = (moduleId: string): string => {
   // Remove extension
   const dotIndex = last.lastIndexOf(".");
   const baseName = dotIndex > 0 ? last.slice(0, dotIndex) : last;
-  // If the basename is "index", include the parent directory to disambiguate
-  // e.g. src/dom/index.ts → "dom-index", src/server/index.ts → "server-index"
+  // If the basename is "index" or "main", include the parent directory
+  // to disambiguate and preserve path structure.
+  // e.g. src/dom/index.ts → "dom/index", src/server/index.ts → "server/index"
   if ((baseName === "index" || baseName === "main") && parts.length >= 2) {
     const parent = parts[parts.length - 2];
     if (parent && parent !== "." && parent !== "..") {
-      return `${parent}-${baseName}`;
+      return `${parent}/${baseName}`;
     }
   }
   return baseName;
