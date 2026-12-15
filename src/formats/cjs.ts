@@ -42,19 +42,22 @@ export const cjsFormat: FormatWrapper = {
     );
     result = result.replace(/^export\s+(const|let|var)\s+(\w+)/gm, "$1 $2");
     result = result.replace(/^export\s+(function|class)\s+(\w+)/gm, "$1 $2");
+    // Convert import statements to require().
+    // Use var (not const) to allow duplicate declarations from multiple
+    // modules importing the same external package after concatenation.
     result = result.replace(
       /^import\s+\{([^}]+)\}\s+from\s+["']([^"']+)["']\s*;?$/gm,
       (_match, names: string, source: string) => {
-        return `const {${names}} = require("${source}");`;
+        return `var {${names}} = require("${source}");`;
       },
     );
     result = result.replace(
       /^import\s+(\w+)\s+from\s+["']([^"']+)["']\s*;?$/gm,
-      'const $1 = require("$2");',
+      'var $1 = require("$2");',
     );
     result = result.replace(
       /^import\s+\*\s+as\s+(\w+)\s+from\s+["']([^"']+)["']\s*;?$/gm,
-      'const $1 = require("$2");',
+      'var $1 = require("$2");',
     );
 
     // Second: use structured bindings from FormatOptions to generate
@@ -64,6 +67,20 @@ export const cjsFormat: FormatWrapper = {
     const importLines: string[] = [];
     if (options.externalImports) {
       for (const imp of options.externalImports) {
+        // Skip require() for bindings already declared in the bundled code
+        // (the module was inlined, so the import is redundant and would
+        // create a duplicate declaration error in strict mode)
+        const localName = imp.local;
+        const alreadyDeclared =
+          result.includes(`function ${localName}(`) ||
+          result.includes(`function ${localName} (`) ||
+          result.includes(`const ${localName} `) ||
+          result.includes(`let ${localName} `) ||
+          result.includes(`var ${localName} `) ||
+          result.includes(`class ${localName} `) ||
+          result.includes(`class ${localName}{`);
+        if (alreadyDeclared) continue;
+
         if (imp.imported === "default" || imp.imported === "*") {
           importLines.push(`const ${imp.local} = require("${imp.source}");`);
         } else {

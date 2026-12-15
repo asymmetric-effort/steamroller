@@ -1064,44 +1064,15 @@ const parseObjectProperty = (lexer: Lexer): AST.Property => {
 
     // It's a getter/setter method
     const { key, computed } = parsePropertyKey(lexer);
-    // Parse method value stub (empty block)
-    lexer.expect(TokenType.LeftParen);
-    // Skip params for now (stub)
-    while (!lexer.is(TokenType.RightParen) && !lexer.is(TokenType.EOF)) {
-      lexer.next();
-    }
-    lexer.expect(TokenType.RightParen);
-    const bodyStart = lexer.token.start;
-    lexer.expect(TokenType.LeftBrace);
-    // Skip body
-    let braceDepth = 1;
-    while (braceDepth > 0 && !lexer.is(TokenType.EOF)) {
-      if (lexer.is(TokenType.LeftBrace)) {
-        braceDepth++;
-      } else if (lexer.is(TokenType.RightBrace)) {
-        braceDepth--;
-        if (braceDepth === 0) {
-          break;
-        }
-      }
-      lexer.next();
-    }
-    const bodyEndToken = lexer.next(); // consume final }
-    const bodyEnd = bodyEndToken.end;
-
-    const body: AST.BlockStatement = Object.freeze({
-      type: "BlockStatement" as const,
-      start: bodyStart,
-      end: bodyEnd,
-      body: Object.freeze([]) as ReadonlyArray<AST.Statement>,
-    });
+    // Parse method parameters and body
+    const { params, body, bodyEnd } = parseMethodParamsAndBody(lexer);
 
     const value: AST.FunctionExpression = Object.freeze({
       type: "FunctionExpression" as const,
-      start: bodyStart,
+      start: body.start,
       end: bodyEnd,
       id: null,
-      params: Object.freeze([]) as ReadonlyArray<AST.Pattern>,
+      params: Object.freeze(params) as ReadonlyArray<AST.Pattern>,
       body,
       generator: false,
       async: false,
@@ -1164,42 +1135,14 @@ const parseObjectProperty = (lexer: Lexer): AST.Property => {
   // Method shorthand: name() {}
   if (lexer.is(TokenType.LeftParen)) {
     const methodStart = lexer.token.start;
-    lexer.next(); // consume (
-    // Skip params (stub)
-    while (!lexer.is(TokenType.RightParen) && !lexer.is(TokenType.EOF)) {
-      lexer.next();
-    }
-    lexer.expect(TokenType.RightParen);
-    const bodyStart = lexer.token.start;
-    lexer.expect(TokenType.LeftBrace);
-    let braceDepth = 1;
-    while (braceDepth > 0 && !lexer.is(TokenType.EOF)) {
-      if (lexer.is(TokenType.LeftBrace)) {
-        braceDepth++;
-      } else if (lexer.is(TokenType.RightBrace)) {
-        braceDepth--;
-        if (braceDepth === 0) {
-          break;
-        }
-      }
-      lexer.next();
-    }
-    const bodyEndToken = lexer.next(); // consume final }
-    const bodyEnd = bodyEndToken.end;
-
-    const body: AST.BlockStatement = Object.freeze({
-      type: "BlockStatement" as const,
-      start: bodyStart,
-      end: bodyEnd,
-      body: Object.freeze([]) as ReadonlyArray<AST.Statement>,
-    });
+    const { params, body, bodyEnd } = parseMethodParamsAndBody(lexer);
 
     const value: AST.FunctionExpression = Object.freeze({
       type: "FunctionExpression" as const,
       start: methodStart,
       end: bodyEnd,
       id: null,
-      params: Object.freeze([]) as ReadonlyArray<AST.Pattern>,
+      params: Object.freeze(params) as ReadonlyArray<AST.Pattern>,
       body,
       generator: false,
       async: isAsync,
@@ -1336,6 +1279,151 @@ const parsePropertyKey = (
  * @param lexer - The lexer instance.
  * @returns A TemplateLiteral AST node.
  */
+/**
+ * Parse method parameters and body from a lexer.
+ * Used by object literal method parsing where only the lexer is available.
+ * Produces proper AST nodes for parameters (Identifier patterns) and
+ * a BlockStatement body with correct start/end positions.
+ */
+const parseMethodParamsAndBody = (
+  lexer: Lexer,
+): {
+  params: Array<AST.Pattern>;
+  body: AST.BlockStatement;
+  bodyEnd: number;
+} => {
+  lexer.expect(TokenType.LeftParen);
+
+  // Parse parameters as identifier patterns
+  const params: Array<AST.Pattern> = [];
+  while (!lexer.is(TokenType.RightParen) && !lexer.is(TokenType.EOF)) {
+    if (params.length > 0) {
+      if (lexer.is(TokenType.Comma)) {
+        lexer.next();
+        if (lexer.is(TokenType.RightParen)) break; // trailing comma
+      }
+    }
+    // Rest parameter
+    if (lexer.is(TokenType.Ellipsis)) {
+      const restStart = lexer.token.start;
+      lexer.next();
+      const argToken = lexer.token;
+      lexer.next();
+      // Skip optional type annotation
+      if (lexer.is(TokenType.Colon)) {
+        skipTypeAnnotation(lexer);
+      }
+      const argument: AST.Identifier = Object.freeze({
+        type: "Identifier" as const,
+        name: argToken.value as string,
+        start: argToken.start,
+        end: argToken.end,
+      });
+      params.push(
+        Object.freeze({
+          type: "RestElement" as const,
+          argument,
+          start: restStart,
+          end: argument.end,
+        }) as AST.Pattern,
+      );
+      continue;
+    }
+    // Regular parameter (possibly with default value)
+    const paramToken = lexer.token;
+    lexer.next();
+    // Skip optional ? marker
+    if (lexer.is(TokenType.QuestionMark)) lexer.next();
+    // Skip optional type annotation (: Type)
+    if (lexer.is(TokenType.Colon)) {
+      skipTypeAnnotation(lexer);
+    }
+    const param: AST.Identifier = Object.freeze({
+      type: "Identifier" as const,
+      name: paramToken.value as string,
+      start: paramToken.start,
+      end: paramToken.end,
+    });
+    // Skip default value (= expr) — consume tokens until , or )
+    if (lexer.is(TokenType.Equals)) {
+      lexer.next();
+      let depth = 0;
+      while (!lexer.is(TokenType.EOF)) {
+        if (lexer.is(TokenType.LeftParen)) depth++;
+        else if (lexer.is(TokenType.RightParen)) {
+          if (depth === 0) break;
+          depth--;
+        } else if (lexer.is(TokenType.Comma) && depth === 0) break;
+        lexer.next();
+      }
+    }
+    params.push(param);
+  }
+  lexer.expect(TokenType.RightParen);
+
+  // Skip optional return type annotation
+  if (lexer.is(TokenType.Colon)) {
+    skipTypeAnnotation(lexer);
+  }
+
+  // Parse body as balanced-brace block
+  const bodyStart = lexer.token.start;
+  lexer.expect(TokenType.LeftBrace);
+  let braceDepth = 1;
+  while (braceDepth > 0 && !lexer.is(TokenType.EOF)) {
+    if (lexer.is(TokenType.LeftBrace)) braceDepth++;
+    else if (lexer.is(TokenType.RightBrace)) {
+      braceDepth--;
+      if (braceDepth === 0) break;
+    }
+    lexer.next();
+  }
+  const bodyEndToken = lexer.next(); // consume final }
+  const bodyEnd = bodyEndToken.end;
+
+  const body: AST.BlockStatement = Object.freeze({
+    type: "BlockStatement" as const,
+    start: bodyStart,
+    end: bodyEnd,
+    body: Object.freeze([]) as ReadonlyArray<AST.Statement>,
+  });
+
+  return { params, body, bodyEnd };
+};
+
+/**
+ * Skip a type annotation starting from `:`.
+ * Consumes balanced angle brackets, parens, and brackets until
+ * reaching a terminator (`,`, `)`, `{`, `=`, `;`, or newline at depth 0).
+ */
+const skipTypeAnnotation = (lexer: Lexer): void => {
+  if (!lexer.is(TokenType.Colon)) return;
+  lexer.next(); // consume :
+  let angleDepth = 0;
+  let parenDepth = 0;
+  while (!lexer.is(TokenType.EOF)) {
+    if (lexer.is(TokenType.LessThan)) angleDepth++;
+    else if (lexer.is(TokenType.GreaterThan)) {
+      if (angleDepth > 0) angleDepth--;
+      else break;
+    } else if (lexer.is(TokenType.LeftParen)) parenDepth++;
+    else if (lexer.is(TokenType.RightParen)) {
+      if (parenDepth > 0) parenDepth--;
+      else break;
+    } else if (
+      angleDepth === 0 &&
+      parenDepth === 0 &&
+      (lexer.is(TokenType.Comma) ||
+        lexer.is(TokenType.LeftBrace) ||
+        lexer.is(TokenType.Equals) ||
+        lexer.is(TokenType.Semicolon))
+    ) {
+      break;
+    }
+    lexer.next();
+  }
+};
+
 const parseTemplateLiteral = (lexer: Lexer): AST.TemplateLiteral => {
   const start = lexer.token.start;
   const quasis: Array<AST.TemplateElement> = [];

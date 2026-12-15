@@ -9,6 +9,68 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 No unreleased changes.
 
+## [1.0.30] - 2026-12-15
+
+### Fixed
+
+- Minifier duplicate parameter names: validation gate falls back to unmangled output on collision
+- CJS duplicate declarations: `var` instead of `const` for import→require conversion (allows re-declaration)
+- CJS wrapper: skip require() for bindings already declared in bundled code
+- Parser getter/setter method stubs replaced with proper parameter parsing
+- #564: components-barrel.ts CJS build passes syntax check (8/8 SpecifyJS CJS builds pass)
+
+## [1.0.29] - 2026-12-15
+
+### Added
+
+- Epic E8 Delivery: zstd compression, load budget, stream ordering, bootstrap
+  - `build()` produces `.zst` files alongside every `.js` file (#404)
+  - `checkLoadBudget()` emits warnings when output exceeds 8KB/40KB/80KB marks (#558)
+  - `orderStream()` reorders split chunks for progressive loading (#559)
+  - `generateBootstrap()` IIFE injected into HTML as first `<script>` (#560)
+- Epic E9 Load planner: priority enforcement and RFC 9218 headers
+  - `createPriorityEnforcer()` wired into dev and preview servers (#414)
+  - RFC 9218 `Priority` response headers on all chunk responses (#413)
+  - Throttling: low-priority responses reduced to 1KB/50ms while high-priority active
+
+## [1.0.25-1.0.28] - 2026-12-15
+
+### Fixed
+
+- Cross-chunk imports rewritten to chunk filenames (not source paths)
+- Entry file names preserve directory structure (dom/index.js not dom-index.js)
+- Shared chunk extraction: modules imported by 2+ entries extracted into separate chunks
+- CJS parser failure: ExportNamedDeclaration.end includes closing `};`
+- Banner preserved after minification in all output paths
+- .js extension appended to chunk filenames when pattern lacks extension
+
+## [1.0.18-1.0.24] - 2026-12-14
+
+### Fixed
+
+- TypeScript parser: use `ts.transpileModule()` for complete TS syntax support (#551)
+- Parser: `type` keyword no longer misinterpreted as TSType token in post-transform JS
+- Multi-entry splitting: all entry module IDs passed to chunk assignment
+- Chunk naming: parent directory disambiguates index/main basenames
+- Facade detection: checks all entry modules in chunk, not just the first
+- Splitting flag: `splitting:false` maps to `inlineDynamicImports:true`
+- Alias: longer keys match first, file-path values only match exactly (#555)
+
+## [1.0.12-1.0.17] - 2026-12-13
+
+### Fixed
+
+- Re-exports tracked as imports for module graph building (#547, #548)
+- Tree-shaker traces re-exported bindings to dependency modules
+- Entry re-exports rewritten to local scope (not removed)
+- Staging PDV: SPA fallback (404.html) and relative Playwright URLs
+- CodeQL: all 15 security alerts resolved (path traversal, code injection, regex, sanitization)
+- CJS format: structured FormatOptions.exportBindings for correct exports
+- dist/index.js: prepublishOnly disabled (CI handles build), pre-publish verification gate
+- Syntax downleveling: optional `--target` option (es2020/es2021/es2022)
+- Source maps: wired end-to-end (normal/inline/hidden modes)
+- Website version: reads from package.json via Vite define
+
 ## [1.0.11] - 2026-12-14
 
 ### Fixed
