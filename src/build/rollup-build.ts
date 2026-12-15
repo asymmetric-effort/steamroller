@@ -960,8 +960,13 @@ const generateSplitOutput = async (
       }
     }
 
-    // Apply addons
-    code = applyAddons(code, resolvedAddons);
+    // Apply intro/outro before minification, banner/footer after
+    const preMinifyAddonsSplit = {
+      ...resolvedAddons,
+      banner: "",
+      footer: "",
+    };
+    code = applyAddons(code, preMinifyAddonsSplit);
 
     // Apply syntax downleveling when target is set
     if (options.target && options.target !== "esnext") {
@@ -973,6 +978,14 @@ const generateSplitOutput = async (
       options.compact === true || options.minify === true;
     if (shouldMinifySplit) {
       code = minify(code);
+    }
+
+    // Apply banner/footer AFTER minification
+    if (resolvedAddons.banner) {
+      code = resolvedAddons.banner + "\n" + code;
+    }
+    if (resolvedAddons.footer) {
+      code = code + (code.endsWith("\n") ? "" : "\n") + resolvedAddons.footer;
     }
 
     const chunkFileName = chunkFileNameByModuleId.get(rc.facadeModuleId)!;
@@ -1425,8 +1438,9 @@ const generatePreserveModulesOutput = async (
         ? formatWrapper.wrapChunk(renderedCode, formatOptions)
         : renderedCode;
 
-    // Apply addons
-    const addonCodePM = applyAddons(wrappedCode, resolvedAddons);
+    // Apply intro/outro before minification, banner/footer after
+    const preMinifyAddonsPM = { ...resolvedAddons, banner: "", footer: "" };
+    const addonCodePM = applyAddons(wrappedCode, preMinifyAddonsPM);
 
     // Apply syntax downleveling when target is set
     const downleveledPM =
@@ -1436,7 +1450,18 @@ const generatePreserveModulesOutput = async (
 
     // Apply minification when compact or minify option is enabled
     const shouldMinifyPM = options.compact === true || options.minify === true;
-    const finalCode = shouldMinifyPM ? minify(downleveledPM) : downleveledPM;
+    let finalCode = shouldMinifyPM ? minify(downleveledPM) : downleveledPM;
+
+    // Apply banner/footer AFTER minification
+    if (resolvedAddons.banner) {
+      finalCode = resolvedAddons.banner + "\n" + finalCode;
+    }
+    if (resolvedAddons.footer) {
+      finalCode =
+        finalCode +
+        (finalCode.endsWith("\n") ? "" : "\n") +
+        resolvedAddons.footer;
+    }
 
     // Collect import sources (internal modules this module imports)
     const internalImportSources: Array<string> = [];
@@ -1795,7 +1820,16 @@ const generateOutput = async (
       intro: options.intro as AddonValue,
       outro: options.outro as AddonValue,
     });
-    const addonCode = applyAddons(wrappedCode, resolvedAddons);
+    // Apply intro/outro (code that should be minified) before minification,
+    // but save banner/footer for after (user-provided text that must survive)
+    const savedBanner = resolvedAddons.banner;
+    const savedFooter = resolvedAddons.footer;
+    const preMinifyAddons = {
+      ...resolvedAddons,
+      banner: "",
+      footer: "",
+    };
+    const addonCode = applyAddons(wrappedCode, preMinifyAddons);
 
     // Apply syntax downleveling when target is set
     const downleveled =
@@ -1805,7 +1839,16 @@ const generateOutput = async (
 
     // Apply minification when compact or minify option is enabled
     const shouldMinify = options.compact === true || options.minify === true;
-    const finalCode = shouldMinify ? minify(downleveled) : downleveled;
+    let finalCode = shouldMinify ? minify(downleveled) : downleveled;
+
+    // Apply banner/footer AFTER minification so they're preserved
+    if (savedBanner) {
+      finalCode = savedBanner + "\n" + finalCode;
+    }
+    if (savedFooter) {
+      finalCode =
+        finalCode + (finalCode.endsWith("\n") ? "" : "\n") + savedFooter;
+    }
 
     // Build module info record
     const modulesRecord: Record<string, OutputRenderedModule> = {};
