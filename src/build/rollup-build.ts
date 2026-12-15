@@ -142,6 +142,63 @@ const topologicalSort = (
 
   return result;
 };
+/**
+ * Merge duplicate import statements from the same source into one.
+ * e.g. `import { A } from "./x"; import { B, A } from "./x";`
+ * becomes `import { A, B } from "./x";`
+ */
+const deduplicateImports = (code: string): string => {
+  // Process line by line: collect import bindings by source,
+  // emit merged import on first occurrence, skip duplicates.
+  const lines = code.split("\n");
+  const importMap = new Map<string, Set<string>>();
+  const firstImportLine = new Map<string, number>();
+  const importLineIndices = new Set<number>();
+
+  // First pass: collect all imports and their bindings
+  const importRe = /^import\s*\{([^}]*)\}\s*from\s*["']([^"']+)["']\s*;?\s*$/;
+  for (let i = 0; i < lines.length; i++) {
+    const match = importRe.exec(lines[i]);
+    if (!match) continue;
+    const bindings = match[1]
+      .split(",")
+      .map((s) => s.trim())
+      .filter((s) => s.length > 0);
+    const source = match[2];
+    if (!importMap.has(source)) {
+      importMap.set(source, new Set());
+      firstImportLine.set(source, i);
+    }
+    for (const b of bindings) importMap.get(source)!.add(b);
+    importLineIndices.add(i);
+  }
+
+  // Second pass: rebuild with deduplicated imports
+  const result: string[] = [];
+  const emitted = new Set<string>();
+  for (let i = 0; i < lines.length; i++) {
+    if (!importLineIndices.has(i)) {
+      result.push(lines[i]);
+      continue;
+    }
+    const match = importRe.exec(lines[i]);
+    if (!match) {
+      result.push(lines[i]);
+      continue;
+    }
+    const source = match[2];
+    if (emitted.has(source)) {
+      // Skip duplicate — already merged into first occurrence
+      continue;
+    }
+    emitted.add(source);
+    const allBindings = [...importMap.get(source)!];
+    result.push(`import { ${allBindings.join(", ")} } from "${source}";`);
+  }
+
+  return result.join("\n");
+};
+
 const isInternalImport = (source: string, importerModule: Module): boolean => {
   // Resolve the source the same way the module resolver would
   const resolved = resolveModule(source, importerModule.id);
@@ -994,6 +1051,10 @@ const generateSplitOutput = async (
         code = code.replace(fromPattern, `from "${relativePath}"`);
       }
     }
+
+    // Deduplicate import statements: merge multiple imports from the
+    // same source into a single import with all bindings combined.
+    code = deduplicateImports(code);
 
     // Apply intro/outro before minification, banner/footer after
     const preMinifyAddonsSplit = {
