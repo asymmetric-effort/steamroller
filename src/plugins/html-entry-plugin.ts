@@ -5,6 +5,7 @@
  * processed HTML as an asset in the output directory.
  */
 
+import { generateBootstrap } from "../build/bootstrap.js";
 import type {
   Plugin,
   NormalizedOutputOptions,
@@ -146,7 +147,12 @@ export const htmlEntryPlugin = (options?: HtmlEntryOptions): Plugin => {
         html = html.replace("</head>", `    ${cssLinks}\n  </head>`);
       }
       if (jsScripts) {
-        html = html.replace("</body>", `    ${jsScripts}\n  </body>`);
+        // Inject bootstrap IIFE before module scripts (§9.3: first 8 KB)
+        const bootstrap = `<script>${generateBootstrap()}</script>`;
+        html = html.replace(
+          "</body>",
+          `    ${bootstrap}\n    ${jsScripts}\n  </body>`,
+        );
       }
 
       // Emit as asset
