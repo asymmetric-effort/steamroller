@@ -920,6 +920,46 @@ const generateSplitOutput = async (
       }
     }
 
+    // Rewrite static import/export sources to chunk filenames
+    // e.g. import { X } from "../core/scheduler" → import { X } from "./chunks/scheduler-hash.js"
+    for (const [moduleId, chunkFile] of chunkFileNameByModuleId) {
+      if (moduleId === rc.facadeModuleId) continue; // Don't rewrite self-references
+      // Find all import/export-from statements referencing this module
+      // by any of its possible source paths
+      const mod = moduleById.get(moduleId);
+      if (!mod) continue;
+      // Build all possible source strings that could reference this module
+      const sourcePatterns: Array<string> = [];
+      // Check dependencies of all modules in this chunk for references to moduleId
+      for (const chunkModId of rc.moduleIds) {
+        const chunkMod = moduleById.get(chunkModId);
+        if (!chunkMod) continue;
+        for (const imp of chunkMod.imports) {
+          const resolved = resolveModule(imp.source, chunkMod.id);
+          if (resolved === moduleId) {
+            sourcePatterns.push(imp.source);
+          }
+        }
+        // Also check re-export sources
+        for (const exp of chunkMod.exports) {
+          if (exp.source) {
+            const resolved = resolveModule(exp.source, chunkMod.id);
+            if (resolved === moduleId) {
+              sourcePatterns.push(exp.source);
+            }
+          }
+        }
+      }
+      // Rewrite each source pattern to the chunk filename
+      const prefix = "./";
+      for (const src of new Set(sourcePatterns)) {
+        const escaped = src.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        // Match: from "source" or from 'source'
+        const fromPattern = new RegExp(`from\\s*(['"])${escaped}\\1`, "g");
+        code = code.replace(fromPattern, `from "${prefix}${chunkFile}"`);
+      }
+    }
+
     // Apply addons
     code = applyAddons(code, resolvedAddons);
 
