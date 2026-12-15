@@ -7,6 +7,8 @@
 
 import { resolve } from "node:path";
 import { rollup } from "./steamroller.js";
+import { zstdEncode } from "./build/zstd-encoder.js";
+import { checkLoadBudget } from "./build/load-budget.js";
 import type {
   InputOptions,
   OutputOptions,
@@ -305,6 +307,32 @@ export const build = async (options: BuildOptions): Promise<BuildResult> => {
               ? encoder.encode(asset.source)
               : new Uint8Array(asset.source);
           outputFiles.push({ path: filePath, contents, text });
+        }
+      }
+
+      // Generate zstd-compressed variants for JS files (§9.1)
+      const jsFiles = outputFiles.filter(
+        (f) => f.path.endsWith(".js") && !f.path.endsWith(".map"),
+      );
+      for (const jsFile of jsFiles) {
+        const compressed = zstdEncode(jsFile.contents);
+        outputFiles.push({
+          path: `${jsFile.path}.zst`,
+          contents: new Uint8Array(compressed),
+          text: "", // Binary content — text representation not meaningful
+        });
+      }
+
+      // Check load budget (§9.2) — emit warnings if output exceeds thresholds
+      const zstSizes = outputFiles
+        .filter((f) => f.path.endsWith(".zst"))
+        .map((f) => f.contents.length);
+      if (zstSizes.length > 0) {
+        const budgetResult = checkLoadBudget(zstSizes);
+        for (const violation of budgetResult.violations) {
+          warnings.push({
+            text: `Load budget "${violation.mark}" exceeded: ${violation.actualBytes} bytes > ${violation.budgetBytes} bytes (at 64 kbps / 8 KB/s)`,
+          });
         }
       }
 

@@ -79,10 +79,17 @@ describe("build", () => {
       });
 
       expect(result.errors).toHaveLength(0);
-      expect(result.outputFiles.length).toBe(1);
-      expect(result.outputFiles[0].path).toBe("out/index.js");
-      expect(result.outputFiles[0].text).toBe("const x = 1;\nexport { x };\n");
-      expect(result.outputFiles[0].contents).toBeInstanceOf(Uint8Array);
+      const jsFiles = result.outputFiles.filter(
+        (f) => f.path.endsWith(".js") && !f.path.endsWith(".zst"),
+      );
+      const zstFiles = result.outputFiles.filter((f) =>
+        f.path.endsWith(".zst"),
+      );
+      expect(jsFiles.length).toBe(1);
+      expect(zstFiles.length).toBe(1);
+      expect(jsFiles[0].path).toBe("out/index.js");
+      expect(jsFiles[0].text).toBe("const x = 1;\nexport { x };\n");
+      expect(jsFiles[0].contents).toBeInstanceOf(Uint8Array);
       expect(mockBundle.close).toHaveBeenCalled();
     });
 
@@ -108,7 +115,9 @@ describe("build", () => {
       });
 
       expect(result.errors).toHaveLength(0);
-      expect(result.outputFiles.length).toBe(1);
+      expect(
+        result.outputFiles.filter((f) => !f.path.endsWith(".zst")).length,
+      ).toBe(1);
       expect(result.outputFiles[0].path).toBe("dist/bundle.js");
     });
 
@@ -135,9 +144,10 @@ describe("build", () => {
       });
 
       expect(result.errors).toHaveLength(0);
-      expect(result.outputFiles.length).toBe(2);
-      expect(result.outputFiles[0].path).toBe("out/index.js");
-      expect(result.outputFiles[1].path).toBe("out/index.js.map");
+      const nonZst = result.outputFiles.filter((f) => !f.path.endsWith(".zst"));
+      expect(nonZst.length).toBe(2);
+      expect(nonZst[0].path).toBe("out/index.js");
+      expect(nonZst[1].path).toBe("out/index.js.map");
       expect(result.outputFiles[1].text).toContain('"version"');
     });
 
@@ -162,7 +172,9 @@ describe("build", () => {
       });
 
       expect(result.errors).toHaveLength(0);
-      expect(result.outputFiles.length).toBe(1);
+      expect(
+        result.outputFiles.filter((f) => !f.path.endsWith(".zst")).length,
+      ).toBe(1);
       expect(result.outputFiles[0].path).toBe("out/style.css");
       expect(result.outputFiles[0].text).toBe("body { color: red; }");
     });
@@ -189,7 +201,9 @@ describe("build", () => {
       });
 
       expect(result.errors).toHaveLength(0);
-      expect(result.outputFiles.length).toBe(1);
+      expect(
+        result.outputFiles.filter((f) => !f.path.endsWith(".zst")).length,
+      ).toBe(1);
       expect(result.outputFiles[0].path).toBe("out/data.bin");
       expect(result.outputFiles[0].contents).toBeInstanceOf(Uint8Array);
     });
@@ -215,7 +229,9 @@ describe("build", () => {
       });
 
       expect(result.errors).toHaveLength(0);
-      expect(result.outputFiles.length).toBe(1);
+      expect(
+        result.outputFiles.filter((f) => !f.path.endsWith(".zst")).length,
+      ).toBe(1);
       expect(result.outputFiles[0].path).toBe("style.css");
     });
 
@@ -240,7 +256,9 @@ describe("build", () => {
       });
 
       expect(result.errors).toHaveLength(0);
-      expect(result.outputFiles.length).toBe(1);
+      expect(
+        result.outputFiles.filter((f) => !f.path.endsWith(".zst")).length,
+      ).toBe(1);
       expect(result.outputFiles[0].path).toBe("dist/index.js");
     });
 
@@ -569,7 +587,13 @@ describe("build", () => {
       });
 
       expect(result.errors).toHaveLength(0);
-      expect(result.outputFiles.length).toBe(3);
+      // 2 JS chunks + 1 CSS asset + 2 .zst files = 5
+      expect(
+        result.outputFiles.filter((f) => !f.path.endsWith(".zst")).length,
+      ).toBe(3);
+      expect(
+        result.outputFiles.filter((f) => f.path.endsWith(".zst")).length,
+      ).toBe(2);
     });
 
     it("passes banner.js to rollup output options", async () => {

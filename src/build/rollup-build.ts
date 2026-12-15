@@ -35,6 +35,8 @@ import type { SourcemapOutputOptions } from "../sourcemap/output.js";
 import { concatenateModules } from "../codegen/concatenate.js";
 import type { RenderedModule as ConcatModule } from "../codegen/concatenate.js";
 import { resolveAllAddons, applyAddons } from "../codegen/addons.js";
+import { orderStream } from "./stream-order.js";
+import type { StreamChunk } from "./stream-order.js";
 import { downlevelSyntax } from "../codegen/syntax-downlevel.js";
 import { defaultResolve as resolveModule } from "../module/resolve.js";
 import type { AddonValue } from "../codegen/addons.js";
@@ -1099,6 +1101,34 @@ const generateSplitOutput = async (
         `(!) "${oc.fileName}" is ${sizeKB.toFixed(1)} kB, which exceeds the ${chunkSizeLimit} kB chunkSizeWarningLimit.\n`,
       );
     }
+  }
+
+  // Reorder chunks for progressive loading (§9.4)
+  if (outputChunks.length > 1) {
+    const streamChunks: Array<StreamChunk> = outputChunks.map((oc) => ({
+      id: oc.fileName,
+      content: oc.code,
+      dependencies: Object.keys(oc.importedBindings || {}),
+      isShared: !oc.isEntry && !oc.isDynamicEntry,
+      isHotPath: oc.isEntry,
+      isEntry: oc.isEntry,
+    }));
+    const ordered = orderStream(streamChunks);
+    // Reorder outputChunks to match stream order
+    const chunkByFileName = new Map(
+      outputChunks.map((oc) => [oc.fileName, oc]),
+    );
+    const reordered: Array<OutputChunk> = [];
+    for (const sc of ordered.chunks) {
+      const oc = chunkByFileName.get(sc.id);
+      if (oc) reordered.push(oc);
+    }
+    // Add any chunks not in the ordered set (shouldn't happen, but safe)
+    for (const oc of outputChunks) {
+      if (!reordered.includes(oc)) reordered.push(oc);
+    }
+    outputChunks.length = 0;
+    outputChunks.push(...reordered);
   }
 
   // Fire generateBundle hook and collect assets added by plugins

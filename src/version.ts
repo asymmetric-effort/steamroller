@@ -3,4 +3,4 @@
  *
  * Kept in sync with the version field in package.json.
  */
-export const VERSION: string = "1.0.27";
+export const VERSION: string = "1.0.28";
