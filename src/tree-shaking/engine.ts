@@ -428,6 +428,17 @@ const includeSideEffects = (
             changed = true;
           }
         }
+        // Include ALL bindings in this module when a side-effect statement
+        // is included. Side effects can reference any binding in the module
+        // (e.g. `obj.prop = performWorkUntilDeadline;`), and we can't
+        // statically determine which references are needed without full
+        // data-flow analysis. This is conservative but correct.
+        for (let k = 0; k < info.bindings.length; k++) {
+          const b = info.bindings[k];
+          if (includeBinding(b, worklist)) {
+            changed = true;
+          }
+        }
       }
     }
   }

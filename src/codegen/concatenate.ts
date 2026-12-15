@@ -197,9 +197,9 @@ export const concatenateModules = (
   }
 
   // Find all duplicate top-level declarations across all modules.
-  // Convert duplicate function declarations to var assignments to avoid
+  // Convert duplicate declarations to var assignments to avoid
   // "Identifier has already been declared" errors in strict mode.
-  const declRegex = /^(?:function)\s+([a-zA-Z_$][\w$]*)/gm;
+  const declRegex = /^(?:function|const|let|var|class)\s+([a-zA-Z_$][\w$]*)/gm;
   const nameCount = new Map<string, number>();
   for (const mod of modules) {
     const regex = new RegExp(declRegex.source, "gm");
@@ -213,7 +213,8 @@ export const concatenateModules = (
     if (count > 1) duplicateNames.add(name);
   }
 
-  // Convert ALL occurrences of duplicate function declarations to var in ALL modules
+  // Convert ALL occurrences of duplicate declarations to var in ALL modules.
+  // const/let → var (can be redeclared), function → var = function, class → var = class
   const deconflicted: RenderedModule[] = [];
   for (const mod of modules) {
     let code = mod.code;
@@ -221,6 +222,18 @@ export const concatenateModules = (
       code = code.replace(
         new RegExp(`^function\\s+${name}\\b`, "gm"),
         `var ${name} = function`,
+      );
+      code = code.replace(
+        new RegExp(`^const\\s+${name}\\b`, "gm"),
+        `var ${name}`,
+      );
+      code = code.replace(
+        new RegExp(`^let\\s+${name}\\b`, "gm"),
+        `var ${name}`,
+      );
+      code = code.replace(
+        new RegExp(`^class\\s+${name}\\b`, "gm"),
+        `var ${name} = class ${name}`,
       );
     }
     deconflicted.push({ id: mod.id, code, magicString: mod.magicString });
