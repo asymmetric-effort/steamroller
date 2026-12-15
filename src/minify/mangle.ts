@@ -694,11 +694,43 @@ const buildRenameMap = (
     allUsedNames.add(shortName);
   }
 
-  // Process child scopes
+  // Process child scopes.
+  // Child scopes can reuse the same short names for different originals
+  // because they're independent lexical scopes. However, the rename map
+  // is flat (global), so we must ensure no two originals in the SAME
+  // scope get the same short name. When merging, if a child assigns
+  // shortName V to originalName K, but renameMap already has a DIFFERENT
+  // originalName mapped to V in the same parent scope, we need to
+  // re-mangle K to avoid the collision.
   for (const child of scope.children) {
     const childUsed = new Set(allUsedNames);
     const childMap = buildRenameMap(child, reserved, childUsed);
-    for (const [k, v] of childMap) renameMap.set(k, v);
+    for (const [k, v] of childMap) {
+      // Check if another original in THIS scope already maps to v
+      const existingOriginal = [...renameMap.entries()].find(
+        ([ek, ev]) => ev === v && ek !== k && scope.bindings.has(ek),
+      );
+      if (existingOriginal && scope.bindings.has(k)) {
+        // Collision in the same scope — generate an alternative name
+        let altIndex = 0;
+        let altName: string;
+        do {
+          altName = generateName(altIndex);
+          altIndex++;
+        } while (
+          reserved.has(altName) ||
+          JS_RESERVED.has(altName) ||
+          GLOBALS.has(altName) ||
+          allUsedNames.has(altName) ||
+          scope.bindings.has(altName) ||
+          [...renameMap.values()].includes(altName)
+        );
+        renameMap.set(k, altName);
+        allUsedNames.add(altName);
+      } else {
+        renameMap.set(k, v);
+      }
+    }
   }
 
   return renameMap;
@@ -1195,6 +1227,88 @@ const buildPropertyRenames = (
  * @param options - Mangling options
  * @returns A new Program with mangled names
  */
+/**
+ * Fix duplicate parameter names that arise when independent scopes
+ * assign the same short name to different parameters of the same function.
+ */
+const fixDuplicateParams = (
+  ast: Program,
+  renameMap: Map<string, string>,
+): void => {
+  const walk = (node: Record<string, unknown>): void => {
+    if (!node || typeof node !== "object") return;
+    const type = node.type as string | undefined;
+    if (
+      type === "FunctionDeclaration" ||
+      type === "FunctionExpression" ||
+      type === "ArrowFunctionExpression"
+    ) {
+      const params = node.params as Array<Record<string, unknown>> | undefined;
+      if (params) {
+        const usedNames = new Set<string>();
+        for (const param of params) {
+          const origName = extractParamName(param);
+          if (!origName) continue;
+          const mangledName = renameMap.get(origName) ?? origName;
+          if (usedNames.has(mangledName)) {
+            // Collision — generate a unique name
+            let counter = 1;
+            let newName: string;
+            do {
+              newName = mangledName + "$" + counter;
+              counter++;
+            } while (
+              usedNames.has(newName) ||
+              renameMap.has(newName) ||
+              [...renameMap.values()].includes(newName)
+            );
+            renameMap.set(origName, newName);
+            usedNames.add(newName);
+          } else {
+            usedNames.add(mangledName);
+          }
+        }
+      }
+    }
+    // Walk children
+    for (const key of Object.keys(node)) {
+      const val = node[key];
+      if (Array.isArray(val)) {
+        for (const item of val) {
+          if (
+            item &&
+            typeof item === "object" &&
+            (item as Record<string, unknown>).type
+          ) {
+            walk(item as Record<string, unknown>);
+          }
+        }
+      } else if (
+        val &&
+        typeof val === "object" &&
+        (val as Record<string, unknown>).type
+      ) {
+        walk(val as Record<string, unknown>);
+      }
+    }
+  };
+  walk(ast as unknown as Record<string, unknown>);
+};
+
+/** Extract the name from a parameter node (Identifier, AssignmentPattern, RestElement). */
+const extractParamName = (param: Record<string, unknown>): string | null => {
+  if (param.type === "Identifier") return param.name as string;
+  if (param.type === "AssignmentPattern") {
+    const left = param.left as Record<string, unknown> | undefined;
+    return left?.type === "Identifier" ? (left.name as string) : null;
+  }
+  if (param.type === "RestElement") {
+    const arg = param.argument as Record<string, unknown> | undefined;
+    return arg?.type === "Identifier" ? (arg.name as string) : null;
+  }
+  return null;
+};
+
 export const mangleNames = (ast: Program, options?: MangleOptions): Program => {
   const reserved = new Set([...(options?.reserved ?? [])]);
 
@@ -1233,6 +1347,12 @@ export const mangleNames = (ast: Program, options?: MangleOptions): Program => {
   }
 
   if (renameMap.size === 0 && !propertyRenames) return ast;
+
+  // Post-pass: fix duplicate parameter names in functions.
+  // Different scopes can independently assign the same short name to
+  // different original names. When both are parameters of the same
+  // function, this creates "Duplicate parameter name" errors in strict mode.
+  fixDuplicateParams(ast, renameMap);
 
   return applyRenames(ast, renameMap, propertyRenames);
 };

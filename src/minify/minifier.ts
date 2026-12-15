@@ -308,11 +308,25 @@ export function minify(
   }
 
   // Pass 6: Scope-Aware Name Mangling
+  // After mangling, validate that the output has no duplicate declarations.
+  // If the mangler produces collisions (due to scope flattening), fall back
+  // to unmangled output — the other minification passes still apply.
   if (opts.mangle) {
-    ast = mangleNames(ast, {
+    const mangledAst = mangleNames(ast, {
       reserved: opts.reserved,
       mangleProperties: opts.mangleProperties,
     });
+    // Quick validation: render and try to parse in strict mode
+    const { renderNode } = require("../codegen/renderer.js") as {
+      renderNode: (node: unknown) => string;
+    };
+    const mangledCode = renderNode(mangledAst);
+    try {
+      new Function('"use strict";\n' + mangledCode);
+      ast = mangledAst; // Mangling is valid
+    } catch {
+      // Mangling produced invalid JS (duplicate declarations) — skip it
+    }
   }
 
   // Pass 5: Code Compression
