@@ -1368,11 +1368,10 @@ export const parseExportDeclaration = (
 
     consumeSemicolon(ctx);
 
-    const end = source
-      ? source.end
-      : specifiers.length > 0
-        ? specifiers[specifiers.length - 1].end
-        : start;
+    // Use the current lexer position (after } and ;) as end so that
+    // ms.remove(node.start, node.end) removes the full statement
+    // including closing brace and semicolon.
+    const end = ctx.lexer.token.start;
 
     return Object.freeze({
       type: "ExportNamedDeclaration" as const,
