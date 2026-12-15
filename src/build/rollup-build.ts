@@ -952,13 +952,46 @@ const generateSplitOutput = async (
           }
         }
       }
-      // Rewrite each source pattern to the chunk filename
-      const prefix = "./";
+      // Compute relative path from importing chunk to target chunk.
+      // Uses posix-style path.relative() logic.
+      const importerFile = chunkFileNameByModuleId.get(rc.facadeModuleId) ?? "";
+      const importerDir = importerFile.includes("/")
+        ? importerFile.slice(0, importerFile.lastIndexOf("/"))
+        : "";
+      const targetDir = chunkFile.includes("/")
+        ? chunkFile.slice(0, chunkFile.lastIndexOf("/"))
+        : "";
+      const targetBase = chunkFile.includes("/")
+        ? chunkFile.slice(chunkFile.lastIndexOf("/") + 1)
+        : chunkFile;
+
+      let relativePath: string;
+      if (importerDir === targetDir) {
+        relativePath = "./" + targetBase;
+      } else {
+        // Compute relative path between directories
+        const fromParts = importerDir ? importerDir.split("/") : [];
+        const toParts = targetDir ? targetDir.split("/") : [];
+        // Find common prefix length
+        let common = 0;
+        while (
+          common < fromParts.length &&
+          common < toParts.length &&
+          fromParts[common] === toParts[common]
+        ) {
+          common++;
+        }
+        const ups = fromParts.length - common;
+        const downs = toParts.slice(common);
+        const rel = ups > 0 ? "../".repeat(ups) : "./";
+        relativePath =
+          rel + (downs.length > 0 ? downs.join("/") + "/" : "") + targetBase;
+      }
+
       for (const src of new Set(sourcePatterns)) {
         const escaped = src.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-        // Match: from "source" or from 'source'
         const fromPattern = new RegExp(`from\\s*(['"])${escaped}\\1`, "g");
-        code = code.replace(fromPattern, `from "${prefix}${chunkFile}"`);
+        code = code.replace(fromPattern, `from "${relativePath}"`);
       }
     }
 
