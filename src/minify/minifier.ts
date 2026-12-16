@@ -22,6 +22,7 @@ import { convertRecursion } from "../transforms/recursion-convert.js";
 import { foldTypeChecks } from "./typecheck-fold.js";
 import { lightFold } from "./light-fold.js";
 import { emitMinified } from "./emit.js";
+import { renderNode } from "../codegen/renderer.js";
 import type { MangleOptions } from "./mangle.js";
 import { MagicString } from "../sourcemap/magic-string.js";
 import type { SourceMapData } from "../sourcemap/magic-string.js";
@@ -317,9 +318,6 @@ export function minify(
       mangleProperties: opts.mangleProperties,
     });
     // Quick validation: render and try to parse in strict mode
-    const { renderNode } = require("../codegen/renderer.js") as {
-      renderNode: (node: unknown) => string;
-    };
     const mangledCode = renderNode(mangledAst);
     try {
       new Function('"use strict";\n' + mangledCode);

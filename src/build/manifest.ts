@@ -9,7 +9,7 @@
  */
 
 import { createHash } from "node:crypto";
-import { writeFileSync, mkdirSync, existsSync } from "node:fs";
+import { writeFileSync, mkdirSync, existsSync, readFileSync } from "node:fs";
 import { dirname, resolve, relative } from "node:path";
 
 /** The structure of the build manifest JSON. */
@@ -81,7 +81,6 @@ export const readBuildManifest = (
   manifestPath: string,
 ): BuildManifest | null => {
   try {
-    const { readFileSync } = require("node:fs");
     const content = readFileSync(manifestPath, "utf-8");
     return JSON.parse(content) as BuildManifest;
   } catch {

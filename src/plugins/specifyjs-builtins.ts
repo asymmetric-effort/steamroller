@@ -12,6 +12,7 @@ import type {
   NormalizedOutputOptions,
   OutputBundle,
 } from "../types.js";
+import { readFileSync } from "node:fs";
 
 /** Route entry for sitemap generation. */
 export interface SitemapRoute {
@@ -115,7 +116,8 @@ export const generateVersionMeta = (version: string): string => {
  */
 const readPackageVersion = (): string => {
   try {
-    const pkg = require(`${process.cwd()}/package.json`);
+    const content = readFileSync(`${process.cwd()}/package.json`, "utf-8");
+    const pkg = JSON.parse(content);
     return pkg.version ?? "0.0.0";
   } catch {
     return "0.0.0";

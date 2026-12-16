@@ -10,6 +10,9 @@
 
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve, extname } from "node:path";
+import { createRequire } from "node:module";
+
+const _require = createRequire(import.meta.url);
 
 /** Supported CSS preprocessor types. */
 export type PreprocessorType = "scss" | "sass" | "less" | "css";
@@ -41,7 +44,7 @@ export const compileSass = (
 
   try {
     // Try to use the sass package
-    const sass = require("sass");
+    const sass = _require("sass");
     const result = sass.compileString(source, {
       url: new URL(`file://${resolve(filePath)}`),
       loadPaths: [dirname(filePath)],
@@ -74,7 +77,7 @@ export const compileLess = async (
   const warnings: string[] = [];
 
   try {
-    const less = require("less");
+    const less = _require("less");
     const result = await less.render(source, {
       filename: filePath,
       paths: [dirname(filePath)],
@@ -111,7 +114,7 @@ export const detectPostCSSConfig = (
     const configPath = join(projectRoot, name);
     if (existsSync(configPath)) {
       try {
-        const config = require(configPath);
+        const config = _require(configPath);
         return { plugins: config.plugins ?? [] };
       } catch {
         return null;
@@ -138,7 +141,7 @@ export const applyPostCSS = async (
   if (plugins.length === 0) return css;
 
   try {
-    const postcss = require("postcss");
+    const postcss = _require("postcss");
     const result = await postcss(plugins).process(css, { from: filePath });
     return result.css;
   } catch (e: unknown) {

@@ -1,6 +1,6 @@
 {
   "name": "@asymmetric-effort/steamroller",
-  "version": "1.0.35",
+  "version": "1.0.36",
   "description": "A zero-dependency TypeScript-only optimizer and bundler for SpecifyJS",
   "license": "MIT",
   "author": "Asymmetric Effort <info@asymmetric-effort.com>",
@@ -49,6 +49,9 @@
   },
   "engines": {
     "bun": ">=1.0.0"
+  },
+  "peerDependencies": {
+    "typescript": ">=5.0.0 <7.0.0"
   },
   "devDependencies": {
     "@asymmetric-effort/nogginlessdom": "0.0.44",

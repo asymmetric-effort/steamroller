@@ -18,6 +18,9 @@ import {
   transformJsxSource,
   hoistStaticJsx,
 } from "../codegen/jsx-transform.js";
+import { createRequire } from "node:module";
+
+const _require = createRequire(import.meta.url);
 
 /** Unsupported TypeScript features that require a full compiler. */
 const UNSUPPORTED_PATTERNS: ReadonlyArray<{
@@ -834,8 +837,17 @@ export const typescriptPlugin = (): Plugin => {
       // This handles 100% of TS syntax including inline type imports,
       // complex generics, class modifiers, interfaces, and more.
       try {
-        // eslint-disable-next-line @typescript-eslint/no-require-imports
-        const ts = require("typescript");
+        const ts = _require("typescript");
+        // TS 7.0+ gutted the CJS API — only version/versionMajorMinor remain.
+        // Detect this and throw so we surface a clear error instead of
+        // silently falling back to the incomplete custom transform.
+        if (typeof ts.transpileModule !== "function") {
+          throw new Error(
+            `typescript ${ts.version ?? "unknown"} detected but ts.transpileModule is missing. ` +
+            `Steamroller requires typescript >=5.0.0 <7.0.0. ` +
+            `Install a compatible version: npm install typescript@5`,
+          );
+        }
         const isTsx = /\.tsx$/.test(id);
         const transpiled = ts.transpileModule(code, {
           compilerOptions: {
@@ -873,7 +885,16 @@ export const typescriptPlugin = (): Plugin => {
           code: result,
           map: { mappings: "" },
         };
-      } catch {
+      } catch (err: unknown) {
+        // Re-throw version mismatch errors — these must not be silently swallowed.
+        // Only swallow "Cannot find module" errors (typescript not installed).
+        if (
+          err instanceof Error &&
+          !err.message.includes("Cannot find module") &&
+          !err.message.includes("MODULE_NOT_FOUND")
+        ) {
+          throw err;
+        }
         // TypeScript compiler not available — fall back to custom transforms
       }
 

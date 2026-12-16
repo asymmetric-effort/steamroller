@@ -6,6 +6,7 @@
  * scoped class name mappings alongside the emitted CSS asset.
  */
 
+import { readFileSync as _readFileSync } from "node:fs";
 import type { Plugin, TransformResult, LoadResult } from "../types.js";
 import type { CSSModuleMapping } from "../css/css-modules.js";
 import { parseCSS } from "../css/css-parser.js";
@@ -187,7 +188,7 @@ export const cssPlugin = (options?: CSSPluginOptions): Plugin => {
       const cleanId = id.split("?")[0];
       let cssContent: string;
       try {
-        cssContent = require("node:fs").readFileSync(cleanId, "utf-8");
+        cssContent = _readFileSync(cleanId, "utf-8");
       } catch {
         return null;
       }
