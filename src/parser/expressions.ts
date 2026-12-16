@@ -1135,7 +1135,10 @@ const parseObjectProperty = (lexer: Lexer): AST.Property => {
   // Method shorthand: name() {}
   if (lexer.is(TokenType.LeftParen)) {
     const methodStart = lexer.token.start;
+    const prevAsync = lexer.inAsync;
+    lexer.inAsync = isAsync;
     const { params, body, bodyEnd } = parseMethodParamsAndBody(lexer);
+    lexer.inAsync = prevAsync;
 
     const value: AST.FunctionExpression = Object.freeze({
       type: "FunctionExpression" as const,

@@ -567,6 +567,28 @@ const parseClassMember = (
     }
   }
 
+  // Check for async keyword on class methods
+  let isAsync = false;
+  if (ctx.lexer.is(TokenType.Async)) {
+    const saved = ctx.lexer.saveState();
+    ctx.lexer.next();
+    // If followed by a method name (identifier, get, set, [, #, *), it's an async prefix
+    if (
+      ctx.lexer.is(TokenType.Identifier) ||
+      ctx.lexer.is(TokenType.LeftBracket) ||
+      ctx.lexer.is(TokenType.Hash) ||
+      ctx.lexer.is(TokenType.Star) ||
+      ctx.lexer.is(TokenType.Get) ||
+      ctx.lexer.is(TokenType.Set) ||
+      isKeywordToken(ctx.lexer.token.type)
+    ) {
+      isAsync = true;
+    } else {
+      // "async" is the method name itself
+      ctx.lexer.restoreState(saved);
+    }
+  }
+
   // Check for get/set
   if (ctx.lexer.is(TokenType.Get)) {
     const saved = ctx.lexer.saveState();
@@ -692,7 +714,11 @@ const parseClassMember = (
         end: methodEnd,
       });
     } else {
+      // Set async context so await expressions are allowed in the body
+      const prevAsync = ctx.lexer.inAsync;
+      ctx.lexer.inAsync = isAsync;
       body = ctx.parseBlockStatement();
+      ctx.lexer.inAsync = prevAsync;
     }
 
     const fnExprNode: AST.FunctionExpression = {
@@ -701,7 +727,7 @@ const parseClassMember = (
       params: Object.freeze(params),
       body,
       generator: false,
-      async: false,
+      async: isAsync,
       start: params.length > 0 ? (params[0] as AST.BaseNode).start : body.start,
       end: body.end,
       ...(methodReturnType !== undefined

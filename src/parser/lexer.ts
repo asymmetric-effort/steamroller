@@ -36,6 +36,7 @@ export interface LexerState {
   readonly hadLineTerminatorBefore: boolean;
   readonly previousTokenType: number;
   readonly templateDepth: number;
+  readonly templateBraceDepth: readonly number[];
   readonly inAsync: boolean;
   readonly inGenerator: boolean;
 }
@@ -131,6 +132,10 @@ export class Lexer {
   private strict: boolean;
   /** Nesting depth of template literal substitutions. */
   private templateDepth: number;
+  /** Brace depth stack for each template nesting level.
+   *  When inside `${...}`, tracks nested `{` `}` pairs so the lexer
+   *  doesn't mistake a function-body `}` for the template continuation. */
+  private templateBraceDepth: number[];
   /** The token type of the previous token (for regex disambiguation). */
   private previousTokenType: number;
   /** Whether the hashbang at source start has been processed. */
@@ -161,6 +166,7 @@ export class Lexer {
     this.strict = strict;
     this.typescript = typescript;
     this.templateDepth = 0;
+    this.templateBraceDepth = [];
     this.previousTokenType = -1;
     this.hashbangProcessed = false;
     this._inAsync = false;
@@ -338,6 +344,7 @@ export class Lexer {
       hadLineTerminatorBefore: this.hadLineTerminator,
       previousTokenType: this.previousTokenType,
       templateDepth: this.templateDepth,
+      templateBraceDepth: [...this.templateBraceDepth],
       inAsync: this._inAsync,
       inGenerator: this._inGenerator,
     });
@@ -354,6 +361,7 @@ export class Lexer {
     this.hadLineTerminator = state.hadLineTerminatorBefore;
     this.previousTokenType = state.previousTokenType;
     this.templateDepth = state.templateDepth;
+    this.templateBraceDepth = [...state.templateBraceDepth];
     this._inAsync = state.inAsync;
     this._inGenerator = state.inGenerator;
   }
@@ -417,9 +425,11 @@ export class Lexer {
     if (code === 0x60) {
       const result = scanTemplateLiteral(this._source, this.pos, true);
       this.pos = result.end;
-      // If we got a TemplateHead, increment template depth
+      // If we got a TemplateHead, increment template depth and
+      // push a brace counter for the new ${...} expression scope
       if (result.token.type === TokenType.TemplateHead) {
         this.templateDepth++;
+        this.templateBraceDepth.push(0);
       }
       return result.token;
     }
@@ -448,22 +458,40 @@ export class Lexer {
       // Otherwise fall through to punctuator scanner (handles / and /=)
     }
 
-    // Right brace inside template: continue scanning the template
+    // Right brace inside template expression: either closes a nested
+    // block (arrow body, object literal) or ends the ${...} expression.
     if (code === 0x7d && this.templateDepth > 0) {
-      this.templateDepth--;
-      const result = scanTemplateLiteral(this._source, this.pos, false);
-      this.pos = result.end;
-      // If we got a TemplateMiddle, increment depth back
-      if (result.token.type === TokenType.TemplateMiddle) {
-        this.templateDepth++;
+      const braceIdx = this.templateBraceDepth.length - 1;
+      if (braceIdx >= 0 && this.templateBraceDepth[braceIdx] > 0) {
+        // Closing a nested brace inside the template expression —
+        // treat as a normal RightBrace punctuator
+        this.templateBraceDepth[braceIdx]--;
+      } else {
+        // This } closes the ${...} — scan template continuation
+        this.templateDepth--;
+        this.templateBraceDepth.pop();
+        const result = scanTemplateLiteral(this._source, this.pos, false);
+        this.pos = result.end;
+        // If we got a TemplateMiddle, we're entering another ${...}
+        if (result.token.type === TokenType.TemplateMiddle) {
+          this.templateDepth++;
+          this.templateBraceDepth.push(0);
+        }
+        return result.token;
       }
-      return result.token;
     }
 
     // Punctuators and operators
     const punctResult = scanPunctuator(this._source, this.pos);
     if (punctResult !== null) {
       this.pos = punctResult.end;
+      // Track { } inside template expressions so we don't confuse
+      // a function-body } with the template continuation }
+      if (this.templateDepth > 0 && this.templateBraceDepth.length > 0) {
+        if (punctResult.token.type === TokenType.LeftBrace) {
+          this.templateBraceDepth[this.templateBraceDepth.length - 1]++;
+        }
+      }
       return punctResult.token;
     }
 
