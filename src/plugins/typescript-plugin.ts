@@ -844,8 +844,8 @@ export const typescriptPlugin = (): Plugin => {
         if (typeof ts.transpileModule !== "function") {
           throw new Error(
             `typescript ${ts.version ?? "unknown"} detected but ts.transpileModule is missing. ` +
-            `Steamroller requires typescript >=5.0.0 <7.0.0. ` +
-            `Install a compatible version: npm install typescript@5`,
+              `Steamroller requires typescript >=5.0.0 <7.0.0. ` +
+              `Install a compatible version: npm install typescript@5`,
           );
         }
         const isTsx = /\.tsx$/.test(id);
