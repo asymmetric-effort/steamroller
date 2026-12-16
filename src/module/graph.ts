@@ -362,6 +362,7 @@ export const buildModuleGraph = async (
         const ext = externalModules.get(resolved.id)!;
         const importerMod = modules.get(item.importer)!;
         importerMod.dependencies.add(ext);
+        importerMod.resolvedImports.set(item.source, resolved.id);
         ext.importers.add(importerMod);
       }
       continue;
@@ -373,6 +374,7 @@ export const buildModuleGraph = async (
         const existingMod = modules.get(resolved.id)!;
         const importerMod = modules.get(item.importer)!;
         importerMod.dependencies.add(existingMod);
+        importerMod.resolvedImports.set(item.source, resolved.id);
         existingMod.importers.add(importerMod);
       }
       continue;
@@ -410,6 +412,7 @@ export const buildModuleGraph = async (
     if (item.importer && modules.has(item.importer)) {
       const importerMod = modules.get(item.importer)!;
       importerMod.dependencies.add(mod);
+      importerMod.resolvedImports.set(item.source, resolved.id);
       mod.importers.add(importerMod);
     }
 

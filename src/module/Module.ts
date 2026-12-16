@@ -78,6 +78,9 @@ export class Module {
   /** Dynamic import sources discovered in the AST. */
   readonly dynamicImports: Array<string>;
 
+  /** Maps raw import source strings to resolved module IDs (set during graph build). */
+  readonly resolvedImports: Map<string, string>;
+
   /** Whether this module is an entry point. */
   isEntry: boolean;
 
@@ -109,6 +112,7 @@ export class Module {
     this.imports = [];
     this.exports = [];
     this.dynamicImports = [];
+    this.resolvedImports = new Map();
     this.isEntry = isEntry;
     this.isIncluded = false;
     this.attributes = {};

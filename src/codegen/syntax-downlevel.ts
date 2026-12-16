@@ -214,6 +214,8 @@ const downlevelClassFields = (
               .expression as AST.CallExpression;
             if (call.callee.type === "Super") {
               insertPos = stmt.end;
+              // Skip past semicolon so inserted code doesn't fuse with super()
+              if (source[insertPos] === ";") insertPos++;
               break;
             }
           }
@@ -371,6 +373,8 @@ const downlevelPrivateMembers = (
               .expression as AST.CallExpression;
             if (call.callee.type === "Super") {
               insertPos = stmt.end;
+              // Skip past semicolon so inserted code doesn't fuse with super()
+              if (source[insertPos] === ";") insertPos++;
               break;
             }
           }

@@ -150,10 +150,13 @@ const topologicalSort = (
 const deduplicateImports = (code: string): string => {
   // Process line by line: collect import bindings by source,
   // emit merged import on first occurrence, skip duplicates.
+  // Also deduplicates bindings across different sources — if `createContext`
+  // is imported from both `./src/index.js` and `./chunks/create-context.js`,
+  // keep only the first occurrence.
   const lines = code.split("\n");
   const importMap = new Map<string, Set<string>>();
-  const firstImportLine = new Map<string, number>();
   const importLineIndices = new Set<number>();
+  const globalBindings = new Set<string>(); // track all imported names
 
   // First pass: collect all imports and their bindings
   const importRe = /^import\s*\{([^}]*)\}\s*from\s*["']([^"']+)["']\s*;?\s*$/;
@@ -167,9 +170,15 @@ const deduplicateImports = (code: string): string => {
     const source = match[2];
     if (!importMap.has(source)) {
       importMap.set(source, new Set());
-      firstImportLine.set(source, i);
     }
-    for (const b of bindings) importMap.get(source)!.add(b);
+    for (const b of bindings) {
+      // Extract local name (handle `Foo as Bar` → `Bar`)
+      const localName = b.includes(" as ") ? b.split(" as ")[1].trim() : b;
+      if (!globalBindings.has(localName)) {
+        importMap.get(source)!.add(b);
+        globalBindings.add(localName);
+      }
+    }
     importLineIndices.add(i);
   }
 
@@ -193,6 +202,10 @@ const deduplicateImports = (code: string): string => {
     }
     emitted.add(source);
     const allBindings = [...importMap.get(source)!];
+    if (allBindings.length === 0) {
+      // All bindings from this source were already imported from another source
+      continue;
+    }
     result.push(`import { ${allBindings.join(", ")} } from "${source}";`);
   }
 
@@ -200,12 +213,22 @@ const deduplicateImports = (code: string): string => {
 };
 
 const isInternalImport = (source: string, importerModule: Module): boolean => {
-  // Resolve the source the same way the module resolver would
+  // First check the resolvedImports map — this captures alias-resolved IDs
+  // that defaultResolve wouldn't know about.
+  const aliasResolved = importerModule.resolvedImports.get(source);
+  if (aliasResolved) {
+    for (const dep of importerModule.dependencies) {
+      if (dep instanceof Module && dep.id === aliasResolved) {
+        return true;
+      }
+    }
+  }
+
+  // Fall back to filesystem resolution
   const resolved = resolveModule(source, importerModule.id);
 
   for (const dep of importerModule.dependencies) {
     if (dep instanceof Module) {
-      // Match by resolved ID or by source pattern
       if (dep.id === resolved) {
         return true;
       }
@@ -445,7 +468,8 @@ const renderSingleModule = (
         // In split output: keep imports for modules in OTHER chunks
         // (they'll be rewritten to chunk filenames later)
         if (chunkModuleIds) {
-          const resolvedDep = resolveModule(source, mod.id);
+          const resolvedDep =
+            mod.resolvedImports.get(source) ?? resolveModule(source, mod.id);
           const depInThisChunk = resolvedDep
             ? chunkModuleIds.has(resolvedDep)
             : false;
@@ -505,7 +529,9 @@ const renderSingleModule = (
           // In split output: if the source module is in another chunk,
           // keep the re-export as-is (it'll reference the chunk file)
           if (chunkModuleIds) {
-            const resolvedDep = resolveModule(reSource, mod.id);
+            const resolvedDep =
+              mod.resolvedImports.get(reSource) ??
+              resolveModule(reSource, mod.id);
             if (resolvedDep && !chunkModuleIds.has(resolvedDep)) {
               // Cross-chunk re-export — keep it
               continue;
@@ -805,9 +831,15 @@ const generateSplitOutput = async (
       !isEntryChunk && splitPointByModuleId.has(facadeModule.id);
 
     // Render modules belonging to this chunk.
-    // Dependencies must come before the modules that import them,
-    // so we reverse the module order (graph is entry-first, we need leaves-first).
-    const orderedModuleIds = [...chunkModuleIds].reverse();
+    // Dependencies must come before the modules that import them.
+    // Use topological sort to ensure correct ordering.
+    const chunkModules: Module[] = [];
+    for (const id of chunkModuleIds) {
+      const m = moduleById.get(id);
+      if (m) chunkModules.push(m);
+    }
+    const sortedChunkModules = topologicalSort(chunkModules);
+    const orderedModuleIds = sortedChunkModules.map((m) => m.id);
     const chunkRenderedModules: Array<ConcatModule> = [];
     for (let m = 0; m < orderedModuleIds.length; m++) {
       const mod = moduleById.get(orderedModuleIds[m]);
@@ -994,7 +1026,9 @@ const generateSplitOutput = async (
         const chunkMod = moduleById.get(chunkModId);
         if (!chunkMod) continue;
         for (const imp of chunkMod.imports) {
-          const resolved = resolveModule(imp.source, chunkMod.id);
+          const resolved =
+            chunkMod.resolvedImports.get(imp.source) ??
+            resolveModule(imp.source, chunkMod.id);
           if (resolved === moduleId) {
             sourcePatterns.push(imp.source);
           }
@@ -1002,7 +1036,9 @@ const generateSplitOutput = async (
         // Also check re-export sources
         for (const exp of chunkMod.exports) {
           if (exp.source) {
-            const resolved = resolveModule(exp.source, chunkMod.id);
+            const resolved =
+              chunkMod.resolvedImports.get(exp.source) ??
+              resolveModule(exp.source, chunkMod.id);
             if (resolved === moduleId) {
               sourcePatterns.push(exp.source);
             }
