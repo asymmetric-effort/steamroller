@@ -240,7 +240,7 @@ describe("SteamrollerPlugin API", () => {
       const plugin1: SteamrollerPlugin = {
         name: "first-html",
         transformIndexHtml(html) {
-          return html.replace("</head>", "<meta name=\"first\">\n</head>");
+          return html.replace("</head>", '<meta name="first">\n</head>');
         },
       };
       const plugin2: SteamrollerPlugin = {
@@ -248,7 +248,7 @@ describe("SteamrollerPlugin API", () => {
         transformIndexHtml(html) {
           // Should see plugin1's output
           if (html.includes('name="first"')) {
-            return html.replace("</head>", "<meta name=\"second\">\n</head>");
+            return html.replace("</head>", '<meta name="second">\n</head>');
           }
           return html;
         },
@@ -312,7 +312,7 @@ describe("SteamrollerPlugin API", () => {
         name: "async-html",
         async transformIndexHtml(html) {
           await new Promise((resolve) => setTimeout(resolve, 5));
-          return html.replace("</head>", "<meta name=\"async\">\n</head>");
+          return html.replace("</head>", '<meta name="async">\n</head>');
         },
       };
 
