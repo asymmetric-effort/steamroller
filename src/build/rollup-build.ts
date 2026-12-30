@@ -147,66 +147,233 @@ const topologicalSort = (
  * e.g. `import { A } from "./x"; import { B, A } from "./x";`
  * becomes `import { A, B } from "./x";`
  */
+/**
+ * Deduplicate ESM import statements in bundled output.
+ *
+ * Handles all import forms:
+ *   import X from 'mod'           — default import
+ *   import { A, B } from 'mod'    — named imports
+ *   import X, { A } from 'mod'    — default + named
+ *   import * as X from 'mod'      — namespace import
+ *   import 'mod'                  — side-effect import
+ *
+ * For the same source module:
+ * - Named imports are merged: `import { A }` + `import { B }` → `import { A, B }`
+ * - Default imports are kept once (first occurrence wins)
+ * - Namespace imports are kept once (first occurrence wins)
+ * - Side-effect imports are kept once
+ * - Cross-source binding conflicts: if `createContext` is imported from two
+ *   different sources, keep only the first occurrence to avoid redeclaration.
+ *
+ * ESM imports are hoisted by spec, so collecting them at the top does not
+ * change runtime semantics.
+ */
 const deduplicateImports = (code: string): string => {
-  // Process line by line: collect import bindings by source,
-  // emit merged import on first occurrence, skip duplicates.
-  // Also deduplicates bindings across different sources — if `createContext`
-  // is imported from both `./src/index.js` and `./chunks/create-context.js`,
-  // keep only the first occurrence.
   const lines = code.split("\n");
-  const importMap = new Map<string, Set<string>>();
-  const importLineIndices = new Set<number>();
-  const globalBindings = new Set<string>(); // track all imported names
 
-  // First pass: collect all imports and their bindings
-  const importRe = /^import\s*\{([^}]*)\}\s*from\s*["']([^"']+)["']\s*;?\s*$/;
-  for (let i = 0; i < lines.length; i++) {
-    const match = importRe.exec(lines[i]);
-    if (!match) continue;
-    const bindings = match[1]
-      .split(",")
-      .map((s) => s.trim())
-      .filter((s) => s.length > 0);
-    const source = match[2];
-    if (!importMap.has(source)) {
-      importMap.set(source, new Set());
-    }
-    for (const b of bindings) {
-      // Extract local name (handle `Foo as Bar` → `Bar`)
-      const localName = b.includes(" as ") ? b.split(" as ")[1].trim() : b;
-      if (!globalBindings.has(localName)) {
-        importMap.get(source)!.add(b);
-        globalBindings.add(localName);
-      }
-    }
-    importLineIndices.add(i);
+  // Per-source tracking
+  interface SourceInfo {
+    defaultLocal: string | null; // `import X from ...` → "X"
+    namespaceLocal: string | null; // `import * as X from ...` → "X"
+    namedBindings: Set<string>; // `import { A, B as C }` → Set("A", "B as C")
+    sideEffect: boolean; // `import 'mod'`
   }
 
-  // Second pass: rebuild with deduplicated imports
+  const sources = new Map<string, SourceInfo>();
+  const globalBindings = new Set<string>(); // all declared local names
+  const importLineIndices = new Set<number>();
+
+  // Regexes for different import forms
+  const namedRe = /^import\s*\{([^}]*)\}\s*from\s*["']([^"']+)["']\s*;?\s*$/;
+  const defaultRe =
+    /^import\s+([a-zA-Z_$][\w$]*)\s+from\s*["']([^"']+)["']\s*;?\s*$/;
+  const defaultAndNamedRe =
+    /^import\s+([a-zA-Z_$][\w$]*)\s*,\s*\{([^}]*)\}\s*from\s*["']([^"']+)["']\s*;?\s*$/;
+  const namespaceRe =
+    /^import\s*\*\s+as\s+([a-zA-Z_$][\w$]*)\s+from\s*["']([^"']+)["']\s*;?\s*$/;
+  const sideEffectRe = /^import\s*["']([^"']+)["']\s*;?\s*$/;
+
+  const getOrCreate = (source: string): SourceInfo => {
+    let info = sources.get(source);
+    if (!info) {
+      info = {
+        defaultLocal: null,
+        namespaceLocal: null,
+        namedBindings: new Set(),
+        sideEffect: false,
+      };
+      sources.set(source, info);
+    }
+    return info;
+  };
+
+  const tryAddBinding = (
+    localName: string,
+    binding: string,
+    info: SourceInfo,
+  ): void => {
+    if (!globalBindings.has(localName)) {
+      info.namedBindings.add(binding);
+      globalBindings.add(localName);
+    }
+  };
+
+  // First pass: collect all import info
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+
+    // default + named: import X, { A, B } from 'mod'
+    let m = defaultAndNamedRe.exec(line);
+    if (m) {
+      importLineIndices.add(i);
+      const local = m[1];
+      const bindings = m[2]
+        .split(",")
+        .map((s) => s.trim())
+        .filter((s) => s.length > 0);
+      const source = m[3];
+      const info = getOrCreate(source);
+      if (!info.defaultLocal && !globalBindings.has(local)) {
+        info.defaultLocal = local;
+        globalBindings.add(local);
+      }
+      for (const b of bindings) {
+        const localName = b.includes(" as ") ? b.split(" as ")[1].trim() : b;
+        tryAddBinding(localName, b, info);
+      }
+      continue;
+    }
+
+    // named: import { A, B } from 'mod'
+    m = namedRe.exec(line);
+    if (m) {
+      importLineIndices.add(i);
+      const bindings = m[1]
+        .split(",")
+        .map((s) => s.trim())
+        .filter((s) => s.length > 0);
+      const source = m[2];
+      const info = getOrCreate(source);
+      for (const b of bindings) {
+        const localName = b.includes(" as ") ? b.split(" as ")[1].trim() : b;
+        tryAddBinding(localName, b, info);
+      }
+      continue;
+    }
+
+    // namespace: import * as X from 'mod'
+    m = namespaceRe.exec(line);
+    if (m) {
+      importLineIndices.add(i);
+      const local = m[1];
+      const source = m[2];
+      const info = getOrCreate(source);
+      if (!info.namespaceLocal && !globalBindings.has(local)) {
+        info.namespaceLocal = local;
+        globalBindings.add(local);
+      }
+      continue;
+    }
+
+    // default: import X from 'mod'
+    m = defaultRe.exec(line);
+    if (m) {
+      importLineIndices.add(i);
+      const local = m[1];
+      const source = m[2];
+      const info = getOrCreate(source);
+      if (!info.defaultLocal && !globalBindings.has(local)) {
+        info.defaultLocal = local;
+        globalBindings.add(local);
+      }
+      continue;
+    }
+
+    // side-effect: import 'mod'
+    m = sideEffectRe.exec(line);
+    if (m) {
+      importLineIndices.add(i);
+      const source = m[1];
+      const info = getOrCreate(source);
+      info.sideEffect = true;
+      continue;
+    }
+  }
+
+  // Build deduplicated import statements per source
+  const emittedStatements = new Map<string, string>();
+  for (const [source, info] of sources) {
+    const parts: string[] = [];
+
+    if (info.namespaceLocal) {
+      // Namespace import stands alone: import * as X from 'mod'
+      emittedStatements.set(
+        source,
+        `import * as ${info.namespaceLocal} from "${source}";`,
+      );
+      continue;
+    }
+
+    if (info.defaultLocal && info.namedBindings.size > 0) {
+      // Combined: import X, { A, B } from 'mod'
+      parts.push(
+        `import ${info.defaultLocal}, { ${[...info.namedBindings].join(", ")} } from "${source}";`,
+      );
+    } else if (info.defaultLocal) {
+      parts.push(`import ${info.defaultLocal} from "${source}";`);
+    } else if (info.namedBindings.size > 0) {
+      parts.push(
+        `import { ${[...info.namedBindings].join(", ")} } from "${source}";`,
+      );
+    } else if (info.sideEffect) {
+      parts.push(`import "${source}";`);
+    }
+
+    if (parts.length > 0) {
+      emittedStatements.set(source, parts.join("\n"));
+    }
+  }
+
+  // Second pass: rebuild output, replacing first import occurrence per source
+  // with the merged statement and removing subsequent duplicates.
   const result: string[] = [];
-  const emitted = new Set<string>();
+  const emittedSources = new Set<string>();
+
   for (let i = 0; i < lines.length; i++) {
     if (!importLineIndices.has(i)) {
       result.push(lines[i]);
       continue;
     }
-    const match = importRe.exec(lines[i]);
-    if (!match) {
+
+    // Find which source this import line belongs to
+    let matchedSource: string | null = null;
+    for (const [source] of sources) {
+      // Check if this line references this source
+      if (
+        lines[i].includes(`'${source}'`) ||
+        lines[i].includes(`"${source}"`)
+      ) {
+        matchedSource = source;
+        break;
+      }
+    }
+
+    if (matchedSource === null) {
+      // Not a recognized import — keep it
       result.push(lines[i]);
       continue;
     }
-    const source = match[2];
-    if (emitted.has(source)) {
-      // Skip duplicate — already merged into first occurrence
+
+    if (emittedSources.has(matchedSource)) {
+      // Already emitted merged import for this source — skip duplicate
       continue;
     }
-    emitted.add(source);
-    const allBindings = [...importMap.get(source)!];
-    if (allBindings.length === 0) {
-      // All bindings from this source were already imported from another source
-      continue;
+
+    emittedSources.add(matchedSource);
+    const stmt = emittedStatements.get(matchedSource);
+    if (stmt) {
+      result.push(stmt);
     }
-    result.push(`import { ${allBindings.join(", ")} } from "${source}";`);
   }
 
   return result.join("\n");
@@ -1973,6 +2140,10 @@ const generateOutput = async (
         ? formatWrapper.wrapChunk(concatenated.code, formatOptions)
         : concatenated.code;
 
+    // Deduplicate import statements that appear multiple times when
+    // multiple bundled modules import the same external dependency.
+    const deduplicatedCode = deduplicateImports(wrappedCode);
+
     // Apply addons (banner/footer/intro/outro)
     const resolvedAddons = await resolveAllAddons({
       banner: options.banner as AddonValue,
@@ -1989,7 +2160,7 @@ const generateOutput = async (
       banner: "",
       footer: "",
     };
-    const addonCode = applyAddons(wrappedCode, preMinifyAddons);
+    const addonCode = applyAddons(deduplicatedCode, preMinifyAddons);
 
     // Apply syntax downleveling when target is set.
     // Skip for CJS — CJS targets Node.js which supports modern syntax natively.
