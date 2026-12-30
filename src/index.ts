@@ -29,6 +29,8 @@ export type {
   BuildMessage,
   BuildFormat,
   BuildPlatform,
+  SteamrollerPlugin,
+  SteamrollerOutputAsset,
 } from "./build-api.js";
 export { watch } from "./watch-entry.js";
 export { composeSourceMaps, composeMultipleMaps } from "./sourcemap/compose.js";

@@ -23,6 +23,70 @@ import type {
 // Public types
 // ============================================================
 
+/**
+ * A build output asset entry for the generateBundle hook.
+ * Represents a single file in the output bundle before writing.
+ */
+export interface SteamrollerOutputAsset {
+  /** Asset type — always "asset" for non-JS files, "chunk" for JS. */
+  readonly type: "asset" | "chunk";
+  /** The file content as a string (text assets) or Uint8Array (binary). */
+  source: string | Uint8Array;
+}
+
+/**
+ * Plugin interface for the build() API.
+ *
+ * Provides three optional hooks that run at different stages of the build:
+ * - `generateBundle` — after bundling, before writing (modify/add assets)
+ * - `transformIndexHtml` — transform HTML entry content before writing
+ * - `closeBundle` — after all files are written to disk (post-processing)
+ *
+ * Plugins execute in array order. For `transformIndexHtml`, each plugin
+ * receives the previous plugin's output.
+ */
+export interface SteamrollerPlugin {
+  /** Plugin name, used in error messages. */
+  readonly name: string;
+
+  /**
+   * Called after bundling but before files are written to disk.
+   * The bundle object maps filenames to their content. Plugins can
+   * modify existing entries or add new ones (e.g., inject CSS banners,
+   * add additional assets).
+   *
+   * @param options - Build context with the output directory path.
+   * @param bundle - Mutable map of output filename → asset content.
+   */
+  readonly generateBundle?: (
+    options: { readonly outdir: string },
+    bundle: Record<string, SteamrollerOutputAsset>,
+  ) => void | Promise<void>;
+
+  /**
+   * Called with the contents of index.html (or any .html asset) before
+   * it is written to disk. Returns the modified HTML string. Plugins
+   * run in array order — each receives the previous plugin's output.
+   *
+   * @param html - The current HTML content.
+   * @returns Modified HTML, or void/undefined to leave unchanged.
+   */
+  readonly transformIndexHtml?: (
+    html: string,
+  ) => string | void | Promise<string | void>;
+
+  /**
+   * Called after all output files have been written to disk.
+   * Used for post-processing: generating additional files, running
+   * validation, or modifying output files.
+   *
+   * @param options - Build context with the output directory path.
+   */
+  readonly closeBundle?: (options: {
+    readonly outdir: string;
+  }) => void | Promise<void>;
+}
+
 /** Supported esbuild-style output formats. */
 export type BuildFormat = "esm" | "iife" | "cjs";
 
@@ -93,6 +157,8 @@ export interface BuildOptions {
   readonly define?: Readonly<Record<string, string>>;
   /** Whether to write output files to disk. Default: true. */
   readonly write?: boolean;
+  /** Plugins to run during the build. Hooks execute in array order. */
+  readonly plugins?: ReadonlyArray<SteamrollerPlugin>;
 }
 
 // ============================================================
@@ -267,47 +333,90 @@ export const build = async (options: BuildOptions): Promise<BuildResult> => {
 
     try {
       const result = await bundle.generate(outputOptions);
+      const userPlugins = options.plugins ?? [];
+      const effectiveOutdir = outdir ?? "dist";
 
-      // Convert rollup output to esbuild-style outputFiles
-      const outputFiles: Array<BuildOutputFile> = [];
-      const encoder = new TextEncoder();
+      // Build a mutable bundle map for generateBundle plugins.
+      // Keys are relative filenames, values are { type, source }.
+      const bundleMap: Record<string, SteamrollerOutputAsset> = {};
 
       for (let i = 0; i < result.output.length; i++) {
         const item = result.output[i];
         if (item.type === "chunk") {
           const chunk = item as OutputChunk;
-          const filePath =
-            outfile ??
-            (outdir ? `${outdir}/${chunk.fileName}` : chunk.fileName);
-          const text = chunk.code;
-          const contents = encoder.encode(text);
-          outputFiles.push({ path: filePath, contents, text });
-
-          // If sourcemap is generated and present, emit it as a separate file
+          bundleMap[chunk.fileName] = {
+            type: "chunk",
+            source: chunk.code,
+          };
           if (chunk.map) {
-            const mapText = JSON.stringify(chunk.map);
-            const mapContents = encoder.encode(mapText);
-            outputFiles.push({
-              path: `${filePath}.map`,
-              contents: mapContents,
-              text: mapText,
-            });
+            bundleMap[`${chunk.fileName}.map`] = {
+              type: "asset",
+              source: JSON.stringify(chunk.map),
+            };
           }
         } else if (item.type === "asset") {
           const asset = item as OutputAsset;
-          const filePath = outdir
-            ? `${outdir}/${asset.fileName}`
-            : asset.fileName;
-          const text =
-            typeof asset.source === "string"
-              ? asset.source
-              : new TextDecoder().decode(asset.source);
-          const contents =
-            typeof asset.source === "string"
-              ? encoder.encode(asset.source)
-              : new Uint8Array(asset.source);
-          outputFiles.push({ path: filePath, contents, text });
+          bundleMap[asset.fileName] = {
+            type: "asset",
+            source: asset.source,
+          };
         }
+      }
+
+      // ── generateBundle hook ──────────────────────────────────
+      // Runs after bundling, before writing. Plugins can modify
+      // existing entries or add new ones.
+      for (const plugin of userPlugins) {
+        if (plugin.generateBundle) {
+          await plugin.generateBundle({ outdir: effectiveOutdir }, bundleMap);
+        }
+      }
+
+      // ── transformIndexHtml hook ──────────────────────────────
+      // For each .html asset in the bundle, run through all plugins
+      // in order. Each plugin receives the previous plugin's output.
+      for (const fileName of Object.keys(bundleMap)) {
+        if (!fileName.endsWith(".html")) continue;
+        const entry = bundleMap[fileName];
+        if (typeof entry.source !== "string") continue;
+
+        let html = entry.source;
+        for (const plugin of userPlugins) {
+          if (plugin.transformIndexHtml) {
+            const transformed = await plugin.transformIndexHtml(html);
+            if (typeof transformed === "string") {
+              html = transformed;
+            }
+          }
+        }
+        entry.source = html;
+      }
+
+      // ── Convert bundle map to esbuild-style outputFiles ──────
+      const outputFiles: Array<BuildOutputFile> = [];
+      const encoder = new TextEncoder();
+
+      for (const [fileName, entry] of Object.entries(bundleMap)) {
+        // When outfile is set, the main JS chunk uses outfile as its path.
+        // All other files (assets, sourcemaps) use outdir-relative paths.
+        let filePath: string;
+        if (outfile && entry.type === "chunk" && !fileName.endsWith(".map")) {
+          filePath = outfile;
+        } else if (outdir) {
+          filePath = `${outdir}/${fileName}`;
+        } else {
+          filePath = fileName;
+        }
+
+        const text =
+          typeof entry.source === "string"
+            ? entry.source
+            : new TextDecoder().decode(entry.source);
+        const contents =
+          typeof entry.source === "string"
+            ? encoder.encode(entry.source)
+            : new Uint8Array(entry.source);
+        outputFiles.push({ path: filePath, contents, text });
       }
 
       // Generate zstd-compressed variants for JS files (§9.1)
@@ -344,6 +453,15 @@ export const build = async (options: BuildOptions): Promise<BuildResult> => {
           const dir = dirnameFn(file.path);
           mkdirSync(dir, { recursive: true });
           writeFileSync(file.path, file.contents);
+        }
+      }
+
+      // ── closeBundle hook ─────────────────────────────────────
+      // Runs after all files are written. Plugins can generate
+      // additional files, run validation, or modify output.
+      for (const plugin of userPlugins) {
+        if (plugin.closeBundle) {
+          await plugin.closeBundle({ outdir: effectiveOutdir });
         }
       }
 
