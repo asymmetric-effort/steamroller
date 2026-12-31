@@ -406,6 +406,36 @@ export const build = async (options: BuildOptions): Promise<BuildResult> => {
     });
   }
 
+  // Define replacement plugin: substitute compile-time constants in source code.
+  // Runs during the transform phase so it applies to every module regardless
+  // of output format or code path (split, single-chunk, preserveModules).
+  // Sorted by key length descending so "process.env.NODE_ENV" matches before
+  // "process.env" or "process".
+  if (options.define) {
+    const defineEntries = Object.entries(options.define).sort(
+      (a, b) => b[0].length - a[0].length,
+    );
+    plugins.push({
+      name: "steamroller-define",
+      transform(code: string) {
+        let result = code;
+        let changed = false;
+        for (const [key, value] of defineEntries) {
+          // Replace whole-word occurrences: the key must not be preceded or
+          // followed by an identifier character to avoid partial matches
+          // (e.g., "process" inside "preprocessor").
+          // For dotted keys like "process.env.NODE_ENV", escape the dots.
+          const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+          const pattern = new RegExp(`(?<![\\w$.])(${escaped})(?![\\w$])`, "g");
+          const before = result;
+          result = result.replace(pattern, value);
+          if (result !== before) changed = true;
+        }
+        return changed ? { code: result, map: { mappings: "" } } : null;
+      },
+    });
+  }
+
   // Translate to rollup InputOptions
   const inputOptions: InputOptions & Record<string, unknown> = {
     input,
