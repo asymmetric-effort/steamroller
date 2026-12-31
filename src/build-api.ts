@@ -5,8 +5,19 @@
  * and returns an esbuild-like result object.
  */
 
-import { resolve } from "node:path";
+import { resolve, join as joinPath } from "node:path";
+import {
+  readdirSync,
+  readFileSync,
+  statSync,
+  mkdirSync,
+  copyFileSync,
+  existsSync,
+} from "node:fs";
 import { rollup } from "./steamroller.js";
+import { parseCSS } from "./css/css-parser.js";
+import { minifyCSSToString } from "./css/css-minifier.js";
+import { createHash } from "node:crypto";
 import { zstdEncode } from "./build/zstd-encoder.js";
 import { checkLoadBudget } from "./build/load-budget.js";
 import type {
@@ -18,6 +29,32 @@ import type {
   OutputAsset,
   Plugin,
 } from "./types.js";
+
+// ============================================================
+// Helpers
+// ============================================================
+
+/**
+ * Recursively copy a directory tree from src to dest.
+ * Uses an explicit stack instead of recursion per project coding standards.
+ */
+const copyDirRecursive = async (src: string, dest: string): Promise<void> => {
+  const stack: Array<{ from: string; to: string }> = [{ from: src, to: dest }];
+  while (stack.length > 0) {
+    const { from, to } = stack.pop()!;
+    mkdirSync(to, { recursive: true });
+    const entries = readdirSync(from, { withFileTypes: true });
+    for (const entry of entries) {
+      const srcPath = joinPath(from, entry.name);
+      const destPath = joinPath(to, entry.name);
+      if (entry.isDirectory()) {
+        stack.push({ from: srcPath, to: destPath });
+      } else {
+        copyFileSync(srcPath, destPath);
+      }
+    }
+  }
+};
 
 // ============================================================
 // Public types
@@ -159,6 +196,14 @@ export interface BuildOptions {
   readonly write?: boolean;
   /** Plugins to run during the build. Hooks execute in array order. */
   readonly plugins?: ReadonlyArray<SteamrollerPlugin>;
+  /**
+   * Directory of static assets to copy verbatim to `outdir` before bundling.
+   * Files are copied without processing, hashing, or minification.
+   * Subdirectories are preserved. If the directory does not exist, silently skipped.
+   * Bundled output files overwrite public files on collision.
+   * Default: undefined (no copying).
+   */
+  readonly publicDir?: string;
 }
 
 // ============================================================
@@ -207,6 +252,43 @@ const mapSourcemap = (
 };
 
 // ============================================================
+// CSS processing
+// ============================================================
+
+/**
+ * Process a CSS file: read, optionally minify, prepend banner.
+ * Returns the processed CSS string and a content hash for cache busting.
+ */
+const processCSSFile = (
+  cssPath: string,
+  shouldMinify: boolean,
+  banner: string | undefined,
+): { css: string; hash: string } => {
+  let css = readFileSync(cssPath, "utf-8");
+
+  if (shouldMinify) {
+    try {
+      const ast = parseCSS(css);
+      css = minifyCSSToString(ast);
+    } catch {
+      // If CSS parsing fails, fall back to basic whitespace collapse
+      css = css
+        .replace(/\/\*[\s\S]*?\*\//g, "")
+        .replace(/\s+/g, " ")
+        .replace(/\s*([{}:;,])\s*/g, "$1")
+        .trim();
+    }
+  }
+
+  if (banner) {
+    css = banner + "\n" + css;
+  }
+
+  const hash = createHash("sha256").update(css).digest("hex").slice(0, 8);
+  return { css, hash };
+};
+
+// ============================================================
 // build()
 // ============================================================
 
@@ -247,9 +329,20 @@ export const build = async (options: BuildOptions): Promise<BuildResult> => {
     }
   }
 
+  // Separate CSS entries from JS/TS entries — CSS is processed independently
+  const cssEntries: Array<string> = [];
+  const jsEntries: Array<string> = [];
+  for (const ep of entryPoints) {
+    if (ep.endsWith(".css")) {
+      cssEntries.push(ep);
+    } else {
+      jsEntries.push(ep);
+    }
+  }
+
   // Build the input option — single string for one entry, array for multiple
   const input: string | ReadonlyArray<string> =
-    entryPoints.length === 1 ? entryPoints[0] : entryPoints;
+    jsEntries.length === 1 ? jsEntries[0] : jsEntries;
 
   // Map external option
   const external: ReadonlyArray<string> | undefined = options.external;
@@ -328,6 +421,62 @@ export const build = async (options: BuildOptions): Promise<BuildResult> => {
     inlineDynamicImports: options.splitting === false ? true : undefined,
   };
 
+  // Copy publicDir contents to outdir before bundling.
+  // Bundled outputs overwrite public files on collision.
+  if (options.publicDir && options.write !== false) {
+    const effectiveOut = outdir ?? "dist";
+    try {
+      if (existsSync(options.publicDir)) {
+        await copyDirRecursive(options.publicDir, effectiveOut);
+      }
+    } catch (copyErr: unknown) {
+      warnings.push({
+        text: `publicDir copy failed: ${copyErr instanceof Error ? copyErr.message : String(copyErr)}`,
+      });
+    }
+  }
+
+  // If all entries are CSS (no JS), skip rollup and just process CSS
+  if (jsEntries.length === 0 && cssEntries.length > 0) {
+    const effectiveOutdir = outdir ?? "dist";
+    const outputFiles: Array<BuildOutputFile> = [];
+    const encoder = new TextEncoder();
+    const shouldMinify = options.minify === true;
+    const cssBanner = options.banner?.css;
+
+    for (const cssEntry of cssEntries) {
+      try {
+        const { css, hash } = processCSSFile(cssEntry, shouldMinify, cssBanner);
+        const baseName = cssEntry
+          .split("/")
+          .pop()!
+          .replace(/\.css$/, "");
+        const fileName = `assets/${baseName}-${hash}.css`;
+        const filePath = `${effectiveOutdir}/${fileName}`;
+        outputFiles.push({
+          path: filePath,
+          contents: encoder.encode(css),
+          text: css,
+        });
+      } catch (cssErr: unknown) {
+        errors.push({
+          text: `CSS processing failed for ${cssEntry}: ${cssErr instanceof Error ? cssErr.message : String(cssErr)}`,
+        });
+      }
+    }
+
+    if (options.write !== false && outputFiles.length > 0) {
+      const { writeFileSync } = await import("node:fs");
+      const { dirname: dirnameFn } = await import("node:path");
+      for (const file of outputFiles) {
+        mkdirSync(dirnameFn(file.path), { recursive: true });
+        writeFileSync(file.path, file.contents);
+      }
+    }
+
+    return { outputFiles, errors, warnings };
+  }
+
   try {
     const bundle = await rollup(inputOptions);
 
@@ -360,6 +509,31 @@ export const build = async (options: BuildOptions): Promise<BuildResult> => {
             type: "asset",
             source: asset.source,
           };
+        }
+      }
+
+      // ── Process CSS entry points ──────────────────────────────
+      // CSS files are processed independently from the JS bundle.
+      // Parse, optionally minify, prepend banner, add to bundle map.
+      const shouldMinify = options.minify === true;
+      const cssBanner = options.banner?.css;
+      for (const cssEntry of cssEntries) {
+        try {
+          const { css, hash } = processCSSFile(
+            cssEntry,
+            shouldMinify,
+            cssBanner,
+          );
+          const baseName = cssEntry
+            .split("/")
+            .pop()!
+            .replace(/\.css$/, "");
+          const fileName = `assets/${baseName}-${hash}.css`;
+          bundleMap[fileName] = { type: "asset", source: css };
+        } catch (cssErr: unknown) {
+          errors.push({
+            text: `CSS processing failed for ${cssEntry}: ${cssErr instanceof Error ? cssErr.message : String(cssErr)}`,
+          });
         }
       }
 
@@ -447,7 +621,7 @@ export const build = async (options: BuildOptions): Promise<BuildResult> => {
 
       // Write output files to disk if write !== false (default: true)
       if (options.write !== false && outputFiles.length > 0) {
-        const { mkdirSync, writeFileSync } = await import("node:fs");
+        const { writeFileSync } = await import("node:fs");
         const { dirname: dirnameFn } = await import("node:path");
         for (const file of outputFiles) {
           const dir = dirnameFn(file.path);

@@ -646,6 +646,262 @@ describe("SteamrollerPlugin API", () => {
   });
 });
 
+// ── publicDir ────────────────────────────────────────────────
+
+describe("publicDir option", () => {
+  const outdir = join(TEST_DIR, "dist");
+
+  beforeEach(() => {
+    rmSync(TEST_DIR, { recursive: true, force: true });
+    mkdirSync(TEST_DIR, { recursive: true });
+  });
+
+  afterEach(() => {
+    rmSync(TEST_DIR, { recursive: true, force: true });
+  });
+
+  it("copies files from publicDir to outdir", async () => {
+    const entry = createTestEntry("export const x = 1;");
+    const pubDir = join(TEST_DIR, "public");
+    mkdirSync(pubDir, { recursive: true });
+    writeFileSync(join(pubDir, "favicon.ico"), "icon-data");
+
+    await build({
+      entryPoints: [entry],
+      outdir,
+      format: "esm",
+      bundle: true,
+      write: true,
+      publicDir: pubDir,
+    });
+
+    expect(existsSync(join(outdir, "favicon.ico"))).toBe(true);
+    expect(readFileSync(join(outdir, "favicon.ico"), "utf8")).toBe("icon-data");
+  });
+
+  it("preserves subdirectory structure", async () => {
+    const entry = createTestEntry("export const x = 1;");
+    const pubDir = join(TEST_DIR, "public");
+    mkdirSync(join(pubDir, "data"), { recursive: true });
+    mkdirSync(join(pubDir, "images"), { recursive: true });
+    writeFileSync(join(pubDir, "data/config.json"), '{"a":1}');
+    writeFileSync(join(pubDir, "images/logo.png"), "png-data");
+
+    await build({
+      entryPoints: [entry],
+      outdir,
+      format: "esm",
+      bundle: true,
+      write: true,
+      publicDir: pubDir,
+    });
+
+    expect(existsSync(join(outdir, "data/config.json"))).toBe(true);
+    expect(existsSync(join(outdir, "images/logo.png"))).toBe(true);
+    expect(readFileSync(join(outdir, "data/config.json"), "utf8")).toBe(
+      '{"a":1}',
+    );
+  });
+
+  it("silently skips non-existent publicDir", async () => {
+    const entry = createTestEntry("export const x = 1;");
+
+    const result = await build({
+      entryPoints: [entry],
+      outdir,
+      format: "esm",
+      bundle: true,
+      write: true,
+      publicDir: "/nonexistent/path/xyz",
+    });
+
+    expect(result.errors).toHaveLength(0);
+    expect(result.outputFiles.length).toBeGreaterThan(0);
+  });
+
+  it("bundled output overwrites public file on collision", async () => {
+    const entry = createTestEntry("export const x = 1;");
+    const pubDir = join(TEST_DIR, "public");
+    mkdirSync(pubDir, { recursive: true });
+    // Create a file that will collide with the bundle output
+    writeFileSync(join(pubDir, "bundle.js"), "public-version");
+
+    const result = await build({
+      entryPoints: [entry],
+      outdir,
+      format: "esm",
+      bundle: true,
+      write: true,
+      publicDir: pubDir,
+    });
+
+    // The bundled JS should overwrite the public file
+    const jsFile = result.outputFiles.find(
+      (f) => f.path.endsWith(".js") && !f.path.endsWith(".zst"),
+    );
+    expect(jsFile).toBeDefined();
+    const content = readFileSync(jsFile!.path, "utf8");
+    expect(content).not.toBe("public-version");
+    expect(content).toContain("x");
+  });
+
+  it("does not copy when write is false", async () => {
+    const entry = createTestEntry("export const x = 1;");
+    const pubDir = join(TEST_DIR, "public");
+    mkdirSync(pubDir, { recursive: true });
+    writeFileSync(join(pubDir, "file.txt"), "data");
+
+    await build({
+      entryPoints: [entry],
+      outdir,
+      format: "esm",
+      bundle: true,
+      write: false,
+      publicDir: pubDir,
+    });
+
+    expect(existsSync(join(outdir, "file.txt"))).toBe(false);
+  });
+
+  it("no publicDir option has no effect", async () => {
+    const entry = createTestEntry("export const x = 1;");
+
+    const result = await build({
+      entryPoints: [entry],
+      outdir,
+      format: "esm",
+      bundle: true,
+      write: false,
+    });
+
+    expect(result.errors).toHaveLength(0);
+    expect(result.outputFiles.length).toBeGreaterThan(0);
+  });
+});
+
+// ── CSS entry points ─────────────────────────────────────────
+
+describe("CSS entry points", () => {
+  const outdir = join(TEST_DIR, "dist");
+
+  beforeEach(() => {
+    rmSync(TEST_DIR, { recursive: true, force: true });
+    mkdirSync(TEST_DIR, { recursive: true });
+  });
+
+  afterEach(() => {
+    rmSync(TEST_DIR, { recursive: true, force: true });
+  });
+
+  function createCSSFile(content: string, filename = "styles.css"): string {
+    const cssPath = join(TEST_DIR, "src", filename);
+    mkdirSync(join(TEST_DIR, "src"), { recursive: true });
+    writeFileSync(cssPath, content);
+    return cssPath;
+  }
+
+  it("processes CSS-only entry points", async () => {
+    const css = createCSSFile("body { margin: 0; }");
+
+    const result = await build({
+      entryPoints: [css],
+      outdir,
+      write: false,
+    });
+
+    expect(result.errors).toHaveLength(0);
+    const cssFile = result.outputFiles.find((f) => f.path.endsWith(".css"));
+    expect(cssFile).toBeDefined();
+    expect(cssFile!.text).toContain("margin");
+  });
+
+  it("minifies CSS when minify is true", async () => {
+    const css = createCSSFile(
+      "/* comment */\nbody {\n  margin: 0;\n  padding: 0;\n}",
+    );
+
+    const result = await build({
+      entryPoints: [css],
+      outdir,
+      minify: true,
+      write: false,
+    });
+
+    const cssFile = result.outputFiles.find((f) => f.path.endsWith(".css"));
+    expect(cssFile).toBeDefined();
+    expect(cssFile!.text).not.toContain("/* comment */");
+    expect(cssFile!.text).not.toContain("\n  ");
+  });
+
+  it("prepends banner.css to CSS output", async () => {
+    const css = createCSSFile("body { margin: 0; }");
+
+    const result = await build({
+      entryPoints: [css],
+      outdir,
+      banner: { css: "/* Copyright 2026 */" },
+      write: false,
+    });
+
+    const cssFile = result.outputFiles.find((f) => f.path.endsWith(".css"));
+    expect(cssFile).toBeDefined();
+    expect(cssFile!.text).toStartWith("/* Copyright 2026 */");
+  });
+
+  it("produces hashed CSS filename for cache busting", async () => {
+    const css = createCSSFile("body { color: red; }");
+
+    const result = await build({
+      entryPoints: [css],
+      outdir,
+      write: false,
+    });
+
+    const cssFile = result.outputFiles.find((f) => f.path.endsWith(".css"));
+    expect(cssFile).toBeDefined();
+    // Should have a hash in the filename: assets/styles-XXXXXXXX.css
+    expect(cssFile!.path).toMatch(/assets\/styles-[a-f0-9]{8}\.css$/);
+  });
+
+  it("includes CSS in outputFiles alongside JS", async () => {
+    const entry = createTestEntry("export const x = 1;");
+    const css = createCSSFile("body { margin: 0; }");
+
+    const result = await build({
+      entryPoints: [entry, css],
+      outdir,
+      format: "esm",
+      bundle: true,
+      write: false,
+    });
+
+    expect(result.errors).toHaveLength(0);
+    const jsFiles = result.outputFiles.filter(
+      (f) => f.path.endsWith(".js") && !f.path.endsWith(".zst"),
+    );
+    const cssFiles = result.outputFiles.filter((f) =>
+      f.path.endsWith(".css"),
+    );
+    expect(jsFiles.length).toBeGreaterThanOrEqual(1);
+    expect(cssFiles.length).toBe(1);
+  });
+
+  it("writes CSS files to disk when write is true", async () => {
+    const css = createCSSFile("body { margin: 0; }");
+
+    const result = await build({
+      entryPoints: [css],
+      outdir,
+      write: true,
+    });
+
+    const cssFile = result.outputFiles.find((f) => f.path.endsWith(".css"));
+    expect(cssFile).toBeDefined();
+    expect(existsSync(cssFile!.path)).toBe(true);
+    expect(readFileSync(cssFile!.path, "utf8")).toContain("margin");
+  });
+});
+
 /** Recursively list files in a directory. */
 function readdirRecursive(dir: string): string[] {
   const { readdirSync, statSync } = require("fs");
