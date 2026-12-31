@@ -306,15 +306,18 @@ const deduplicateImports = (code: string): string => {
     const parts: string[] = [];
 
     if (info.namespaceLocal) {
-      // Namespace import stands alone: import * as X from 'mod'
-      emittedStatements.set(
-        source,
-        `import * as ${info.namespaceLocal} from "${source}";`,
-      );
-      continue;
-    }
-
-    if (info.defaultLocal && info.namedBindings.size > 0) {
+      parts.push(`import * as ${info.namespaceLocal} from "${source}";`);
+      // Also emit named/default bindings that other modules use directly.
+      // `import * as fs` provides `fs.readFile` but NOT bare `readFile`.
+      if (info.defaultLocal) {
+        parts.push(`import ${info.defaultLocal} from "${source}";`);
+      }
+      if (info.namedBindings.size > 0) {
+        parts.push(
+          `import { ${[...info.namedBindings].join(", ")} } from "${source}";`,
+        );
+      }
+    } else if (info.defaultLocal && info.namedBindings.size > 0) {
       // Combined: import X, { A, B } from 'mod'
       parts.push(
         `import ${info.defaultLocal}, { ${[...info.namedBindings].join(", ")} } from "${source}";`,
