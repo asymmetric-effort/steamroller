@@ -39,6 +39,9 @@ import type {
  * Uses an explicit stack instead of recursion per project coding standards.
  */
 const copyDirRecursive = async (src: string, dest: string): Promise<void> => {
+  if (!statSync(src).isDirectory()) {
+    throw new Error(`publicDir "${src}" is not a directory`);
+  }
   const stack: Array<{ from: string; to: string }> = [{ from: src, to: dest }];
   while (stack.length > 0) {
     const { from, to } = stack.pop()!;
@@ -47,7 +50,11 @@ const copyDirRecursive = async (src: string, dest: string): Promise<void> => {
     for (const entry of entries) {
       const srcPath = joinPath(from, entry.name);
       const destPath = joinPath(to, entry.name);
-      if (entry.isDirectory()) {
+      // Follow symlinks: isDirectory() returns false for symlinks,
+      // so stat the resolved path to determine the real type.
+      const isDir = entry.isDirectory() ||
+        (entry.isSymbolicLink() && statSync(srcPath).isDirectory());
+      if (isDir) {
         stack.push({ from: srcPath, to: destPath });
       } else {
         copyFileSync(srcPath, destPath);
@@ -263,15 +270,19 @@ const processCSSFile = (
   cssPath: string,
   shouldMinify: boolean,
   banner: string | undefined,
-): { css: string; hash: string } => {
+): { css: string; hash: string; warning: string | null } => {
   let css = readFileSync(cssPath, "utf-8");
+  let warning: string | null = null;
 
   if (shouldMinify) {
     try {
       const ast = parseCSS(css);
       css = minifyCSSToString(ast);
-    } catch {
-      // If CSS parsing fails, fall back to basic whitespace collapse
+    } catch (parseErr: unknown) {
+      // Fall back to basic whitespace collapse and warn the caller
+      warning =
+        `CSS parser failed for ${cssPath}: ${parseErr instanceof Error ? parseErr.message : String(parseErr)}. ` +
+        `Using regex-based minification instead.`;
       css = css
         .replace(/\/\*[\s\S]*?\*\//g, "")
         .replace(/\s+/g, " ")
@@ -285,7 +296,7 @@ const processCSSFile = (
   }
 
   const hash = createHash("sha256").update(css).digest("hex").slice(0, 8);
-  return { css, hash };
+  return { css, hash, warning };
 };
 
 // ============================================================
@@ -446,7 +457,12 @@ export const build = async (options: BuildOptions): Promise<BuildResult> => {
 
     for (const cssEntry of cssEntries) {
       try {
-        const { css, hash } = processCSSFile(cssEntry, shouldMinify, cssBanner);
+        const { css, hash, warning } = processCSSFile(
+          cssEntry,
+          shouldMinify,
+          cssBanner,
+        );
+        if (warning) warnings.push({ text: warning });
         const baseName = cssEntry
           .split("/")
           .pop()!
@@ -519,11 +535,12 @@ export const build = async (options: BuildOptions): Promise<BuildResult> => {
       const cssBanner = options.banner?.css;
       for (const cssEntry of cssEntries) {
         try {
-          const { css, hash } = processCSSFile(
+          const { css, hash, warning } = processCSSFile(
             cssEntry,
             shouldMinify,
             cssBanner,
           );
+          if (warning) warnings.push({ text: warning });
           const baseName = cssEntry
             .split("/")
             .pop()!

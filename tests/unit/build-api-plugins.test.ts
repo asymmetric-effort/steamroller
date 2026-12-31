@@ -763,6 +763,54 @@ describe("publicDir option", () => {
     expect(existsSync(join(outdir, "file.txt"))).toBe(false);
   });
 
+  it("follows symlinked subdirectories", async () => {
+    const entry = createTestEntry("export const x = 1;");
+    const pubDir = join(TEST_DIR, "public");
+    const realDir = join(TEST_DIR, "real-data");
+    mkdirSync(realDir, { recursive: true });
+    mkdirSync(pubDir, { recursive: true });
+    writeFileSync(join(realDir, "config.json"), '{"linked":true}');
+
+    // Create a symlink: public/data -> ../real-data
+    const { symlinkSync } = require("fs");
+    symlinkSync(realDir, join(pubDir, "data"), "dir");
+
+    await build({
+      entryPoints: [entry],
+      outdir,
+      format: "esm",
+      bundle: true,
+      write: true,
+      publicDir: pubDir,
+    });
+
+    // The symlinked directory's contents should be copied
+    expect(existsSync(join(outdir, "data/config.json"))).toBe(true);
+    expect(readFileSync(join(outdir, "data/config.json"), "utf8")).toBe(
+      '{"linked":true}',
+    );
+  });
+
+  it("errors when publicDir points to a file", async () => {
+    const entry = createTestEntry("export const x = 1;");
+    const notADir = join(TEST_DIR, "not-a-dir.txt");
+    writeFileSync(notADir, "I am a file");
+
+    const result = await build({
+      entryPoints: [entry],
+      outdir,
+      format: "esm",
+      bundle: true,
+      write: true,
+      publicDir: notADir,
+    });
+
+    // Should produce a warning about the invalid publicDir
+    expect(
+      result.warnings.some((w) => w.text.includes("not a directory")),
+    ).toBe(true);
+  });
+
   it("no publicDir option has no effect", async () => {
     const entry = createTestEntry("export const x = 1;");
 
@@ -897,6 +945,50 @@ describe("CSS entry points", () => {
     expect(cssFile).toBeDefined();
     expect(existsSync(cssFile!.path)).toBe(true);
     expect(readFileSync(cssFile!.path, "utf8")).toContain("margin");
+  });
+
+  it("handles malformed CSS without crashing (lenient parser)", async () => {
+    // The CSS parser is lenient — most malformed CSS is parsed without
+    // throwing. When it does throw, processCSSFile falls back to regex
+    // minification and surfaces a warning. This test verifies the
+    // lenient path produces output without errors.
+    const css = createCSSFile("{{{{ broken } margin: 0; }}}}");
+
+    const result = await build({
+      entryPoints: [css],
+      outdir,
+      minify: true,
+      write: false,
+    });
+
+    expect(result.errors).toHaveLength(0);
+    const cssFile = result.outputFiles.find((f) => f.path.endsWith(".css"));
+    expect(cssFile).toBeDefined();
+    // Output should contain the CSS content (possibly mangled but not empty)
+    expect(cssFile!.text.length).toBeGreaterThan(0);
+  });
+
+  it("produces deterministic hash for same content", async () => {
+    const css1 = createCSSFile("body { color: red; }");
+    const result1 = await build({
+      entryPoints: [css1],
+      outdir,
+      write: false,
+    });
+
+    const css2 = createCSSFile("body { color: red; }");
+    const result2 = await build({
+      entryPoints: [css2],
+      outdir,
+      write: false,
+    });
+
+    const file1 = result1.outputFiles.find((f) => f.path.endsWith(".css"));
+    const file2 = result2.outputFiles.find((f) => f.path.endsWith(".css"));
+    expect(file1).toBeDefined();
+    expect(file2).toBeDefined();
+    // Same content should produce same hash
+    expect(file1!.path).toBe(file2!.path);
   });
 });
 
