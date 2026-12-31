@@ -879,9 +879,7 @@ describe("CSS entry points", () => {
     const jsFiles = result.outputFiles.filter(
       (f) => f.path.endsWith(".js") && !f.path.endsWith(".zst"),
     );
-    const cssFiles = result.outputFiles.filter((f) =>
-      f.path.endsWith(".css"),
-    );
+    const cssFiles = result.outputFiles.filter((f) => f.path.endsWith(".css"));
     expect(jsFiles.length).toBeGreaterThanOrEqual(1);
     expect(cssFiles.length).toBe(1);
   });
