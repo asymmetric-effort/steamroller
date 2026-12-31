@@ -52,7 +52,8 @@ const copyDirRecursive = async (src: string, dest: string): Promise<void> => {
       const destPath = joinPath(to, entry.name);
       // Follow symlinks: isDirectory() returns false for symlinks,
       // so stat the resolved path to determine the real type.
-      const isDir = entry.isDirectory() ||
+      const isDir =
+        entry.isDirectory() ||
         (entry.isSymbolicLink() && statSync(srcPath).isDirectory());
       if (isDir) {
         stack.push({ from: srcPath, to: destPath });
@@ -275,19 +276,33 @@ const processCSSFile = (
   let warning: string | null = null;
 
   if (shouldMinify) {
-    try {
-      const ast = parseCSS(css);
-      css = minifyCSSToString(ast);
-    } catch (parseErr: unknown) {
-      // Fall back to basic whitespace collapse and warn the caller
+    // The CSS parser has O(n²) behavior on files with many declarations in a
+    // single rule. Guard against DoS by falling back to regex minification
+    // for files larger than 512 KB. The regex path is linear.
+    const CSS_AST_SIZE_LIMIT = 512 * 1024;
+    if (css.length > CSS_AST_SIZE_LIMIT) {
       warning =
-        `CSS parser failed for ${cssPath}: ${parseErr instanceof Error ? parseErr.message : String(parseErr)}. ` +
-        `Using regex-based minification instead.`;
+        `CSS file ${cssPath} is ${(css.length / 1024).toFixed(0)}KB — ` +
+        `exceeds ${CSS_AST_SIZE_LIMIT / 1024}KB AST parser limit. Using regex-based minification.`;
       css = css
         .replace(/\/\*[\s\S]*?\*\//g, "")
         .replace(/\s+/g, " ")
         .replace(/\s*([{}:;,])\s*/g, "$1")
         .trim();
+    } else {
+      try {
+        const ast = parseCSS(css);
+        css = minifyCSSToString(ast);
+      } catch (parseErr: unknown) {
+        warning =
+          `CSS parser failed for ${cssPath}: ${parseErr instanceof Error ? parseErr.message : String(parseErr)}. ` +
+          `Using regex-based minification instead.`;
+        css = css
+          .replace(/\/\*[\s\S]*?\*\//g, "")
+          .replace(/\s+/g, " ")
+          .replace(/\s*([{}:;,])\s*/g, "$1")
+          .trim();
+      }
     }
   }
 
