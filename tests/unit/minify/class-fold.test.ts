@@ -277,3 +277,74 @@ describe("foldClasses", () => {
     });
   });
 });
+
+describe("class folding external references", () => {
+  it("does not merge a class that is referenced through its prototype", () => {
+    const code = [
+      "class Component { render() { return null; } }",
+      "Component.prototype.isSpecComponent = true;",
+      "class PureComponent extends Component { render() { return 1; } }",
+      "const p = new PureComponent();",
+    ].join("\n");
+    const ast = parseProgram(code);
+    const folded = foldClasses(ast);
+    const classDecls = folded.body.filter((s) => s.type === "ClassDeclaration");
+    expect(classDecls.length).toBe(2);
+  });
+
+  it("ignores a shadowed parameter when deciding a class is referenced", () => {
+    const { minify } = require("../../../src/minify/minifier.ts");
+    const code = [
+      "class Base {}",
+      "class Child extends Base {}",
+      "globalThis.__steamroller_shadow = Base => Base;",
+      "globalThis.__steamroller_result = new Child() instanceof Child ? 'ok' : 'bad';",
+    ].join("\n");
+
+    const output = minify(code);
+    const run = new Function(
+      `${output}; return globalThis.__steamroller_result;`,
+    );
+    expect(run()).toBe("ok");
+  });
+
+  it("does not convert a stateless base class that is still extended", () => {
+    const { minify } = require("../../../src/minify/minifier.ts");
+    const code = [
+      "class Base {}",
+      "class Left extends Base {}",
+      "class Right extends Base {}",
+      "globalThis.__steamroller_shadow = Base => Base;",
+      "globalThis.__steamroller_result = new Left() instanceof Base && new Right() instanceof Base;",
+    ].join("\n");
+
+    const output = minify(code);
+    const run = new Function(
+      `${output}; return globalThis.__steamroller_result;`,
+    );
+    expect(run()).toBe(true);
+  });
+
+  it("keeps the base class definition when minifying a prototype assignment", () => {
+    const { minify } = require("../../../src/minify/minifier.ts");
+    const code = [
+      "class Component {",
+      "  constructor(props) { this.props = props; }",
+      "  render() { return null; }",
+      "}",
+      "Component.prototype.isSpecComponent = true;",
+      "class PureComponent extends Component {",
+      "  render() { return this.props.value; }",
+      "}",
+      "globalThis.__steamroller_result = new PureComponent({ value: 7 }).render();",
+    ].join("\n");
+
+    const output = minify(code);
+    expect(output).toContain("prototype.isSpecComponent");
+
+    const run = new Function(
+      `${output}; return globalThis.__steamroller_result;`,
+    );
+    expect(run()).toBe(7);
+  });
+});
