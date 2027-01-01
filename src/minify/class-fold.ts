@@ -138,6 +138,8 @@ const walkForUsage = (
   node: unknown,
   classNames: ReadonlySet<string>,
   callback: (name: string, usage: UsageType) => void,
+  parentNode?: Record<string, unknown>,
+  parentKey?: string,
 ): void => {
   if (node === null || node === undefined || typeof node !== "object") return;
   const n = node as Record<string, unknown>;
@@ -162,10 +164,24 @@ const walkForUsage = (
     }
   }
 
-  // General identifier reference (not in class declaration position)
+  // General identifier reference. Skip declaration names, extends clauses of
+  // the chain, and non-computed property keys, since those do not keep the
+  // class alive as a separate binding after folding.
   if (n.type === "Identifier" && classNames.has(n.name as string)) {
-    // This is a broad check — we filter out declaration positions by context
-    callback(n.name as string, "reference");
+    const parentType = parentNode?.type;
+    const isClassDeclarationName =
+      parentType === "ClassDeclaration" &&
+      (parentKey === "id" || parentKey === "superClass");
+    const isPropertyName =
+      ((parentType === "MemberExpression" && parentKey === "property") ||
+        ((parentType === "MethodDefinition" ||
+          parentType === "PropertyDefinition" ||
+          parentType === "Property") &&
+          parentKey === "key")) &&
+      !parentNode?.computed;
+    if (!isClassDeclarationName && !isPropertyName) {
+      callback(n.name as string, "reference");
+    }
   }
 
   for (const key of Object.keys(n)) {
@@ -175,10 +191,10 @@ const walkForUsage = (
     if (Array.isArray(value)) {
       for (const item of value) {
         if (item && typeof item === "object")
-          walkForUsage(item, classNames, callback);
+          walkForUsage(item, classNames, callback, n, key);
       }
     } else if (value && typeof value === "object") {
-      walkForUsage(value, classNames, callback);
+      walkForUsage(value, classNames, callback, n, key);
     }
   }
 };
@@ -256,8 +272,7 @@ const isChainMergeable = (
     if (info.isConstructedDirectly) return false;
     if (info.isInstanceofTarget) return false;
     if (info.isExported) return false;
-    // "reference" count includes the class declaration itself and
-    // the extends clause of the child — we allow those
+    if (info.isReferencedExternally) return false;
   }
   return true;
 };
