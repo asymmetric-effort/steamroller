@@ -292,6 +292,39 @@ describe("class folding external references", () => {
     expect(classDecls.length).toBe(2);
   });
 
+  it("ignores a shadowed parameter when deciding a class is referenced", () => {
+    const { minify } = require("../../../src/minify/minifier.ts");
+    const code = [
+      "class Base {}",
+      "class Child extends Base {}",
+      "globalThis.__steamroller_shadow = Base => Base;",
+      "globalThis.__steamroller_result = new Child() instanceof Child ? 'ok' : 'bad';",
+    ].join("\n");
+
+    const output = minify(code);
+    const run = new Function(
+      `${output}; return globalThis.__steamroller_result;`,
+    );
+    expect(run()).toBe("ok");
+  });
+
+  it("does not convert a stateless base class that is still extended", () => {
+    const { minify } = require("../../../src/minify/minifier.ts");
+    const code = [
+      "class Base {}",
+      "class Left extends Base {}",
+      "class Right extends Base {}",
+      "globalThis.__steamroller_shadow = Base => Base;",
+      "globalThis.__steamroller_result = new Left() instanceof Base && new Right() instanceof Base;",
+    ].join("\n");
+
+    const output = minify(code);
+    const run = new Function(
+      `${output}; return globalThis.__steamroller_result;`,
+    );
+    expect(run()).toBe(true);
+  });
+
   it("keeps the base class definition when minifying a prototype assignment", () => {
     const { minify } = require("../../../src/minify/minifier.ts");
     const code = [

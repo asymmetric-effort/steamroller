@@ -134,23 +134,63 @@ const analyzeClassUsage = (
 
 type UsageType = "new" | "instanceof" | "reference";
 
+/** Collect identifier names bound by a function parameter pattern. */
+const collectPatternNames = (node: unknown, names: Set<string>): void => {
+  if (!node || typeof node !== "object") return;
+  const n = node as Record<string, unknown>;
+  if (n.type === "Identifier") {
+    names.add(n.name as string);
+  } else if (n.type === "AssignmentPattern") {
+    collectPatternNames(n.left, names);
+  } else if (n.type === "RestElement") {
+    collectPatternNames(n.argument, names);
+  } else if (n.type === "ArrayPattern") {
+    for (const el of (n.elements as unknown[]) ?? [])
+      collectPatternNames(el, names);
+  } else if (n.type === "ObjectPattern") {
+    for (const prop of (n.properties as unknown[]) ?? []) {
+      const p = prop as Record<string, unknown>;
+      collectPatternNames(p.type === "Property" ? p.value : prop, names);
+    }
+  }
+};
+
 const walkForUsage = (
   node: unknown,
   classNames: ReadonlySet<string>,
   callback: (name: string, usage: UsageType) => void,
   parentNode?: Record<string, unknown>,
   parentKey?: string,
+  shadowed: ReadonlySet<string> = new Set(),
 ): void => {
   if (node === null || node === undefined || typeof node !== "object") return;
   const n = node as Record<string, unknown>;
   if (typeof n.type !== "string") return;
+
+  // Names bound by function parameters shadow the class inside the function.
+  let childShadowed = shadowed;
+  if (
+    n.type === "ArrowFunctionExpression" ||
+    n.type === "FunctionExpression" ||
+    n.type === "FunctionDeclaration"
+  ) {
+    const params = new Set(shadowed);
+    for (const param of (n.params as unknown[]) ?? []) {
+      collectPatternNames(param, params);
+    }
+    if (n.type !== "ArrowFunctionExpression" && n.id) {
+      collectPatternNames(n.id, params);
+    }
+    childShadowed = params;
+  }
 
   // new ClassName()
   if (n.type === "NewExpression") {
     const callee = n.callee as Record<string, unknown> | undefined;
     if (
       callee?.type === "Identifier" &&
-      classNames.has(callee.name as string)
+      classNames.has(callee.name as string) &&
+      !childShadowed.has(callee.name as string)
     ) {
       callback(callee.name as string, "new");
     }
@@ -159,7 +199,11 @@ const walkForUsage = (
   // expr instanceof ClassName
   if (n.type === "BinaryExpression" && n.operator === "instanceof") {
     const right = n.right as Record<string, unknown> | undefined;
-    if (right?.type === "Identifier" && classNames.has(right.name as string)) {
+    if (
+      right?.type === "Identifier" &&
+      classNames.has(right.name as string) &&
+      !childShadowed.has(right.name as string)
+    ) {
       callback(right.name as string, "instanceof");
     }
   }
@@ -167,7 +211,11 @@ const walkForUsage = (
   // General identifier reference. Skip declaration names, extends clauses of
   // the chain, and non-computed property keys, since those do not keep the
   // class alive as a separate binding after folding.
-  if (n.type === "Identifier" && classNames.has(n.name as string)) {
+  if (
+    n.type === "Identifier" &&
+    classNames.has(n.name as string) &&
+    !childShadowed.has(n.name as string)
+  ) {
     const parentType = parentNode?.type;
     const isClassDeclarationName =
       parentType === "ClassDeclaration" &&
@@ -179,7 +227,25 @@ const walkForUsage = (
           parentType === "Property") &&
           parentKey === "key")) &&
       !parentNode?.computed;
-    if (!isClassDeclarationName && !isPropertyName) {
+    // A binding with the same name shadows the class instead of referencing it.
+    const isBindingName =
+      ((parentType === "ArrowFunctionExpression" ||
+        parentType === "FunctionExpression" ||
+        parentType === "FunctionDeclaration") &&
+        parentKey === "params") ||
+      (parentType === "VariableDeclarator" && parentKey === "id") ||
+      ((parentType === "FunctionDeclaration" ||
+        parentType === "FunctionExpression" ||
+        parentType === "ClassDeclaration" ||
+        parentType === "ClassExpression") &&
+        parentKey === "id") ||
+      (parentType === "CatchClause" && parentKey === "param") ||
+      (parentType === "RestElement" && parentKey === "argument") ||
+      ((parentType === "AssignmentPattern" ||
+        parentType === "ArrayPattern" ||
+        parentType === "ObjectPattern") &&
+        parentKey !== "right");
+    if (!isClassDeclarationName && !isPropertyName && !isBindingName) {
       callback(n.name as string, "reference");
     }
   }
@@ -191,10 +257,10 @@ const walkForUsage = (
     if (Array.isArray(value)) {
       for (const item of value) {
         if (item && typeof item === "object")
-          walkForUsage(item, classNames, callback, n, key);
+          walkForUsage(item, classNames, callback, n, key, childShadowed);
       }
     } else if (value && typeof value === "object") {
-      walkForUsage(value, classNames, callback, n, key);
+      walkForUsage(value, classNames, callback, n, key, childShadowed);
     }
   }
 };
@@ -660,13 +726,19 @@ export const foldClasses = (program: Program): Program => {
   const chains = findLinearChains(classes);
 
   // Step 4: Convert stateless classes
+  const extendedNames = new Set<string>();
+  for (const [, info] of classes) {
+    if (info.superName) extendedNames.add(info.superName);
+  }
   const statelessConversions = new Map<number, Statement>();
   for (const [, info] of classes) {
     if (
       info.isStateless &&
       !info.isExported &&
       !info.isConstructedDirectly &&
-      !info.isInstanceofTarget
+      !info.isInstanceofTarget &&
+      !info.isReferencedExternally &&
+      !extendedNames.has(info.name)
     ) {
       statelessConversions.set(info.stmtIndex, convertStatelessClass(info));
     }
